@@ -1,8 +1,8 @@
 // ThemeKitUI — SwiftUI-native pixel-pet border lap (#17h). The pac / ghost
 // sprites lap the view's inset border, the SAME lap math the old draw used,
 // now drawn into a SwiftUI `Canvas` with nearest-neighbor pixel sprites
-// (the Task-2 `drawPixelSprite` helper). Owns the redraw clock (sill's
-// `f(now)`). Transparent background.
+// (the Task-2 `drawPixelSprite` helper). Drawn against `StillableCanvas`'s
+// clock (sill's `f(now)`). Transparent background.
 //
 // GENERAL: the `pets`, border `inset` (points), pet `scale` and lap `speed` are
 // inputs — an app laps pets around a focused-window ring (halo) or a panel edge
@@ -28,11 +28,10 @@
 //     `GhostLook.facing` (which uses the +y-up convention), so the cardinal is
 //     correct even though the body is drawn in the +y-down canvas.
 //
-// CLOCK: live = `TimelineView(.animation)` with a birth-relative clock
-// (`context.date.timeIntervalSince(start)`, `start` a read-only `@State`);
-// `frozen != nil` = a static `Canvas` at the absolute `frozen` seconds. Every
-// drawn pixel is a PURE function of `now` (the sprites come from the pure
-// Effects selectors; no randomness) — so NO `@State` is written during render.
+// CLOCK: `StillableCanvas` owns it — live, `frozen:` (absolute seconds) and
+// Reduce Motion. Every drawn pixel is a PURE function of `now` (the sprites
+// come from the pure Effects selectors; no randomness) — so NO `@State` is
+// written during render.
 
 import SwiftUI
 import Effects
@@ -58,37 +57,9 @@ public struct LinePetsView: View {
         self.frozen = frozen
     }
 
-    /// Birth time of this view — READ only inside the render closure so the live
-    /// clock is birth-relative (matching the old `CACurrentMediaTime()` start).
-    @State private var start = Date()
-
-
-    /// Reduce Motion rests the effect on a still frame instead of running the
-    /// clock — the same substitution `AnimatedBorderView` makes for its rim.
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The frame to hold, if any. An explicit `frozen:` still wins: an app that
-    /// asked for a specific frame gets it, and Reduce Motion only supplies one
-    /// when the caller supplied none.
-    private var stillFrame: Double? {
-        // This view's `frozen:` is an ABSOLUTE clock value in seconds.
-        frozen ?? (reduceMotion ? ReduceMotionStill.clock : nil)
-    }
-
     public var body: some View {
-        if let f = stillFrame {
-            Canvas { ctx, size in
-                paint(into: &ctx, size: size, now: f)
-            }
-        } else {
-            // Live mode — TimelineView drives the clock; the Canvas is a PURE
-            // derivation of `now` (no @State write inside the closure).
-            TimelineView(.animation) { timeline in
-                Canvas { ctx, size in
-                    let now = timeline.date.timeIntervalSince(start)
-                    paint(into: &ctx, size: size, now: now)
-                }
-            }
+        StillableCanvas(frozen: frozen) { ctx, size, now in
+            paint(into: &ctx, size: size, now: now)
         }
     }
 
