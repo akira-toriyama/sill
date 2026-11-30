@@ -52,8 +52,9 @@ extension ShowcaseBench {
         }
     }
 
-    /// A captioned cell whose specimen fills a fixed slot — the form a bench
-    /// lays out in rows: one width for every specimen, a height per cell.
+    /// A captioned cell whose specimen is framed to a fixed slot: `h` per
+    /// cell, `w` 230 unless the cell says otherwise. The caption is always the
+    /// shared one — a bench's own `cell(_:_:)` is not consulted here.
     func cell<V: View>(_ caption: String, h: CGFloat, w: CGFloat = 230,
                        @ViewBuilder _ content: () -> V) -> some View {
         cell(caption) { content().frame(width: w, height: h) }
