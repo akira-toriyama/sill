@@ -1,10 +1,10 @@
 // TestSupport — shared assertion helpers for the widget test targets (R9).
 // A PLAIN target (not a test target: SwiftPM test targets can't depend on each
 // other) that only test targets depend on — the swift-collections
-// `_CollectionsTestSupport` precedent. Everything is gated on
+// `_CollectionsTestSupport` precedent. This file is gated on
 // `canImport(XCTest)` so a CommandLineTools-only `swift build` (no XCTest in
-// the CLT toolchain — the repo's quick compile bar) still builds this target,
-// as an empty module.
+// the CLT toolchain — the repo's quick compile bar) still builds the target.
+// RasterProbe.swift needs no XCTest and is what the target holds there.
 
 #if canImport(XCTest)
 import XCTest

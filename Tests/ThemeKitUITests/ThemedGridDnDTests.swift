@@ -10,6 +10,7 @@
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
+import TestSupport
 import SwiftUI
 import AppKit
 import GridCore
@@ -66,28 +67,12 @@ final class ThemedGridDnDTests: XCTestCase {
                         "dropTargetValidator(_:) must return a copy, not mutate the receiver")
     }
 
-    // MARK: render (freeze seams — raster harness shared with FreezeSeamRenderTests)
+    // MARK: render (freeze seams — comparators as in FreezeSeamRenderTests)
 
     private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
-        let host = NSHostingView(rootView: AnyView(view.frame(width: width, height: height)))
-        host.frame = NSRect(x: 0, y: 0, width: width, height: height)
-        host.layoutSubtreeIfNeeded()
-        _ = host.fittingSize
-        host.layoutSubtreeIfNeeded()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep"); return ([], 0, 0)
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage else { XCTFail("no image"); return ([], 0, 0) }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return (buf, img.width, img.height)
+        let r = rasterizeHosted(view, width: width, height: height)
+        XCTAssertFalse(r.px.isEmpty, "the hosted view produced no bitmap")
+        return r
     }
 
     private func diff(_ a: (px: [UInt8], w: Int, h: Int), _ b: (px: [UInt8], w: Int, h: Int),
