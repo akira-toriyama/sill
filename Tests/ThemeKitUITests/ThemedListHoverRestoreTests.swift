@@ -169,7 +169,7 @@ final class ThemedListHoverRestoreTests: XCTestCase {
         XCTAssertEqual(diff(hoveredOff, off).count, 0, "a disabled row must not light")
     }
 
-    // MARK: raster helpers (mirrors ThemedListRestoreSeamsTests)
+    // MARK: raster helpers (comparators mirror ThemedListRestoreSeamsTests)
 
     private let width: CGFloat = 320
     private let height: CGFloat = 200

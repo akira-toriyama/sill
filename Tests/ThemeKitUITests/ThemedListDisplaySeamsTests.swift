@@ -127,7 +127,7 @@ final class ThemedListDisplaySeamsTests: XCTestCase {
         XCTAssertNil(rowFor(sep, tooltips: true).helpText)
     }
 
-    // MARK: raster helpers (mirrors ThemedListRestoreSeamsTests)
+    // MARK: raster helpers (comparators mirror ThemedListRestoreSeamsTests)
 
     private let width: CGFloat = 320
     private let height: CGFloat = 200

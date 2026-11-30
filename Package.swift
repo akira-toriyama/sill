@@ -233,9 +233,10 @@ let package = Package(
         // no drift debt). The visual verification bench for the catalog.
         .executableTarget(name: "prism", dependencies: ["Palette", "PaletteKit", "Effects", "Motion", "ThemeKit", "ThemeKitUI", "PixelArt", "MarkdownKitUI", "GridCore"]),
 
-        // Shared assertion helpers for the widget test targets (test targets
-        // can't depend on each other, so this is a plain target — its content
-        // is `#if canImport(XCTest)`-gated to keep the CLT `swift build` bar).
+        // Shared helpers for the widget test targets (test targets can't
+        // depend on each other, so this is a plain target). The assertions are
+        // `#if canImport(XCTest)`-gated to keep the CLT `swift build` bar; the
+        // rasteriser needs no XCTest and compiles everywhere.
         .target(name: "TestSupport"),
 
         .testTarget(name: "PaletteTests", dependencies: ["Palette"]),

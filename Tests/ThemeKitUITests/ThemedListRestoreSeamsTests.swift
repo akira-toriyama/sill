@@ -237,7 +237,7 @@ final class ThemedListRestoreSeamsTests: XCTestCase {
         XCTAssertEqual(long, absurd, "past the cap a longer label must not widen the row")
     }
 
-    // MARK: raster helpers (mirrors FreezeSeamRenderTests)
+    // MARK: raster helpers (comparators mirror FreezeSeamRenderTests)
 
     private let width: CGFloat = 320
     private let height: CGFloat = 200

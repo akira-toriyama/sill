@@ -67,7 +67,7 @@ final class ThemedGridDnDTests: XCTestCase {
                         "dropTargetValidator(_:) must return a copy, not mutate the receiver")
     }
 
-    // MARK: render (freeze seams — raster harness shared with FreezeSeamRenderTests)
+    // MARK: render (freeze seams — comparators as in FreezeSeamRenderTests)
 
     private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
         let r = rasterizeHosted(view, width: width, height: height)
