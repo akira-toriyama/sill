@@ -55,7 +55,7 @@ struct MockButton: View, ShowcaseBench {
                 Text("fullWidth").font(sysFont(8, design: .monospaced))
                     .foregroundColor(Color(nsColor: p.tertiary))
                 ThemedButtonView(palette: p, variant: .contained, title: "Full width", fullWidth: true)
-                    .frame(height: 36)
+                    .frame(height: ThemedButton.Size.medium.controlHeight)
             }
         }
         .showcasePanel(p)
