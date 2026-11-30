@@ -70,7 +70,8 @@ extension ThemedButton.Size {
     /// (small 30 / medium 36 / large 42) that `ThemedButton`, `ThemedButtonGroup`,
     /// and `ThemedToolBar` each had inlined verbatim (the group/toolbar copies were
     /// even commented "mirrors ThemedButton"). One source so the three can't drift.
-    var controlHeight: CGFloat {
+    /// `package`: ThemeKitUI's button, button group and tool bar read it too.
+    package var controlHeight: CGFloat {
         switch self {
         case .small:  return 30
         case .medium: return 36

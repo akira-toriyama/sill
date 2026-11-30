@@ -96,9 +96,7 @@ public struct ThemedButtonGroupView: View {
     /// Outlined members overlap 1 pt so two abutting borders collapse to one.
     private var overlap: CGFloat { variant == .outlined ? 1 : 0 }
     /// The uniform per-member extent along the cross axis (the button height).
-    /// The 30/36/42 ladder is ThemeKit's `controlHeight`, which is internal to
-    /// that module — so it is mirrored here exactly as `ThemedButtonView` does.
-    private var extent: CGFloat { size == .small ? 30 : size == .medium ? 36 : 42 }
+    private var extent: CGFloat { size.controlHeight }
     /// Which member is held in the active tier (`.actions` never has one).
     private var activeMember: Int? {
         mode == .segmented ? (previewSelectedIndex ?? selectedState) : nil

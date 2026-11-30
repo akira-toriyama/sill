@@ -74,7 +74,7 @@ struct MockButtonGroup: View, ShowcaseBench {
                 ThemedButtonGroupView(palette: p, titles: ["Left", "Center", "Right"],
                                       variant: .outlined, mode: .segmented, fullWidth: true,
                                       previewSelectedIndex: 0)
-                    .frame(height: 36)
+                    .frame(height: ThemedButton.Size.medium.controlHeight)
             }
         }
         .showcasePanel(p)

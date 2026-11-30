@@ -129,16 +129,15 @@ public struct ThemedButtonView: View {
         self.onTap = onTap
     }
 
-    // MARK: - Metrics (mirror ThemedButton — MUI v5 Button values; heights are
-    // the shared 30/36/42 control ladder (ThemeKit's `controlHeight`, internal
-    // to that module) — a divergence here shows up in the prism before/after
-    // comparison, so keep the two in lockstep)
+    // MARK: - Metrics (mirror ThemedButton — MUI v5 Button values; the height
+    // is ThemeKit's `controlHeight`. A divergence in the rest shows up in the
+    // prism before/after comparison, so keep the two in lockstep)
 
     private struct Metrics {
         let height, hpad, radius, font, minWidth, iconPt, gap, outerAdj: CGFloat
     }
     private var m: Metrics {
-        let height: CGFloat = size == .small ? 30 : size == .medium ? 36 : 42
+        let height: CGFloat = size.controlHeight
         let font:   CGFloat = size == .small ? 13 : size == .medium ? 14 : 15
         let iconPt: CGFloat = size == .small ? 18 : size == .medium ? 20 : 22
         // MUI's negative outer icon margin (−2 small / −4 otherwise) tucks an
