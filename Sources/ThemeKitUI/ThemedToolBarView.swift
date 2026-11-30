@@ -119,12 +119,7 @@ public struct ThemedToolBarView: View {
     private var controlSize: ThemedButton.Size {
         switch variant { case .regular: return .medium; case .dense, .compact: return .small }
     }
-    /// The composed-button height (the 30/36/42 ladder — ThemeKit's
-    /// `controlHeight` is internal to that module, so it is mirrored here as
-    /// `ThemedButtonView` does).
-    private var controlHeight: CGFloat {
-        switch controlSize { case .small: return 30; case .medium: return 36; case .large: return 42 }
-    }
+    private var controlHeight: CGFloat { controlSize.controlHeight }
     private var cornerRadius: CGFloat { corners == .rounded ? CGFloat(Radius.lg) : 0 }
     private var dividerHeight: CGFloat { max(16, minHeight * 0.5) }
     private var hairlineThickness: CGFloat { displayScale > 0 ? 1 / displayScale : 1 }
