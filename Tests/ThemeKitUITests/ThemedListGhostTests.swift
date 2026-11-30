@@ -29,14 +29,14 @@ import AppKit
 final class ThemedListGhostTests: XCTestCase {
 
     private let theme = resolve(Theme.dracula.spec)
-    private let width: CGFloat = 300
+    private nonisolated static let width: CGFloat = 300
     private let height: CGFloat = 260
 
     private struct Raster {
         let px: [UInt8]; let w: Int; let h: Int
         /// Device pixels per point — the hosted bitmap comes back at the backing
         /// scale, so every point coordinate has to be lifted through this.
-        var scale: Int { max(1, w / 300) }
+        var scale: Int { max(1, w / Int(ThemedListGhostTests.width)) }
         func differs(from other: Raster, atRow y: Int, x: Int) -> Bool {
             let i = (y * w + x) * 4
             return px[i] != other.px[i] || px[i + 1] != other.px[i + 1]
@@ -68,9 +68,9 @@ final class ThemedListGhostTests: XCTestCase {
         style.draggable = true
         let view = ThemedListView<Int>(items: rows(6), style: style,
                                        palette: theme, preview: preview)
-            .frame(width: width, height: height)
+            .frame(width: Self.width, height: height)
         let host = NSHostingView(rootView: AnyView(view))
-        host.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        host.frame = NSRect(x: 0, y: 0, width: Self.width, height: height)
         host.layoutSubtreeIfNeeded()
         _ = host.fittingSize
         host.layoutSubtreeIfNeeded()
