@@ -52,6 +52,14 @@ extension ShowcaseBench {
         }
     }
 
+    /// A captioned cell whose specimen is framed to a fixed slot: `h` per
+    /// cell, `w` 230 unless the cell says otherwise. The caption is always the
+    /// shared one — a bench's own `cell(_:_:)` is not consulted here.
+    func cell<V: View>(_ caption: String, h: CGFloat, w: CGFloat = 230,
+                       @ViewBuilder _ content: () -> V) -> some View {
+        cell(caption) { content().frame(width: w, height: h) }
+    }
+
     /// A tagged specimen: the content above a tiny tertiary monospaced tag.
     func tagged<V: View>(_ tag: String, @ViewBuilder _ content: () -> V) -> some View {
         VStack(spacing: 3) {

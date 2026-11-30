@@ -11,7 +11,7 @@ import ThemeKitUI
 
 // MARK: - Showcase: every orientation + variant in the current theme
 
-struct MockDivider: View {
+struct MockDivider: View, ShowcaseBench {
     let p: ResolvedPalette
 
     var body: some View {
@@ -21,42 +21,31 @@ struct MockDivider: View {
                 .foregroundColor(Color(nsColor: p.muted))
 
             HStack(alignment: .top, spacing: 16) {
-                ex("horizontal · fullWidth", h: 14) {
+                cell("horizontal · fullWidth", h: 14) {
                     ThemedDividerView(palette: p, surface: p.background)
                 }
-                ex("horizontal · inset 72", h: 14) {
+                cell("horizontal · inset 72", h: 14) {
                     ThemedDividerView(palette: p, variant: .inset, surface: p.background)
                 }
-                ex("horizontal · middle 16", h: 14) {
+                cell("horizontal · middle 16", h: 14) {
                     ThemedDividerView(palette: p, variant: .middle, surface: p.background)
                 }
             }
             HStack(alignment: .top, spacing: 16) {
-                ex("vertical · fullWidth", h: 44) {
+                cell("vertical · fullWidth", h: 44) {
                     ThemedDividerView(palette: p, orientation: .vertical,
                                       surface: p.background)
                 }
-                ex("text-in-divider · OR", h: 22) {
+                cell("text-in-divider · OR", h: 22) {
                     ThemedDividerView(palette: p, label: "OR", surface: p.background)
                 }
-                ex("heavier (2pt) rule", h: 14) {
+                cell("heavier (2pt) rule", h: 14) {
                     // deviceHairline off + thickness>1 via a configured field below
                     HeavyRule(p: p)
                 }
             }
         }
         .showcasePanel(p)
-    }
-
-    @ViewBuilder
-    private func ex<V: View>(_ caption: String, h: CGFloat,
-                             @ViewBuilder _ field: () -> V) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(caption)
-                .font(sysFont(8, design: .monospaced))
-                .foregroundColor(Color(nsColor: p.tertiary))
-            field().frame(width: 230, height: h)
-        }
     }
 }
 

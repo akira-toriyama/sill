@@ -18,7 +18,7 @@ private let skeletonFrozen: Bool =
 
 // MARK: - Showcase: every variant + animation in the current theme
 
-struct MockSkeleton: View {
+struct MockSkeleton: View, ShowcaseBench {
     let p: ResolvedPalette
 
     var body: some View {
@@ -30,29 +30,29 @@ struct MockSkeleton: View {
             // Each cell sizes its skeleton explicitly with `.frame` + left-
             // aligns it — a circle stays square.
             HStack(alignment: .top, spacing: 16) {
-                ex("text · pulse", h: 14) {
+                cell("text · pulse", h: 14) {
                     lead { ThemedSkeletonView(palette: p, variant: .text, previewFrozen: skeletonFrozen)
                         .frame(width: 180, height: 12) }
                 }
-                ex("rounded · wave", h: 18) {
+                cell("rounded · wave", h: 18) {
                     lead { ThemedSkeletonView(palette: p, variant: .rounded, animation: .wave, previewFrozen: skeletonFrozen)
                         .frame(width: 180, height: 16) }
                 }
-                ex("text · none", h: 14) {
+                cell("text · none", h: 14) {
                     lead { ThemedSkeletonView(palette: p, variant: .text, animation: .none, previewFrozen: skeletonFrozen)
                         .frame(width: 120, height: 12) }
                 }
             }
             HStack(alignment: .top, spacing: 16) {
-                ex("circular", h: 44) {
+                cell("circular", h: 44) {
                     lead { ThemedSkeletonView(palette: p, variant: .circular, previewFrozen: skeletonFrozen)
                         .frame(width: 40, height: 40) }
                 }
-                ex("rectangular", h: 44) {
+                cell("rectangular", h: 44) {
                     lead { ThemedSkeletonView(palette: p, variant: .rectangular, previewFrozen: skeletonFrozen)
                         .frame(width: 120, height: 40) }
                 }
-                ex("card row", h: 44) {
+                cell("card row", h: 44) {
                     lead {
                         HStack(spacing: 8) {
                             ThemedSkeletonView(palette: p, variant: .circular, previewFrozen: skeletonFrozen)
@@ -69,17 +69,6 @@ struct MockSkeleton: View {
             }
         }
         .showcasePanel(p)
-    }
-
-    @ViewBuilder
-    private func ex<V: View>(_ caption: String, h: CGFloat,
-                             @ViewBuilder _ field: () -> V) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(caption)
-                .font(sysFont(8, design: .monospaced))
-                .foregroundColor(Color(nsColor: p.tertiary))
-            field().frame(width: 230, height: h)
-        }
     }
 
     /// Left-align an explicitly-sized skeleton within its 230-wide cell (so a

@@ -10,7 +10,7 @@ import ThemeKitUI
 
 // MARK: - Showcase: every variant + state in the current theme
 
-struct MockField: View {
+struct MockField: View, ShowcaseBench {
     let p: ResolvedPalette
 
     var body: some View {
@@ -20,56 +20,45 @@ struct MockField: View {
                 .foregroundColor(Color(nsColor: p.muted))
 
             HStack(alignment: .top, spacing: 16) {
-                ex("outlined · resting", h: 50) {
+                cell("outlined · resting", h: 50) {
                     ThemedTextFieldView(palette: p, label: "Filter",
                                     placeholder: "type to filter…",
                                     leading: "magnifying-glass", surface: p.background)
                 }
-                ex("outlined · focused", h: 50) {
+                cell("outlined · focused", h: 50) {
                     ThemedTextFieldView(palette: p, label: "Filter",
                                     placeholder: "type to filter…",
                                     leading: "magnifying-glass", surface: p.background,
                                     previewFocused: true)
                 }
-                ex("outlined · filled + clear", h: 50) {
+                cell("outlined · filled + clear", h: 50) {
                     ThemedTextFieldView(palette: p, label: "Filter", text: "kernel",
                                     leading: "magnifying-glass",
                                     trailing: "x-circle", surface: p.background)
                 }
             }
             HStack(alignment: .top, spacing: 16) {
-                ex("filled variant", h: 50) {
+                cell("filled variant", h: 50) {
                     ThemedTextFieldView(palette: p, variant: .filled, label: "Name",
                                     text: "facet", surface: p.background)
                 }
-                ex("standard variant", h: 50) {
+                cell("standard variant", h: 50) {
                     ThemedTextFieldView(palette: p, variant: .standard, label: "Tag",
                                     text: "web", surface: p.background)
                 }
-                ex("error + helper", h: 68) {
+                cell("error + helper", h: 68) {
                     ThemedTextFieldView(palette: p, label: "Filter", text: "zzz",
                                     leading: "magnifying-glass",
                                     error: "no matches", surface: p.background)
                 }
             }
             HStack(alignment: .top, spacing: 16) {
-                ex("controlled · binding + key seams (T1)", h: 72, w: 480) {
+                cell("controlled · binding + key seams (T1)", h: 72, w: 480) {
                     ControlledFieldDemo(p: p)
                 }
             }
         }
         .showcasePanel(p)
-    }
-
-    @ViewBuilder
-    private func ex<V: View>(_ caption: String, h: CGFloat, w: CGFloat = 230,
-                             @ViewBuilder _ field: () -> V) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(caption)
-                .font(sysFont(8, design: .monospaced))
-                .foregroundColor(Color(nsColor: p.tertiary))
-            field().frame(width: w, height: h)
-        }
     }
 }
 
