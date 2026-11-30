@@ -26,8 +26,9 @@ import SwiftUI
 ///
 /// Internal on purpose. An app does not choose this; the system setting does.
 /// An app that wants a specific frame already has the public `frozen:`
-/// argument, and an explicit `frozen:` still wins over these (see each view's
-/// `stillFrame`).
+/// argument, and an explicit `frozen:` still wins over these (see
+/// `StillableCanvas` for the three path-walking pets, and `stillFrame` in each
+/// of the other views).
 enum ReduceMotionStill {
 
     /// For views whose `frozen:` is a FRACTION (0…1) of the effect's duration.

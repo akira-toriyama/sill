@@ -27,11 +27,10 @@
 //   * sprites stay UPRIGHT with NO per-sprite flip: `pixelCGImage` bakes
 //     row-0-at-TOP, so a sprite drawn in a +y-down canvas is already upright.
 //
-// CLOCK: live = `TimelineView(.animation)` with a birth-relative clock
-// (`context.date.timeIntervalSince(start)`, `start` a read-only `@State`);
-// `frozen != nil` = a static `Canvas` at the absolute `frozen` seconds. Every
-// drawn pixel is a PURE function of `now` (the sprites/cursors are pure
-// selectors; no randomness) — so NO `@State` is written during render.
+// CLOCK: `StillableCanvas` owns it — live, `frozen:` (absolute seconds) and
+// Reduce Motion. Every drawn pixel is a PURE function of `now` (the
+// sprites/cursors are pure selectors; no randomness) — so NO `@State` is
+// written during render.
 
 import SwiftUI
 import Effects
@@ -64,37 +63,9 @@ public struct PathPetView: View {
         self.frozen = frozen
     }
 
-    /// Birth time of this view — READ only inside the render closure so the live
-    /// clock is birth-relative (matching the old `CACurrentMediaTime()` start).
-    @State private var start = Date()
-
-
-    /// Reduce Motion rests the effect on a still frame instead of running the
-    /// clock — the same substitution `AnimatedBorderView` makes for its rim.
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// The frame to hold, if any. An explicit `frozen:` still wins: an app that
-    /// asked for a specific frame gets it, and Reduce Motion only supplies one
-    /// when the caller supplied none.
-    private var stillFrame: Double? {
-        // This view's `frozen:` is an ABSOLUTE clock value in seconds.
-        frozen ?? (reduceMotion ? ReduceMotionStill.clock : nil)
-    }
-
     public var body: some View {
-        if let f = stillFrame {
-            Canvas { ctx, size in
-                paint(into: &ctx, size: size, now: f)
-            }
-        } else {
-            // Live mode — TimelineView drives the clock; the Canvas is a PURE
-            // derivation of `now` (no @State write inside the closure).
-            TimelineView(.animation) { timeline in
-                Canvas { ctx, size in
-                    let now = timeline.date.timeIntervalSince(start)
-                    paint(into: &ctx, size: size, now: now)
-                }
-            }
+        StillableCanvas(frozen: frozen) { ctx, size, now in
+            paint(into: &ctx, size: size, now: now)
         }
     }
 
