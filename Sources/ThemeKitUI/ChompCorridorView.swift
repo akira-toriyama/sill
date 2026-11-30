@@ -5,8 +5,8 @@
 // "+N" on a bonus crossing. The SwiftUI replacement for the #17a AppKit-backed
 // bridge that wrapped the Effects corridor draw: a `Canvas` + nearest-neighbor
 // pixel sprites, with the wall glow isolated in its OWN `drawLayer` (SwiftUI
-// `addFilter(.shadow)`, no AppKit shadow object). Owns the redraw clock (sill's
-// `f(now)`). Transparent background.
+// `addFilter(.shadow)`, no AppKit shadow object). Drawn against
+// `StillableCanvas`'s clock (sill's `f(now)`). Transparent background.
 //
 // GENERAL: `path` (a closure of bounds) is the corridor centreline, and `icon` is
 // the app's bonus pellet image — an app feeds its own maze + app icon (wand

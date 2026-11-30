@@ -159,7 +159,9 @@ if [ -n "$new" ]; then
 
   The six effect views already have the mechanism — their `frozen: Double?`
   branch renders one static frame — so honouring it is `frozen ?? (reduceMotion
-  ? Self.reduceMotionFrame : nil)`, not new rendering code.
+  ? ReduceMotionStill.clock : nil)` (`.fraction` where `frozen:` is a fraction),
+  not new rendering code. A view that paints a Canvas from a clock gets all of
+  it from StillableCanvas.
 
   An AppKit type reads it live, because the user can flip it while the app runs:
 

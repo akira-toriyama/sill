@@ -3,8 +3,8 @@
 // along the arc length and the face FOLLOWS by `faceLag` — wand's Chomp gap. The
 // open-path counterpart to LinePetsView's closed perimeter lap, replacing the
 // #17a AppKit-backed bridge with a SwiftUI `Canvas` + nearest-neighbor pixel
-// sprites (the Task-2 `drawPixelSprite` helper). Owns the redraw clock (sill's
-// `f(now)`). Transparent background.
+// sprites (the Task-2 `drawPixelSprite` helper). Drawn against
+// `StillableCanvas`'s clock (sill's `f(now)`). Transparent background.
 //
 // GENERAL: the `path` is a closure of the view's bounds, so the SAME view fits
 // any size — an app feeds a recognised gesture polyline (wand trail). prism feeds

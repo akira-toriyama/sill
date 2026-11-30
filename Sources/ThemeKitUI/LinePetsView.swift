@@ -1,8 +1,8 @@
 // ThemeKitUI — SwiftUI-native pixel-pet border lap (#17h). The pac / ghost
 // sprites lap the view's inset border, the SAME lap math the old draw used,
 // now drawn into a SwiftUI `Canvas` with nearest-neighbor pixel sprites
-// (the Task-2 `drawPixelSprite` helper). Owns the redraw clock (sill's
-// `f(now)`). Transparent background.
+// (the Task-2 `drawPixelSprite` helper). Drawn against `StillableCanvas`'s
+// clock (sill's `f(now)`). Transparent background.
 //
 // GENERAL: the `pets`, border `inset` (points), pet `scale` and lap `speed` are
 // inputs — an app laps pets around a focused-window ring (halo) or a panel edge
