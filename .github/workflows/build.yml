@@ -37,6 +37,36 @@ jobs:
       # Xcode over the CLT-default shell); CI is the canonical required gate.
       - uses: akira-toriyama/.github/actions/swift-build@v2
 
+      # The step above compiles with Xcode, whose toolchain carries macro
+      # plugins (SwiftUIMacros, PreviewsMacros) that CommandLineTools lacks. A
+      # dependency that expands such a macro is green there and does not
+      # compile on a Mac without Xcode — the local `swift build` gate, and
+      # `brew install` of every app that links ThemeKit. Three SwiftDraw bumps
+      # merged that way (#181, #201, #228; t-8aaa).
+      #
+      # A STEP of `build`, not a job of its own: fleet-automerge merges a bot
+      # pull on the REQUIRED checks alone. `build` is required; a new job
+      # gates nothing until someone adds it to branch protection by hand.
+      #
+      # Runs after the Xcode build so the SPM cache key above is computed
+      # before any `swift build` writes Package.resolved (it is gitignored).
+      # Debug, because that is the configuration the local gate builds.
+      - name: Build (CommandLineTools only)
+        env:
+          DEVELOPER_DIR: /Library/Developer/CommandLineTools
+        run: |
+          # Both must resolve inside CommandLineTools, or this step is not the
+          # build its name says. `xcrun --show-sdk-path` follows an SDKROOT set
+          # in the environment, so a runner that exports one fails here too.
+          swift_path="$(xcrun --find swift)"
+          sdk_path="$(xcrun --show-sdk-path)"
+          echo "swift: $swift_path"
+          echo "sdk:   $sdk_path"
+          case "$swift_path" in "$DEVELOPER_DIR"/*) ;; *) echo "::error::swift resolves outside CommandLineTools"; exit 1 ;; esac
+          case "$sdk_path" in "$DEVELOPER_DIR"/*) ;; *) echo "::error::the SDK resolves outside CommandLineTools"; exit 1 ;; esac
+          swift --version
+          swift build --scratch-path "$RUNNER_TEMP/build-clt"
+
   # appkit-floor — the 3-floor AppKit policy, machine-enforced.
   #
   # A pure source scan: no toolchain, no checkout depth, seconds on the cheapest
