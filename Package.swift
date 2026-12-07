@@ -75,25 +75,24 @@ let package = Package(
         // ✗ asset catalogs need Xcode/actool. A ThemeKit-ONLY dependency — the
         // pure modules (Palette/…) never link it. See docs/ROADMAP.md item 1.
         //
-        // PINNED < 0.25.0: 0.25.0 added `SVGView.swift`, a SwiftUI view whose
-        // `#Preview` macro needs the `PreviewsMacros` plugin that ships ONLY with
-        // full Xcode — it fails to compile under CommandLineTools (the local gate).
-        // 0.24.0 predates SVGView and gives the same `SVG(fileURL:)` / `rasterize`
-        // / `NSImage(_:)` API. Bump only if a CLT-buildable newer release lands.
-        // 0.29.0 is NOT that release (measured 2026-08-03, CLT-only shell): 17
-        // errors, and the wall is now TWO Xcode-only macro plugins, not one —
-        // `SVGView.swift:220` still needs `PreviewsMacros` for `#Preview`, and
-        // `AsyncSVGView.swift:37` adds `SwiftUIMacros` for `@Entry`. Dependabot
-        // re-proposes it weekly (the `swift` group is `patterns: ["*"]`); this
-        // paragraph is the standing verdict, so re-measure rather than re-derive.
-        // And the proposal is not hypothetical: #181 (2026-08-16) rewrote this
-        // very pin to 0.29.0 and merged on a green CI — CI builds with full
-        // Xcode, so the macro plugins resolve there and the breakage lands
-        // ONLY on the CLT-only local gate this pin exists for. A SwiftDraw
-        // bump PR is unreviewable by CI alone; close it unless a CLT shell
-        // has compiled that exact version.
+        // PINNED to 0.24.x. No later release compiles under CommandLineTools:
+        // each expands a macro whose plugin ships only inside Xcode.app —
+        // `#Preview` (`PreviewsMacros`; `SVGView.swift` from 0.25.0, inside
+        // `#if DEBUG`) and `@Entry` (`SwiftUIMacros`; `AsyncSVGView.swift`
+        // from 0.29.0, in every configuration). Measured 2026-12-07 with
+        // CommandLineTools alone (Swift 6.3.3), `swift build` of each release
+        // tag: 0.24.0 builds, and the eleven tags from 0.25.0 to 0.31.0 fail.
+        // 0.24.0 predates SVGView and gives the same `SVG(fileURL:)` /
+        // `rasterize` / `NSImage(_:)` API.
+        //
+        // Dependabot keeps proposing a newer release, and the `build` job in
+        // build.yml decides: its step "Build (CommandLineTools only)" compiles
+        // this package without Xcode, so the proposal is red until a release
+        // builds there. Before that step existed, three proposals merged on a
+        // green run (#181, #201, #228), and `brew install` of wand v10.1.1
+        // failed on a Mac without Xcode (t-8aaa).
         .package(url: "https://github.com/swhitty/SwiftDraw.git",
-                 .upToNextMinor(from: "0.30.0")),
+                 .upToNextMinor(from: "0.24.0")),
         // swiftlang/, NOT apple/ — the repo moved and `apple/` is the stale
         // redirect. SwiftPM derives the package identity from the URL, so a
         // consumer that pulls both (glance does) hits "Conflicting identity for
