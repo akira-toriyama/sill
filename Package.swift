@@ -184,9 +184,11 @@ let package = Package(
         .target(name: "ThemeKit",
                 dependencies: ["PaletteKit", "Palette", "Motion", "ListCore",
                                .product(name: "SwiftDraw", package: "SwiftDraw")],
-                exclude: ["Resources/README.md"],   // doc, not a bundled resource
-                resources: [.copy("Resources/Phosphor"),
-                            .copy("Resources/SimpleIcons")]),
+                // No `resources:` — the icon files under Resources/ are
+                // embedded in source (IconAssets.generated.swift, written by
+                // scripts/icon-assets.sh), so no consumer has a resource
+                // bundle to ship or to find at run time. Icons.swift says why.
+                exclude: ["Resources"]),
 
         // SwiftUI bridge layer atop ThemeKit — the family's `NSViewRepresentable`
         // wrappers (`ThemedButtonView`, `ThemedFieldView`, …) that host the REAL
@@ -223,7 +225,7 @@ let package = Package(
         // had no consumer left and was retired (#17f re-architecture).
         .target(
             name: "MarkdownKitUI",
-            dependencies: ["PaletteKit", "Palette", "ThemeKit",
+            dependencies: ["PaletteKit", "Palette",
                            .product(name: "Markdown", package: "swift-markdown")]),
 
         // `prism` — the theme PREVIEW app. The one place in sill with a

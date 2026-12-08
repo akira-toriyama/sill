@@ -1,8 +1,8 @@
 // Phosphor glyph-vendor tests — the F1-seam glyphs vendored for facet's SwiftUI
 // tree (facet spec 2026-07-06-facet-swiftui-tree-seam-design §4.5 / §5 sill-B)
 // must actually resolve. `phosphorImage` returns non-nil ONLY when the SVG is
-// bundled AND SwiftDraw parses it, so a non-nil result is the real end-to-end
-// proof: resource present + parseable + rasterizable. Runs in CI (no Xcode
+// in the embedded table AND SwiftDraw parses it, so a non-nil result is the real
+// end-to-end proof: entry present + parseable + rasterizable. Runs in CI (no Xcode
 // locally → these first compile + run there).
 
 import XCTest
@@ -30,14 +30,14 @@ final class PhosphorGlyphVendorTests: XCTestCase {
             let img = phosphorImage(slug, pt: 20)
             XCTAssertNotNil(
                 img,
-                "glyph '\(slug)' did not resolve — missing from bundle or unparseable by SwiftDraw")
+                "glyph '\(slug)' did not resolve — missing from IconAssets or unparseable by SwiftDraw")
             XCTAssertGreaterThan(
                 img?.size.width ?? 0, 0, "glyph '\(slug)' rasterized to zero width")
         }
     }
 
     /// Control (true-positive): a long-vendored glyph resolves — guards against a
-    /// false-green harness where the bundle path is wrong and everything is nil.
+    /// false-green harness where the table key is wrong and everything is nil.
     func testControlGlyphResolves() {
         XCTAssertNotNil(phosphorImage("stack", pt: 20))
     }
