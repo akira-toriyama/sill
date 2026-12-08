@@ -86,6 +86,8 @@ jobs:
       - run: scripts/theme-env.sh
       # A file that drives an animation must honour Reduce Motion.
       - run: scripts/reduce-motion.sh
+      # The embedded icon table must equal the files it is generated from.
+      - run: scripts/icon-assets.sh --check
 
   # api-guard — a removal from the public surface must be RATED major.
   #

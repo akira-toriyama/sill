@@ -5,10 +5,19 @@
 // `Resources/` (viewBox-256 `currentColor` masks for Phosphor, viewBox-24 black
 // masks for Simple Icons) — see each folder's LICENSE.
 //
-// The bundled icons are a CURATED SUBSET, not the full catalogs (Phosphor has
+// NO RESOURCE BUNDLE. The files under `Resources/` are not SwiftPM resources:
+// `scripts/icon-assets.sh` embeds each one as a string in
+// `IconAssets.generated.swift`, and the loaders below read that table. A bundle
+// is a directory beside the binary that every consumer has to ship and that the
+// generated `Bundle.module` accessor has to find again at run time; it did not
+// find it when an app built by Swift 6.3 was started through a symlink, and the
+// app crashed on its first glyph (t-tkcz, measured 2026-12-08). Do not
+// reintroduce `resources:` on the ThemeKit target.
+//
+// The vendored icons are a CURATED SUBSET, not the full catalogs (Phosphor has
 // 1,512 icons × 6 weights; Simple Icons ~3,445). Need one that isn't here? It's
-// upstream — add it in one step: see `Resources/README.md`. (A missing lookup
-// also prints that pointer in DEBUG, once per name.)
+// upstream — add it per `Resources/README.md`. (A missing lookup also prints
+// that pointer in DEBUG, once per name.)
 //
 // WHY SwiftDraw (not NSImage's own SVG / an asset catalog): on macOS 13 the
 // built-in SVG path is the PRIVATE `_NSSVGImageRep` and returns nil; asset
@@ -40,27 +49,7 @@ public enum PhosphorWeight: String, Sendable, CaseIterable {
     public var fileSuffix: String { self == .regular ? "" : "-\(rawValue)" }
 }
 
-// MARK: - Loaders (resource bundle → SwiftDraw)
-
-/// The ThemeKit resource bundle, resolved for every packaging shape.
-///
-/// SwiftPM's generated `Bundle.module` accessor for a statically linked
-/// consumer EXECUTABLE checks exactly two places — the app bundle ROOT
-/// (`Foo.app/sill_ThemeKit.bundle`, which codesign rejects as "unsealed
-/// contents present in the bundle root"; measured 2026-08-11) and the
-/// absolute BUILD_DIR of the machine that built it — then `fatalError`s.
-/// The build-dir fallback exists only on the dev machine, so a packaged
-/// .app crashed on its first glyph lookup anywhere else (facet #448
-/// acceptance, capsule VM). Check the app's SEALED `Contents/Resources/`
-/// first so a .app can legally carry the bundle; `Bundle.module` stays
-/// as the fallback for SwiftPM contexts (tests, `swift run`, prism).
-@MainActor
-private let themeKitResources: Bundle = {
-    if let url = Bundle.main.resourceURL?
-        .appendingPathComponent("sill_ThemeKit.bundle"),
-       let sealed = Bundle(url: url) { return sealed }
-    return Bundle.module
-}()
+// MARK: - Loaders (embedded table → SwiftDraw)
 
 /// A Phosphor icon as a TEMPLATE `NSImage` (a black `currentColor` mask) sized to
 /// `pt × pt`. Template = the widget tints it to the role colour via the shared
@@ -75,12 +64,9 @@ private let themeKitResources: Bundle = {
 @MainActor
 public func phosphorImage(_ name: String, pt: CGFloat,
                           weight: PhosphorWeight = .regular) -> NSImage? {
-    let file = name + weight.fileSuffix
-    return IconStore.templateImage(key: "ph:\(weight.rawValue)/\(file)", pt: pt,
-                                   describe: "Phosphor \"\(name)\" (\(weight.rawValue))") {
-        themeKitResources.url(forResource: file, withExtension: "svg",
-                          subdirectory: "Phosphor/\(weight.rawValue)")
-    }
+    IconStore.templateImage(
+        path: "Phosphor/\(weight.rawValue)/\(name)\(weight.fileSuffix).svg", pt: pt,
+        describe: "Phosphor \"\(name)\" (\(weight.rawValue))")
 }
 
 /// A Simple Icons brand/app logo as a TEMPLATE `NSImage` sized to `pt × pt`.
@@ -90,10 +76,8 @@ public func phosphorImage(_ name: String, pt: CGFloat,
 /// with `isTemplate == false` — it's then drawn raw. @MainActor.
 @MainActor
 public func simpleIconImage(_ name: String, pt: CGFloat) -> NSImage? {
-    IconStore.templateImage(key: "si:\(name)", pt: pt,
-                            describe: "Simple Icons \"\(name)\"") {
-        themeKitResources.url(forResource: name, withExtension: "svg", subdirectory: "SimpleIcons")
-    }
+    IconStore.templateImage(path: "SimpleIcons/\(name).svg", pt: pt,
+                            describe: "Simple Icons \"\(name)\"")
 }
 
 // MARK: - Device-pixel template tint (shared by ThemedButton / ThemedFAB / …)
@@ -148,34 +132,34 @@ func renderedIcon(_ image: NSImage, pt: CGFloat, tint: NSColor,
                         color: image.isTemplate ? tint : nil, scale: scale)
 }
 
-/// Caches the parsed `SVG` (Sendable DOM) per resource so a repaint never
-/// re-reads/re-parses the file; each call wraps it in a fresh vector `NSImage`
+/// Caches the parsed `SVG` (Sendable DOM) per `IconAssets` path so a repaint
+/// never re-parses the string; each call wraps it in a fresh vector `NSImage`
 /// (cheap) sized to `pt`, so callers never alias one image's `size`. A FAILED
-/// lookup (missing / unparseable resource) is cached too (the value is `SVG?`),
-/// so a typo'd or unsupported name is attempted at most once per process — never
-/// re-hit on every repaint.
+/// lookup (a path the table lacks, or an unparseable entry) is cached too (the
+/// value is `SVG?`), so a typo'd or unsupported name is attempted at most once
+/// per process — never re-hit on every repaint.
 @MainActor
 private enum IconStore {
     static var svgs: [String: SVG?] = [:]
 
-    static func templateImage(key: String, pt: CGFloat,
-                              describe: @autoclosure () -> String,
-                              url: () -> URL?) -> NSImage? {
+    static func templateImage(path: String, pt: CGFloat,
+                              describe: @autoclosure () -> String) -> NSImage? {
         let svg: SVG
-        if let cached = svgs[key] {          // present (success OR cached failure)
+        if let cached = svgs[path] {         // present (success OR cached failure)
             guard let hit = cached else { return nil }
             svg = hit
         } else {
-            let parsed = url().flatMap { SVG(fileURL: $0) }
-            svgs[key] = parsed               // cache the SVG, or nil on failure
+            let parsed = IconAssets.files[path].flatMap { SVG(xml: $0) }
+            svgs[path] = parsed              // cache the SVG, or nil on failure
             guard let hit = parsed else {
                 // The vendored set is a CURATED SUBSET (see Resources/README.md).
                 // Tell the developer — once per name — where to get the missing one.
                 #if DEBUG
                 print("""
-                ⚠️ ThemeKit: icon not vendored — \(describe()). The bundled set is a \
+                ⚠️ ThemeKit: icon not vendored — \(describe()). The vendored set is a \
                 curated SUBSET; the glyph almost certainly exists upstream. Add it \
-                (one curl) per Sources/ThemeKit/Resources/README.md.
+                (one curl, then scripts/icon-assets.sh) per \
+                Sources/ThemeKit/Resources/README.md.
                 """)
                 #endif
                 return nil

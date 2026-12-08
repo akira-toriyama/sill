@@ -1,6 +1,6 @@
 // prism — the SVG ICON bench (sill v1.8.0). Proves the new icon foundation LIVE
-// across every theme: the `phosphorImage` / `simpleIconImage` loaders (Bundle.module
-// → SwiftDraw rasterize), the six Phosphor weights, the Simple-Icons brand logos,
+// across every theme: the `phosphorImage` / `simpleIconImage` loaders (embedded
+// table → SwiftDraw rasterize), the six Phosphor weights, the Simple-Icons brand logos,
 // and the new pre-resolved-image API on the real widgets (`ThemedButton.leadingImage`,
 // `ThemedFAB.leadingImage`, `ThemedToolBar.ButtonItem.image`).
 //

@@ -3,7 +3,8 @@
 These folders hold only the icons sill **actually uses so far**, vendored
 as-needed. They are a tiny slice of two much larger open sets — **don't assume
 "this is all there is."** When you need a glyph that isn't here, it almost
-certainly exists upstream: grab it (one command) and drop it in.
+certainly exists upstream: fetch it with one `curl`, then run
+`scripts/icon-assets.sh`.
 
 > At dev time you don't even have to remember this: `phosphorImage(…)` /
 > `simpleIconImage(…)` print a one-line "not vendored — add it" hint (DEBUG)
@@ -17,7 +18,18 @@ certainly exists upstream: grab it (one command) and drop it in.
 | **Simple Icons** | brand / app logos | **3,445** | see `SimpleIcons/` | CC0 | <https://simpleicons.org> · <https://github.com/simple-icons/simple-icons> |
 
 (We vendor as-used on purpose: the full sets are ~12.5k files / ~6 MB and would
-bloat git + every `swift build`'s resource copy. Adding one is trivial.)
+bloat git and every binary that embeds them. Adding one is trivial.)
+
+## The files are embedded in Swift source
+
+ThemeKit has no SwiftPM resource bundle. `scripts/icon-assets.sh` writes every
+`*.svg` and every `LICENSE*` in these folders into a table in
+`Sources/ThemeKit/IconAssets.generated.swift`, one string per file, and the
+loaders read that table. The files here are the source of truth: **after you
+add, change or remove one, run `scripts/icon-assets.sh` from the repo root and
+commit the table with the file.** CI runs `scripts/icon-assets.sh --check` (job
+`appkit-floor`) and fails when the table differs from the files. The head of
+`Icons.swift` records why ThemeKit uses no bundle.
 
 ## Add a Phosphor glyph
 
@@ -32,16 +44,18 @@ bloat git + every `swift build`'s resource copy. Adding one is trivial.)
    curl -fsSL "$B/regular/bookmark-simple.svg"        -o regular/bookmark-simple.svg
    curl -fsSL "$B/bold/bookmark-simple-bold.svg"      -o bold/bookmark-simple-bold.svg
    ```
-3. Use it: `phosphorImage("bookmark-simple", pt: 20)` /
-   `phosphorImage("bookmark-simple", pt: 20, weight: .bold)`. No code change —
-   the loader resolves it from `Bundle.module` by name. (viewBox-256
+3. Embed it: `scripts/icon-assets.sh` (from the repo root).
+4. Use it: `phosphorImage("bookmark-simple", pt: 20)` /
+   `phosphorImage("bookmark-simple", pt: 20, weight: .bold)`. No loader
+   change — the loader looks the name up in the table. (viewBox-256
    `fill="currentColor"` masks; they tint to the role colour automatically.)
 
 ## Add a Simple Icons logo
 
 1. Find the slug on <https://simpleicons.org> (the file name, e.g. `slack`).
 2. `curl -fsSL https://raw.githubusercontent.com/simple-icons/simple-icons/master/icons/slack.svg -o SimpleIcons/slack.svg`
-3. Use it: `simpleIconImage("slack", pt: 18)`. (Single-path monochrome →
+3. Embed it: `scripts/icon-assets.sh` (from the repo root).
+4. Use it: `simpleIconImage("slack", pt: 18)`. (Single-path monochrome →
    tinted to the role colour; for a full-colour app icon build an `NSImage`
    from the real `.app` and pass it as `leadingImage` / `ButtonItem.image`.)
 
@@ -62,6 +76,7 @@ slugs (upstream has no `bsp` / `master-*`) so a later `curl` never collides.
 
 ## License hygiene
 
-`Phosphor/LICENSE` (MIT) and `SimpleIcons/LICENSE.md` (CC0) ship in the bundle.
-MIT requires the notice be kept — leave the LICENSE files in place when you add
-icons. No attribution UI is required for either set.
+`Phosphor/LICENSE` (MIT) and `SimpleIcons/LICENSE.md` (CC0) are embedded with
+the icons, so a binary that carries the icons carries both texts. MIT requires
+the notice be kept — leave the LICENSE files in place when you add icons. No
+attribution UI is required for either set.

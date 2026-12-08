@@ -159,9 +159,18 @@ SF→Phosphor sweep, ROADMAP #2, is complete). Pass a pre-resolved image to
 `ThemedButton/FAB.leadingImage` or `ThemedToolBar.ButtonItem.image` (wins over the
 matching `*Symbol`; template ⇒ tinted, multi-colour ⇒ raw). **The vendored set in
 `Sources/ThemeKit/Resources/` is a CURATED SUBSET, not the full catalogs** — need
-a glyph that isn't there? Add it in one step per
-[`Resources/README.md`](Sources/ThemeKit/Resources/README.md) (a missing lookup
-also prints that pointer in DEBUG).
+a glyph that isn't there? Add it per
+[`Resources/README.md`](Sources/ThemeKit/Resources/README.md): one `curl`, then
+`scripts/icon-assets.sh`. In DEBUG, a lookup of a missing name also prints the
+path of that README.
+
+**ThemeKit ships no resource bundle.** `scripts/icon-assets.sh` embeds the files
+under `Resources/` as strings in a table in
+`Sources/ThemeKit/IconAssets.generated.swift`, and `phosphorImage` and
+`simpleIconImage` read that table. `scripts/icon-assets.sh --check` (CI job
+`appkit-floor`) fails when the table differs from the files. Do not add
+`resources:` to a target that an app links: the head of `Icons.swift` records
+the crash that a bundle caused.
 
 ## Conventions
 
