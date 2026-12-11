@@ -38,7 +38,7 @@ jobs:
       # is no ./package.sh step. XCTest also runs LOCALLY now via
       # `scripts/test.sh` (an installed Xcode over the CLT-default shell); CI is
       # the canonical required gate.
-      - uses: akira-toriyama/.github/actions/swift-build@v2.9.0
+      - uses: akira-toriyama/.github/actions/swift-build@v2
 
   # appkit-floor — the 3-floor AppKit policy, machine-enforced.
   #
