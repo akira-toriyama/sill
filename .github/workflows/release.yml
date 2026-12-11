@@ -1,21 +1,12 @@
 name: Release
 
-# Rolling-DRAFT release for sill, driven by glyph — the same verdict engine
-# every app in the family releases through, minus the artifact.
-#
-# WHY THIS IS NOT A CALLER OF glyph's RELEASE REUSABLE.
-# `akira-toriyama/glyph/.github/workflows/release.yml` validates its inputs with
-# "exactly one of `app` (package.sh → <App>.zip) or `binary` (build.sh →
-# bin/<name>)" and then BUILDS that artifact on a macOS runner. sill is
-# library-only: SwiftPM consumes it purely by git tag, so there is no .app and
-# no bare binary to attach, and there is nothing for that reusable to build.
-# Rather than invent a fake artifact to satisfy the arity check, sill calls the
-# same `glyph release` the reusable calls, directly. The consequence is that the
-# soft no-release contract (exit 1 = "nothing version-worthy since the last
-# tag") is handled HERE — the reusable folds it into a success no-op once on
-# behalf of its callers, and sill is not one of them.
-# If a second library ever needs this, that is the rule-of-three trigger to add
-# a `library` (artifact-less) mode to the reusable and retire this file.
+# Rolling-DRAFT release for sill: a thin caller of glyph's release reusable in
+# its verdict-only shape. sill is library-only — SwiftPM consumes it purely by
+# git tag — so this caller passes neither `app` nor `binary`, and the reusable
+# computes the verdict and upserts the draft on an ubuntu runner, building and
+# attaching nothing. The walk, the upsert, the fold of glyph's soft
+# no-release exit and the binary that runs them all ship from glyph at the one
+# tag pinned below; this file supplies the triggers and the footer.
 #
 # WHAT A RELEASE MEANS HERE.
 # A push to main makes glyph walk main's squash commits since the highest v*
@@ -50,101 +41,46 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# pull-requests: read is the walk's (GET /commits/{sha}/pulls, GET
+# /pulls/{n}/commits). sill is public, so those endpoints would answer without
+# it — but the reusable declares it, and a caller that grants less than its
+# reusable declares fails to start (startup_failure; glyph docs/DESIGN.md §6).
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   release:
-    # ubuntu, not macos: this job compiles nothing. It resolves a verdict from
-    # git history plus the GitHub API and writes a release — none of which
-    # needs Xcode or a macOS-26 host. (glyph's install action detects the
-    # runner's OS/arch, so the Linux tarball is what lands here.)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # glyph walks tags and a commit range out of LOCAL git, so the full
-          # history must be present — a shallow checkout has no tags to walk
-          # from and would re-release the world.
-          fetch-depth: 0
-          # The release is written through the gh API with GH_TOKEN, never git
-          # push, so the checkout token has no job to do. t-yaxa / zizmor
-          # artipacked.
-          persist-credentials: false
+    # Same tag as build.yml's api-guard install step: one glyph revision decides
+    # what a commit MEANS for both the gate and the release, so the two can
+    # never disagree. No `glyph-version` input: the reusable installs the binary
+    # of the tag it is pinned to (job.workflow_ref), so the two cannot drift.
+    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.0.1
+    with:
+      dry-run: ${{ github.event.inputs.dry_run == 'true' }}
+      # A library's footer is how to DEPEND on it, not how to install it — the
+      # input's name is the app family's.
+      #
+      # It does NOT open with `---`: glyph appends the footer after exactly
+      # one separator of its own (`--footer-file`, documented in `glyph
+      # release --help`), so a leading rule here renders as two.
+      # It also names no version: the footer is composed BEFORE the walk
+      # that decides the tag, and re-walking just to interpolate it would
+      # let a merge landing between the two walks version one range and
+      # describe another — the exact split `glyph release` exists to
+      # prevent. The release's own tag is right above this block.
+      install-notes: |
+        ## Use
 
-      # Same pin as build.yml's api-guard job: one glyph revision decides what
-      # a commit MEANS for both the gate and the release, so the two can never
-      # disagree. The action verifies the download's checksum and its build
-      # provenance (fail-closed).
-      - uses: akira-toriyama/glyph/.github/actions/install@v8.0.1
-        with:
-          version: v8.0.1
-          token: ${{ github.token }}
+        sill is consumed by SwiftPM **by git tag** — there is no binary
+        artifact attached to this release. Pin this release's tag (SwiftPM
+        strips the leading `v`):
 
-      - name: Compose the verdict and upsert the rolling DRAFT
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          # A library's footer is how to DEPEND on it, not how to install it.
-          # Passed as an env var and written with printf '%s' so the shell
-          # never expands its backticks — the markdown is data, not script.
-          #
-          # It does NOT open with `---`: glyph appends the footer after exactly
-          # one separator of its own (`--footer-file`, documented in `glyph
-          # release --help`), so a leading rule here renders as two.
-          # It also names no version: the footer is composed BEFORE the walk
-          # that decides the tag, and re-walking just to interpolate it would
-          # let a merge landing between the two walks version one range and
-          # describe another — the exact split `glyph release` exists to
-          # prevent. The release's own tag is right above this block.
-          FOOTER: |
-            ## Use
+        ```swift
+        .package(url: "https://github.com/akira-toriyama/sill.git",
+                 .upToNextMinor(from: "X.Y.Z")),
+        ```
 
-            sill is consumed by SwiftPM **by git tag** — there is no binary
-            artifact attached to this release. Pin this release's tag (SwiftPM
-            strips the leading `v`):
-
-            ```swift
-            .package(url: "https://github.com/akira-toriyama/sill.git",
-                     .upToNextMinor(from: "X.Y.Z")),
-            ```
-
-            The family pins `.upToNextMinor` deliberately: a sill minor can
-            still change how a widget looks, so consumers step versions on
-            purpose rather than drifting into one.
-        run: |
-          set -euo pipefail
-          printf '%s' "$FOOTER" > "$RUNNER_TEMP/footer.md"
-
-          args=(release --json --footer-file "$RUNNER_TEMP/footer.md")
-          if [ "${DRY_RUN:-false}" = "true" ]; then
-            args=(release --dry-run --json --footer-file "$RUNNER_TEMP/footer.md")
-          fi
-
-          status=0
-          glyph "${args[@]}" > "$RUNNER_TEMP/verdict.json" 2> "$RUNNER_TEMP/verdict.err" || status=$?
-          cat "$RUNNER_TEMP/verdict.err" >&2
-
-          # Exit 1 is glyph's SOFT no-release: nothing version-worthy since the
-          # last tag (sill's most frequent PR type is :recycle:, which bumps
-          # nothing). glyph has already converged the draft state by this
-          # point, so the run is complete — fold it into a success no-op. Any
-          # other non-zero status is a real failure and must stay red.
-          if [ "$status" -eq 1 ]; then
-            reason="$(jq -r '.reason // empty' "$RUNNER_TEMP/verdict.json" 2>/dev/null || true)"
-            echo "::notice::${reason:-no release-worthy changes since the last tag} — nothing to do."
-            exit 0
-          fi
-          [ "$status" -eq 0 ] || exit "$status"
-
-          tag="$(jq -r .tag "$RUNNER_TEMP/verdict.json")"
-          action="$(jq -r .action "$RUNNER_TEMP/verdict.json")"
-          url="$(jq -r '.url // empty' "$RUNNER_TEMP/verdict.json")"
-          echo "::notice::verdict: $tag (draft $action) ${url}"
-          {
-            echo "### Rolling draft: \`$tag\`"
-            echo
-            echo "Draft $action. **No tag exists until a human publishes it.**"
-            [ -n "$url" ] && echo "$url"
-          } >> "$GITHUB_STEP_SUMMARY"
+        The family pins `.upToNextMinor` deliberately: a sill minor can
+        still change how a widget looks, so consumers step versions on
+        purpose rather than drifting into one.
