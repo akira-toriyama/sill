@@ -93,7 +93,7 @@ let package = Package(
         // (#181, #201, #228), and `brew install` of wand v10.1.1 failed on a
         // Mac without Xcode (t-8aaa).
         .package(url: "https://github.com/swhitty/SwiftDraw.git",
-                 .upToNextMinor(from: "0.24.0")),
+                 .upToNextMinor(from: "0.31.0")),
         // swiftlang/, NOT apple/ — the repo moved and `apple/` is the stale
         // redirect. SwiftPM derives the package identity from the URL, so a
         // consumer that pulls both (glance does) hits "Conflicting identity for
