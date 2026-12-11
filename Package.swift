@@ -86,11 +86,12 @@ let package = Package(
         // `rasterize` / `NSImage(_:)` API.
         //
         // Dependabot keeps proposing a newer release, and the `build` job in
-        // build.yml decides: its step "Build (CommandLineTools only)" compiles
-        // this package without Xcode, so the proposal is red until a release
-        // builds there. Before that step existed, three proposals merged on a
-        // green run (#181, #201, #228), and `brew install` of wand v10.1.1
-        // failed on a Mac without Xcode (t-8aaa).
+        // build.yml decides: the step "Build (CommandLineTools only)" of the
+        // hub's swift-build action compiles this package without Xcode, so the
+        // proposal is red until a release builds there. Before that step
+        // existed, three proposals merged on a green run (#181, #201, #228),
+        // and `brew install` of wand v10.1.1 failed on a Mac without Xcode
+        // (t-8aaa).
         .package(url: "https://github.com/swhitty/SwiftDraw.git",
                  .upToNextMinor(from: "0.24.0")),
         // swiftlang/, NOT apple/ — the repo moved and `apple/` is the stale
