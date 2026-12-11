@@ -32,10 +32,11 @@ jobs:
           persist-credentials: false
 
       # Shared Swift build (setup-xcode + SPM cache + build + test, then a
-      # debug build with CommandLineTools alone, which lacks the macro plugins
-      # Xcode carries; Package.swift's SwiftDraw pin says why that build
-      # matters here). sill is LIBRARY-ONLY (no .app) so — unlike facet — there
-      # is no ./package.sh step. XCTest also runs LOCALLY now via
+      # debug build with CommandLineTools alone). CommandLineTools lacks the
+      # macro plugins Xcode carries; the comment on the SwiftDraw pin in
+      # Package.swift says why the CommandLineTools build matters here. sill
+      # is LIBRARY-ONLY (no .app) so — unlike facet — there is no ./package.sh
+      # step. XCTest also runs LOCALLY now via
       # `scripts/test.sh` (an installed Xcode over the CLT-default shell); CI is
       # the canonical required gate.
       - uses: akira-toriyama/.github/actions/swift-build@v2
