@@ -94,11 +94,22 @@ the one sill tag alongside the rest: `Palette`, `CLIKit`, `LogKit`,
 dependency it could avoid. `Sources/CLIKit/CLIKit.swift`, *header*.
 
 **mechanism-only** — the boundary sill draws for shared code: sill supplies the
-MECHANISM, the app keeps the POLICY. `CLIKit` owns no verb vocabulary (the app
-supplies the arity table); `ink(_:of:)` is a shared default for the common
-four-tier case, not a complete answer (facet still tints at ~21 distinct stops at
-the draw site). When a proposal cannot be stated as mechanism, it belongs in the
-app. `Sources/CLIKit/CLIKit.swift`, *Arity*.
+MECHANISM, the app keeps the POLICY. A rule every app applies the same way counts
+as mechanism once it is lifted: `CLIKit` owns the grammar's rules (one verb per
+domain, where a modifier applies, the exit-code floor) but no vocabulary, no
+value's meaning and no handler — the app declares those in its `Grammar`.
+`ink(_:of:)` is a shared default for the common four-tier case, not a complete
+answer (facet still tints at ~21 distinct stops at the draw site). When a
+proposal cannot be stated as mechanism, it belongs in the app.
+`Sources/CLIKit/CLIKit.swift`, *header*.
+
+**domain · verb · modifier** — the three parts of a daemon command,
+`<tool> <domain> --<verb> [--<modifier> …]`. A domain takes exactly one verb, the
+action; a modifier changes how that verb runs and applies only to the verbs that
+list it. A *standalone* modifier may also be given alone, in place of a verb
+(perch `overlay --theme NAME`). Distinguish from **arity** — how many values a
+flag consumes, each with the label help prints (`.takes("X", "Y")`).
+[`clikit.md`](clikit.md).
 
 ---
 
