@@ -15,6 +15,13 @@
 //   • screen-union — the overlay spans the whole desktop (every display); the
 //     multi-display HOTPLUG reflow needs a second monitor to exercise (single-display
 //     can't prove that one path — the union MATH is unit-tested).
+//   • overlay shape (t-srfy) — `OverlayShell` + `ChildOverlayGlue`, the three shapes
+//     facet's overlays take: a shadowed preview CARD beside a spot (click through it;
+//     the shadow follows the rounded card, not a rectangle), a VEIL with two spotlit
+//     slots placed from SCREEN rects via `overlayLocalRect` (the upper-left slot must
+//     appear upper-left — a wrong flip mirrors it), and line-pets riding a host
+//     window's border (drag and resize the host: the pets stay on its edge, the
+//     resize included).
 //
 // prism imports no app View: this draws the REAL ThemeKit shell so the bench can't drift.
 
@@ -23,6 +30,7 @@ import SwiftUI
 import Palette
 import PaletteKit
 import ThemeKit
+import ThemeKitUI
 
 // MARK: - Spawned demo content (SwiftUI — the shell hosts this via NSHostingView)
 
@@ -77,6 +85,71 @@ private struct ShellOverlayContent: View {
     }
 }
 
+/// The hover-preview CARD (facet's off-screen window preview): a stand-in window
+/// thumbnail, rounded, ringed in `primary`. Shown in a shadowed overlay, so the
+/// window shadow must trace the rounded card.
+private struct OverlayPreviewCard: View {
+    let p: ResolvedPalette
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        VStack(spacing: 0) {
+            HStack(spacing: 5) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Circle().fill(Color(nsColor: p.muted)).frame(width: 7, height: 7)
+                }
+                Spacer()
+            }
+            .padding(8)
+            .background(Color(nsColor: p.muted).opacity(0.25))
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach([0.9, 0.7, 0.8, 0.5], id: \.self) { w in
+                    Capsule().fill(Color(nsColor: p.foreground).opacity(0.35))
+                        .frame(width: 220 * w, height: 6)
+                }
+                Text("hover preview · click through me")
+                    .font(sysFont(10, weight: .semibold, design: .monospaced))
+                    .foregroundColor(Color(nsColor: p.foreground))
+                    .padding(.top, 4)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .background(Color(nsColor: p.background ?? .windowBackgroundColor))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color(nsColor: p.primary), lineWidth: 2))
+    }
+}
+
+/// The DnD prediction VEIL (facet's real-window drop preview): a dark veil over the
+/// overlay with the slots cut out (even-odd), the dragged slot solid `primary`, the
+/// reshaped one dashed `secondary`. The slots arrive in the overlay's CONTENT space
+/// (`overlayLocalRect`), so they land exactly on their screen rects.
+private struct OverlayVeil: View {
+    let p: ResolvedPalette
+    let dragged: CGRect
+    let affected: CGRect
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Canvas { ctx, size in
+                var veil = Path(CGRect(origin: .zero, size: size))
+                for slot in [dragged, affected] {
+                    veil.addRoundedRect(in: slot, cornerSize: CGSize(width: 4, height: 4))
+                }
+                ctx.fill(veil, with: .color(.black.opacity(0.5)), style: FillStyle(eoFill: true))
+                ctx.stroke(Path(roundedRect: dragged, cornerRadius: 4),
+                           with: .color(Color(nsColor: p.primary)), lineWidth: 2)
+                ctx.stroke(Path(roundedRect: affected, cornerRadius: 4),
+                           with: .color(Color(nsColor: p.secondary)),
+                           style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            }
+            Text("veil · the solid slot must sit UPPER-LEFT  (Esc while prism active · or “dismiss all”)")
+                .font(sysFont(11, weight: .bold, design: .monospaced))
+                .foregroundColor(.white)
+                .offset(x: dragged.minX, y: dragged.maxY + 8)
+        }
+    }
+}
+
 // MARK: - Live shell controller (owns each spawned shell + its teardown)
 
 @MainActor private final class ShellDemo: ObservableObject {
@@ -88,12 +161,18 @@ private struct ShellOverlayContent: View {
         let panel: ShellPanel
         let monitor: ShellDismissMonitor
         let reconfig: ScreenReconfigGlue?
-        init(_ panel: ShellPanel, _ monitor: ShellDismissMonitor, _ reconfig: ScreenReconfigGlue? = nil) {
+        /// Whatever else must live and die with the shell (an `OverlayShell` riding
+        /// it, its `ChildOverlayGlue`) — torn down before the shell fades.
+        let extraTeardown: (() -> Void)?
+        init(_ panel: ShellPanel, _ monitor: ShellDismissMonitor, _ reconfig: ScreenReconfigGlue? = nil,
+             extraTeardown: (() -> Void)? = nil) {
             self.panel = panel; self.monitor = monitor; self.reconfig = reconfig
+            self.extraTeardown = extraTeardown
         }
         func teardown() {
             monitor.stop()
             reconfig?.stop()
+            extraTeardown?()
             ShellFade().fadeOut(panel)
         }
     }
@@ -184,6 +263,78 @@ private struct ShellOverlayContent: View {
         live.append(entry)
         ShellFade().fadeIn(panel)
     }
+
+    // The overlay shape (t-srfy): OverlayShell — floor-2 shell, SwiftUI content.
+
+    /// Register a free-standing overlay: Esc while prism is active (it is
+    /// click-through, so no outside click ever lands on it) or "dismiss all".
+    private func track<C: View>(_ overlay: OverlayShell<C>) {
+        let mon = ShellDismissMonitor()
+        let entry = Live(overlay.panel, mon)
+        mon.start(panel: overlay.panel, onOutsideClick: false) { [weak self, weak entry] in
+            guard let self, let entry else { return }
+            self.dismiss(entry)
+        }
+        live.append(entry)
+    }
+
+    func overlayPreviewCard(_ p: ResolvedPalette) {
+        guard let vf = NSScreen.main?.visibleFrame else { return }
+        let size = CGSize(width: 280, height: 170)
+        let overlay = OverlayShell(level: .statusBar, hasShadow: true, rootView: OverlayPreviewCard(p: p))
+        overlay.show(at: CGRect(x: vf.midX + 40, y: vf.midY - size.height / 2,
+                                width: size.width, height: size.height))
+        track(overlay)
+    }
+
+    func overlayVeil(_ p: ResolvedPalette) {
+        guard let vf = NSScreen.main?.visibleFrame else { return }
+        // Both slots are SCREEN rects (bottom-left origin). The dragged one sits in
+        // the screen's upper-left quadrant, the affected one lower-right of it.
+        let dragged = CGRect(x: vf.minX + vf.width * 0.10, y: vf.maxY - vf.height * 0.40,
+                             width: vf.width * 0.30, height: vf.height * 0.28)
+        let affected = CGRect(x: vf.minX + vf.width * 0.45, y: vf.minY + vf.height * 0.12,
+                              width: vf.width * 0.40, height: vf.height * 0.35)
+        let overlay = OverlayShell(level: .statusBar,
+                                   rootView: OverlayVeil(p: p,
+                                                         dragged: overlayLocalRect(dragged, in: vf),
+                                                         affected: overlayLocalRect(affected, in: vf)))
+        overlay.show(at: vf)
+        track(overlay)
+    }
+
+    func overlayPetsOnHost(_ p: ResolvedPalette) {
+        // The host: an ordinary titled, resizable window to drag and resize.
+        let host = makeWindowShell(WindowShellSpec(keyMode: .always,
+                                                   chrome: .titled(resizable: true, closable: true),
+                                                   nonactivating: false))
+        let size = CGSize(width: 360, height: 220)
+        host.contentView = NSHostingView(rootView: ShellDemoContent(
+            p: p, title: "host window · pets ride its border",
+            note: "Drag me, resize me: the click-through overlay\n(ChildOverlayGlue, outset 24) follows."))
+        if let vf = NSScreen.main?.visibleFrame {
+            host.setFrame(CGRect(x: vf.midX - size.width / 2, y: vf.midY - size.height / 2,
+                                 width: size.width, height: size.height), display: true)
+        }
+        // The pets: a click-through overlay 24 pt larger than the host on every
+        // side, walking the host's outer edge (inset == the outset).
+        let pad: CGFloat = 24
+        let pets = OverlayShell(rootView: LinePetsView(pets: [.chomp, .ghost], inset: pad,
+                                                       scale: 0.9, speed: 90))
+        let glue = ChildOverlayGlue()
+        let mon = ShellDismissMonitor()
+        let entry = Live(host, mon, extraTeardown: {
+            glue.detach()
+            pets.hide()
+        })
+        mon.start(panel: host) { [weak self, weak entry] in
+            guard let self, let entry else { return }
+            self.dismiss(entry)
+        }
+        live.append(entry)
+        ShellFade().fadeIn(host)
+        glue.attach(pets.panel, to: host, outset: pad)
+    }
 }
 
 struct MockWindowShell: View, ShowcaseBench {
@@ -195,7 +346,7 @@ struct MockWindowShell: View, ShowcaseBench {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("ThemeKit · WindowShell — the family's ONE parameterized AppKit window shell (key-mode / chrome / level / collectionBehavior / click-through), content via NSHostingView (SwiftUI). The card shows an INLINE MOCK of a shell surface; the LIVE TRIGGERS spawn the REAL shell so you can verify single-display behavior: key-on-demand typing, click-through, Esc/outside-click dismiss, fade, auto-size. (Multi-display hotplug reflow needs a 2nd monitor; the union MATH is unit-tested.)")
+            Text("ThemeKit · WindowShell — the family's ONE parameterized AppKit window shell (key-mode / chrome / level / collectionBehavior / click-through), content via NSHostingView (SwiftUI). The card shows an INLINE MOCK of a shell surface; the LIVE TRIGGERS spawn the REAL shell so you can verify single-display behavior: key-on-demand typing, click-through, Esc/outside-click dismiss, fade, auto-size, and the OVERLAY shape (OverlayShell — a shadowed card, a veil placed from screen rects, pets riding a host window via ChildOverlayGlue). (Multi-display hotplug reflow needs a 2nd monitor; the union MATH is unit-tested.)")
                 .font(sysFont(9, weight: .semibold, design: .monospaced))
                 .foregroundColor(Color(nsColor: p.muted))
                 .fixedSize(horizontal: false, vertical: true)
@@ -208,12 +359,21 @@ struct MockWindowShell: View, ShowcaseBench {
                         .shadow(color: .black.opacity(0.30), radius: 10, y: 5)
                 }
 
+                cell("inline mock · an overlay card") {
+                    OverlayPreviewCard(p: p)
+                        .frame(width: 220, height: 132)
+                        .shadow(color: .black.opacity(0.30), radius: 10, y: 5)
+                }
+
                 cell("live triggers · spawn the real shell") {
                     VStack(alignment: .leading, spacing: 8) {
                         trigger("key-on-demand + text field") { demo.editableOnDemand(p) }
                         trigger("titled · resizable")         { demo.titledResizable(p) }
                         trigger("HUD panel")                  { demo.hud(p) }
                         trigger("click-through · screen-union") { demo.clickThroughOverlay(p) }
+                        trigger("overlay · preview card (shadow)") { demo.overlayPreviewCard(p) }
+                        trigger("overlay · veil from screen rects") { demo.overlayVeil(p) }
+                        trigger("overlay · pets ride a host")    { demo.overlayPetsOnHost(p) }
                         Button { demo.dismissAll() } label: {
                             Text("dismiss all").font(sysFont(9, weight: .semibold, design: .monospaced))
                         }

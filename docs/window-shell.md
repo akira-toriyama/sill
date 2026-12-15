@@ -1,0 +1,88 @@
+# Window shell — the overlay shape
+
+The window shell is floor 2 of the AppKit policy (CLAUDE.md, "AppKit 使用可ポリシー";
+[glossary §6](glossary.md#6-the-appkit-floors)): a `.nonactivatingPanel` that floats
+without stealing focus. AppKit owns the shell only; what it shows is SwiftUI through
+`NSHostingView`. The factory and its helpers are `Sources/ThemeKit/WindowShell.swift`.
+
+This page covers one shape of that shell, the **overlay**: a window that only shows.
+It floats at a level above other windows, every click falls through it to whatever is
+beneath, it never takes key, it never activates its app, and it stays up while its app
+is inactive.
+
+| piece | module | what |
+|---|---|---|
+| `WindowShellSpec.overlay(level:collectionBehavior:hasShadow:)` | ThemeKit | the spec of the shape; `makeWindowShell` builds the window |
+| `OverlayShell<Content>` | ThemeKitUI | the window plus its SwiftUI host: `show(at:)`, `hide()`, `rootView` |
+| `overlayLocalRect(_:in:)` | ThemeKit | a rect in global screen space → the overlay content's top-left space |
+| `ChildOverlayGlue` | ThemeKit | rides an overlay on a parent window, `outset` larger, through its moves and resizes |
+
+Code: `Sources/ThemeKit/WindowShellOverlay.swift`, `Sources/ThemeKitUI/OverlayShell.swift`.
+Live check: prism, WindowShell bench, the three `overlay ·` triggers.
+
+## The overlay's properties
+
+The middle column is what sill sets and why. The right three columns are facet's
+hand-built overlays on 2026-12-15, the baseline its move to `OverlayShell` must
+keep: `FacetView/PreviewOverlay.swift` (the tree's hover preview),
+`FacetView/DndPredictionOverlay.swift` (the real-window drop preview) — both from the
+`clickThroughOverlay` factory in `FacetView/OverlayPanel.swift` — and the line-pets
+window in `FacetApp/PanelHost.swift` + `PetWindowView.swift`.
+
+| property | sill overlay, and why | hover preview | DnD veil | line-pets |
+|---|---|---|---|---|
+| window | `ShellPanel` (`NSPanel`), `[.borderless, .nonactivatingPanel]`: floats without activating the app | `NSPanel`, same mask | same | same |
+| key | never: `canBecomeKey == false`, so ordering it in cannot resign the host's key window or its IME | never (borderless panel) | never | never |
+| clicks | `ignoresMouseEvents = true`: the overlay shows; every click lands beneath it | same | same | same, plus a `hitTest` → nil view (redundant) |
+| level | `.statusBar` by default, a knob. A host that must stay operable on top raises itself above (facet's tree panel) | `.statusBar` | `.statusBar` | the tree panel's level |
+| Spaces | every Space, `.stationary` in Mission Control, `.fullScreenAuxiliary`, `.ignoresCycle` (out of `⌘\``, which it can never be the target of) — `overlayCollectionBehavior`, a knob | the first three, no `.ignoresCycle` | same | the tree panel's |
+| shadow | off by default, a knob. Traced from the content's alpha, so a rounded card casts a rounded shadow; `OverlayShell` re-traces it on every `show(at:)` and content change | on | off | off |
+| background | clear and non-opaque: the content decides every pixel | same | same | same |
+| hides while the app is inactive | no (`hidesOnDeactivate = false`). An `.accessory` app is never active, so the `NSPanel` default would keep the overlay off screen | no | no | **not set — the `NSPanel` default, yes** (see below) |
+| ordering in | `orderFrontRegardless`: shows while the app is inactive, without activating it | `orderFront(nil)` | `orderFront(nil)` | with the tree panel, as its child |
+| placement | `show(at:)` with a rect in AppKit screen space (bottom-left origin); a child rides its parent through `ChildOverlayGlue` | `setFrame` to the rect beside the row | `setFrame` to the screen | `syncPetWindow()`, called wherever the panel frame changes |
+| content | SwiftUI in an `NSHostingView` with `sizingOptions = []` (the caller's frame is the frame; by default the host pins its window to the content's ideal size) and `safeAreaRegions = []` (content space is exactly the window's) | `NSImageView` | `NSView.draw` | `NSView.draw` (sill's `drawLinePets`) |
+
+### Content that draws at screen positions
+
+A hosted SwiftUI view draws from the overlay's top-left, +y down; AppKit hands out
+screen rects from the primary display's bottom-left, +y up. `overlayLocalRect(rect,
+in: overlayFrame)` converts one to the other against the overlay's own frame, so the
+same call serves a card beside a row and a veil over every display
+(`screenUnionFrame()`). The DnD veil's slots are exactly this: screen rects in, holes
+cut with an even-odd fill (`FillStyle(eoFill: true)`) in a `Canvas`.
+
+### Line-pets: the same shape, riding a parent
+
+The pets window is the overlay shape too. What it adds is where it sits: a child of
+the tree panel, `pad` larger on every side, so sprites can straddle the panel's edge
+that the panel's own clipped view would cut in half. That is `ChildOverlayGlue`:
+
+```swift
+let pets = OverlayShell(rootView: LinePetsView(pets: pets, inset: pad,
+                                               scale: scale, speed: speed))
+glue.attach(pets.panel, to: treePanel, outset: pad)
+```
+
+The glue copies the parent's level and Spaces, adds the child above it, and keeps its
+frame at the parent's grown by `outset` on every move and resize, the live-resize ticks
+included. A level or Spaces change on the parent posts no notification: call `sync()`.
+`LinePetsView` (ThemeKitUI) runs on its own clock and takes `inset` (the pad) and
+`speed` in points per second; facet's lap time converts as
+`speed = 2 × (width + height) / lapSeconds` of the border rect.
+
+Not measured: whether facet's pets window, which leaves `hidesOnDeactivate` at the
+`NSPanel` default, disappears while facet is inactive after it has been active (facet
+switches itself to `.regular` and back). The sill overlay does not hide either way.
+
+## Other overlays in the family (2026-12-15)
+
+Each is a hand-built click-through window today; each fits
+`.overlay(level:collectionBehavior:)` with no new knob. Moving their contents to
+SwiftUI is each app's own migration.
+
+| app | overlay | level | Spaces | shadow |
+|---|---|---|---|---|
+| perch | hint canvas, search, grid (`NSPanel`, screen union) | `.statusBar` | the sill default | off |
+| halo | focus ring (`NSWindow`) | `.floating` | desktop-local: `[.stationary, .ignoresCycle, .fullScreenAuxiliary]` | off |
+| wand | cast trail, burst, decal, arcade score (`NSWindow`) | `.screenSaver` | the sill default | off |

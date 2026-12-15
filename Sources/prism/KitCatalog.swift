@@ -608,19 +608,24 @@ ThemedBackdropView(
                  "sizeShellToContent(_:max:) — fit the panel to its content's fittingSize, top-left pinned, invalidateShadow",
                  "ShellFade(duration:) — fadeIn/fadeOut the WHOLE window (animator().alphaValue); fadeOut gated by a monotonic shouldOrderOut token (quick re-show safe)",
                  "ShellDismissMonitor.start(panel:onEscape:onOutsideClick:dismiss:) — Esc (key 53) + same-app outside-click dismissal; cross-app (resign-key) is the caller's to wire",
+                 "OVERLAY SHAPE (t-srfy): WindowShellSpec.overlay(level: = .statusBar, collectionBehavior: = WindowShellSpec.overlayCollectionBehavior [all Spaces · stationary · fullScreenAuxiliary · ignoresCycle], hasShadow: = false) — never key, click-through, non-activating, clear, NOT hidden while the app is inactive. Property table: docs/window-shell.md",
+                 "OverlayShell<Content: View>(level:collectionBehavior:hasShadow:rootView:) (ThemeKitUI) — the overlay window + its SwiftUI host (sizingOptions [] · safeAreaRegions [] — the window's frame is the caller's); show(at: screenRect) (orderFrontRegardless, never key, re-traces the shadow) · hide() · isVisible · rootView (set to re-render) · panel",
+                 "overlayLocalRect(_ screenRect:in overlayFrame:) -> CGRect — AppKit global screen space (bottom-left) → the overlay content's top-left space; pure, so a hosted view can draw at screen positions",
+                 "ChildOverlayGlue.attach(_ child:to parent:outset:) / sync() / detach() — rides an overlay on a parent window as a child, `outset` larger on every side, copying its level + Spaces and following every move and resize (line-pets on a panel border)",
              ],
         variants: [
                  "keyMode: never (transient-popup discipline) / onDemand (key only when a subview needs it — facet KeyablePanel, IME edit) / always (editable launcher window)",
                  "chrome: borderless (overlays/popovers/launchers) / titled(resizable:closable:) / hud (.hudWindow). nonactivating toggles .nonactivatingPanel",
-                 "click-through (ignoresMouseEvents) — pure pass-through overlay (shares the helper with halo's raw NSWindow overlay)",
+                 "click-through (ignoresMouseEvents) — pure pass-through overlay; the named shape is WindowShellSpec.overlay / OverlayShell (facet hover preview · DnD veil · line-pets, perch hint canvases, halo ring, wand cast trail + bursts)",
                  "screen-union contentRect spanning every display; live hotplug reflow needs real multi-display hardware (union MATH is unit-tested)",
-                 "prism: inline mock of a shell surface + live triggers spawning the REAL shell (key-on-demand typing, click-through, titled-resizable, HUD, screen-union) for single-display verification",
+                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, click-through, titled-resizable, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window) for single-display verification",
              ],
         family: .feedback,
         imports: [
             "import AppKit   // ShellPanel (NSPanel) + NSHostingView host content SwiftUI",
             "import SwiftUI  // NSHostingView(rootView:) wraps the shell's content",
-            "import ThemeKit // WindowShellSpec, makeWindowShell(_:), ShellPanel, ShellFade",
+            "import ThemeKit // WindowShellSpec, makeWindowShell(_:), ShellPanel, ShellFade, overlayLocalRect, ChildOverlayGlue",
+            "import ThemeKitUI // OverlayShell (a click-through overlay with SwiftUI content)",
         ],
         initSnippet: """
   let spec = WindowShellSpec(keyMode: .onDemand)   // all WindowShellSpec params are defaulted
@@ -628,6 +633,11 @@ ThemedBackdropView(
   panel.contentView = NSHostingView(rootView: MyShellContent())
   panel.setFrame(CGRect(x: 0, y: 0, width: 380, height: 200), display: true)
   ShellFade().fadeIn(panel)   // orderFrontRegardless + animator().alphaValue fade
+
+  // A click-through overlay (hover preview, veil, pets): the shape + its SwiftUI host.
+  let preview = OverlayShell(hasShadow: true, rootView: MyPreviewCard())
+  preview.show(at: screenRect)   // AppKit screen space; never key, never activates
+  preview.hide()
 """,
         sourcePath: "ThemeKit/WindowShell.swift",
         isAtom: true),
