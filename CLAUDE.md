@@ -61,7 +61,7 @@ tests passed while the body rows rendered blank, caught only in prism). So still
 | `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · fonts | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · animated themes — color-only dynamic atom | AppKit (animator) |
 | `ConfigSchema` | one `Spec<Root>` decodes config.toml + emits its JSON Schema | pure |
-| `CLIKit` | arity-driven argv tokenizer | pure |
+| `CLIKit` | the daemon CLIs' one grammar: `Grammar` table → `resolve` · `dispatch` · `help` · `finish`, `Outcome`, `DoctorReport` ([docs/clikit.md](docs/clikit.md)) | pure |
 | `LogKit` | `Log(app:)` — the family's `/tmp/<app>.log` + `<APP>_DEBUG` two-level logger, one appending handle per process | pure |
 | `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — the family's config-file watcher: follows the path through atomic saves, waits for a missing file or directory, trailing debounce, `@MainActor` | pure |
 | `ListCore` | Foundation-only pure logic behind the stateful list widgets (rows · selection · collapse · DnD geometry); List/ComboBox/Menu wrap it | pure |

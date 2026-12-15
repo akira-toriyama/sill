@@ -1,0 +1,83 @@
+// What `Grammar.init` refuses. It crashes on a problem (a broken table is a
+// programming error), so these tests read the problem list it checks.
+
+import XCTest
+@testable import CLIKit
+
+final class GrammarTests: XCTestCase {
+
+    private func problems(tool: String = "t", _ domains: [CLIKit.Domain],
+                          exitCodes: [Int32: String] = [:]) -> [String] {
+        CLIKit.Grammar.problems(tool: tool, domains: domains, exitCodes: exitCodes)
+    }
+
+    private func domain(_ name: String = "d", verbs: [CLIKit.Verb], modifiers: [CLIKit.Modifier] = []) -> CLIKit.Domain {
+        CLIKit.Domain(name, "summary", verbs: verbs, modifiers: modifiers)
+    }
+
+    private func verb(_ flag: String = "--go", modifiers: [String] = [], requires: [String] = []) -> CLIKit.Verb {
+        Fixture.verb(flag, "summary", modifiers: modifiers, requires: requires)
+    }
+
+    func testTheFourAppTablesAreConsistent() {
+        for g in Fixture.apps + [HelpTests.demo] {
+            XCTAssertEqual(CLIKit.Grammar.problems(tool: g.tool, domains: g.domains, exitCodes: g.exitCodes), [],
+                           g.tool)
+        }
+    }
+
+    func testNames() {
+        XCTAssertEqual(problems(tool: "two words", [domain(verbs: [verb()])]),
+                       ["tool name 'two words' must be one word"])
+        XCTAssertEqual(problems([]), ["no domains"])
+        XCTAssertEqual(problems([domain("--d", verbs: [verb()])]),
+                       ["domain name '--d' must be one word that does not start with '-'"])
+        XCTAssertEqual(problems([domain(verbs: [verb()]), domain(verbs: [verb()])]),
+                       ["domain 'd' declared twice"])
+        XCTAssertEqual(problems([domain(verbs: [])]), ["domain 'd' has no verb"])
+    }
+
+    func testFlags() {
+        XCTAssertEqual(problems([domain(verbs: [verb("-g")])]),
+                       ["'-g' in 'd' must be a long flag: '--' then a word"])
+        XCTAssertEqual(problems([domain(verbs: [verb("--go=1")])]),
+                       ["'--go=1' in 'd' must be a long flag: '--' then a word"])
+        XCTAssertEqual(problems([domain(verbs: [verb("--help")])]),
+                       ["'--help' in 'd' is reserved for domain help"])
+        XCTAssertEqual(problems([domain(verbs: [verb(), verb()])]), ["'--go' declared twice in 'd'"])
+        XCTAssertEqual(problems([domain(verbs: [verb(modifiers: ["--go"])],
+                                        modifiers: [Fixture.modifier("--go", "m")])]),
+                       ["'--go' declared twice in 'd'"])
+        XCTAssertEqual(problems([domain(verbs: [Fixture.verb("--go", .takes("TWO WORDS"), "s")])]),
+                       ["value label 'TWO WORDS' of '--go' in 'd' must be one word"])
+    }
+
+    func testModifierLists() {
+        XCTAssertEqual(problems([domain(verbs: [verb(modifiers: ["--nope"])])]),
+                       ["verb '--go' in 'd' lists '--nope', which is not a modifier of 'd'"])
+        XCTAssertEqual(problems([domain(verbs: [verb(modifiers: ["--m"], requires: ["--m"])],
+                                        modifiers: [Fixture.modifier("--m", "m")])]),
+                       ["verb '--go' in 'd' lists '--m' as both optional and required"])
+        XCTAssertEqual(problems([domain(verbs: [verb(modifiers: ["--m", "--m"])],
+                                        modifiers: [Fixture.modifier("--m", "m")])]),
+                       ["verb '--go' in 'd' lists a modifier twice"])
+        XCTAssertEqual(problems([domain(verbs: [verb()], modifiers: [Fixture.modifier("--m", "m")])]),
+                       ["modifier '--m' in 'd' is listed by no verb"])
+        XCTAssertEqual(problems([domain(verbs: [verb()],
+                                        modifiers: [Fixture.modifier("--m", .takes("V"), "m", standalone: true)])]),
+                       ["standalone modifier '--m' in 'd' is listed by no verb — declare it as a verb"])
+    }
+
+    func testExitCodes() {
+        XCTAssertEqual(problems([domain(verbs: [verb()])], exitCodes: [256: "x", -1: "y"]),
+                       ["exit code -1 is outside 0...255", "exit code 256 is outside 0...255"])
+    }
+
+    func testAritiesNameTheirValues() {
+        XCTAssertEqual(CLIKit.Arity.flag.usage, "")
+        XCTAssertEqual(CLIKit.Arity.takes("NAME").usage, "NAME")
+        XCTAssertEqual(CLIKit.Arity.takes("X", "Y").usage, "X Y")
+        XCTAssertEqual(CLIKit.Arity.takes("PATTERN", optional: "APP").usage, "PATTERN [APP]")
+        XCTAssertEqual(CLIKit.Arity.takes("PATTERN", optional: "APP").required, ["PATTERN"])
+    }
+}

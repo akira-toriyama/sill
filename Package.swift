@@ -105,11 +105,13 @@ let package = Package(
         // Pure, Sendable, AppKit-free. The shared base.
         .target(name: "Palette"),
 
-        // Pure, Sendable, AppKit-free CLI argv tokenizer — the family's
-        // ONE arity-driven parser for the yabai-style grammar (Phase 3),
-        // replacing four hand-rolled argv loops. A pure atom alongside
-        // Palette: zero AppKit, zero Palette. Mechanism only — the
-        // app supplies the verb arity table; CLIKit owns no vocabulary.
+        // Pure, Sendable, AppKit-free COMMAND-LINE GRAMMAR — the family's
+        // `<tool> <domain> --<verb> [--<modifier> …]` shape as one table the
+        // app declares (`Grammar`), from which CLIKit resolves argv, runs the
+        // verb's handler, renders help and exits at one site. A pure atom
+        // alongside Palette: zero AppKit, zero Palette. The rules are sill's;
+        // the vocabulary, value meaning and handlers stay the app's.
+        // docs/clikit.md.
         .target(name: "CLIKit"),
 
         // Pure, AppKit-free two-level LOGGER — the `/tmp/<app>.log` +
