@@ -231,6 +231,26 @@ final class EffectsTests: XCTestCase {
         XCTAssertEqual(LinePet.allCases.count, 2)
     }
 
+    /// `linePetSpeed` turns a lap time into the speed that laps the rect in it:
+    /// perimeter / seconds, so the lap time holds whatever the rect's size.
+    func testLinePetSpeedLapsTheRectInLapSeconds() {
+        let r = CGRect(x: 10, y: 20, width: 100, height: 40)            // perim 280
+        XCTAssertEqual(linePetSpeed(around: r, lapSeconds: 4), 70, accuracy: 1e-9)
+        let big = r.insetBy(dx: -50, dy: -50)                              // perim 680
+        XCTAssertEqual(680 / linePetSpeed(around: big, lapSeconds: 4), 4, accuracy: 1e-9)
+    }
+
+    /// A lap time that cannot be walked, or a rect with no perimeter, gives 0:
+    /// the drawers' "draw nothing" speed, never a division by zero.
+    func testLinePetSpeedIsZeroWhenItCannotWalk() {
+        let r = CGRect(x: 0, y: 0, width: 100, height: 40)
+        XCTAssertEqual(linePetSpeed(around: r, lapSeconds: 0), 0)
+        XCTAssertEqual(linePetSpeed(around: r, lapSeconds: -1), 0)
+        XCTAssertEqual(linePetSpeed(around: .zero, lapSeconds: 4), 0)
+        XCTAssertEqual(linePetSpeed(around: CGRect(x: 0, y: 0, width: 100, height: 0),
+                                    lapSeconds: 4), 0)
+    }
+
     func testLinePetPositionWalksPerimeter() {
         // linePetPosition walks the rect perimeter top → right → bottom → left,
         // returning centre + travel-direction rotation. Pinned on a NON-origin

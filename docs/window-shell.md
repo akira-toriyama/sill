@@ -68,9 +68,24 @@ The glue copies the parent's level and Spaces (keeping the child out of the wind
 cycle), adds the child above it, and keeps its
 frame at the parent's grown by `outset` on every move and resize, the live-resize ticks
 included. A level or Spaces change on the parent posts no notification: call `sync()`.
-`LinePetsView` (ThemeKitUI) runs on its own clock and takes `inset` (the pad) and
-`speed` in points per second; facet's lap time converts as
-`speed = 2 × (width + height) / lapSeconds` of the border rect.
+`LinePetsView` (ThemeKitUI) runs on its own clock and takes `inset` (the pad) and a
+pace: `speed` in points per second, or `lapSeconds`, one lap per that many seconds
+whatever the track's size. facet's `[tree] pet-lap-seconds` (and halo's
+`pet-lap-seconds`) is the second: the view re-derives its speed from its own size every
+frame, so the tree panel, whose height follows its rows, keeps its lap time and its
+pets keep their place on the lap through a resize. The same formula for the AppKit
+`drawLinePets` is `linePetSpeed(around:lapSeconds:)` (Effects).
+
+## The parent: a borderless shell the user resizes
+
+facet's tree panel, which the pets ride, is a window shell too: `makeWindowShell` with
+`keyMode: .onDemand` (key only when its content needs it, the IME search field), level
+`.statusBar + 1` (above its own overlays, so it stays operable), and
+`WindowShellSpec.resizable`, which puts `.resizable` on a `.borderless` window — the
+only way a borderless window gets the OS edge and corner resize (no `Chrome` case
+does). The panel takes key only in keyboard navigation: the host switches
+`ShellPanel.keyMode` between `.never` and `.onDemand` at run time, and the
+`becomesKeyOnlyIfNeeded` the spec set stays.
 
 Not measured: whether facet's pets window, which leaves `hidesOnDeactivate` at the
 `NSPanel` default, disappears while facet is inactive after it has been active (facet

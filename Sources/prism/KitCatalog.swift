@@ -598,12 +598,12 @@ ThemedBackdropView(
     KitComponent(
         name: "WindowShell", module: "ThemeKit",
         kind: "The family's ONE parameterized AppKit window-shell factory — a long-lived non-activating NSPanel whose key behavior / chrome / level / collectionBehavior / click-through are knobs; content is SwiftUI via NSHostingView (the permitted 「窓の殻」 AppKit floor). SEPARATE from the internal transient-popup machinery (themedPopupPanel / placePopup / PopupFade).",
-        summary: "Builds a configured ShellPanel from a value-type WindowShellSpec, plus the helpers a floating shell needs (window fade, auto-size, screen-union, Esc/outside-click dismiss). The shell that the 5 apps' overlays/popovers/launchers (perch/glance/wand + facet KeyablePanel) move onto.",
+        summary: "Builds a configured ShellPanel from a value-type WindowShellSpec, plus the helpers a floating shell needs (window fade, auto-size, screen-union, Esc/outside-click dismiss). The shell that the 5 apps' overlays/popovers/launchers (perch/glance/wand + facet's tree panel) move onto.",
         consumes: "Free functions + value types, no controller: `let panel = makeWindowShell(WindowShellSpec(keyMode:.onDemand, chrome:.borderless))`, set `panel.contentView = NSHostingView(rootView: yourSwiftUIView)`, position it, show with `ShellFade().fadeIn(panel)`. Retain the panel + any monitors/glue for the shell's lifetime; dismiss with `ShellFade().fadeOut(panel)`.",
         keyAPI: [
-                 "WindowShellSpec — value type: keyMode (.never/.onDemand/.always) · chrome (.borderless/.titled(resizable:closable:)/.hud) · nonactivating:Bool · level:NSWindow.Level · collectionBehavior · clickThrough:Bool · hasShadow/isOpaque/backgroundColor · hidesOnDeactivate (settable var, default false — opt in for a popover that should leave with its app). resolvedStyleMask computes the styleMask",
+                 "WindowShellSpec — value type: keyMode (.never/.onDemand/.always) · chrome (.borderless/.titled(resizable:closable:)/.hud) · nonactivating:Bool · level:NSWindow.Level · collectionBehavior · clickThrough:Bool · hasShadow/isOpaque/backgroundColor · hidesOnDeactivate (settable var, default false — opt in for a popover that should leave with its app) · resizable (settable var, default false — .resizable on any chrome; the only route to the OS edge resize for a .borderless shell: facet's tree panel). resolvedStyleMask computes the styleMask",
                  "makeWindowShell(_:WindowShellSpec) -> ShellPanel — builds the panel (isFloatingPanel, hidesOnDeactivate from the spec — default false; becomesKeyOnlyIfNeeded when .onDemand). Assign an NSHostingView to contentView",
-                 "ShellPanel: NSPanel — canBecomeKey driven by keyMode (never⇒false, onDemand/always⇒true); canBecomeMain stays NSPanel default (false)",
+                 "ShellPanel: NSPanel — canBecomeKey driven by keyMode (never⇒false, onDemand/always⇒true), a live var a host may switch at run time to gate key (facet's tree panel: .never passive, .onDemand in keyboard nav); canBecomeMain stays NSPanel default (false)",
                  "unionFrame(of:[CGRect]) -> CGRect (pure, unit-testable) + screenUnionFrame() -> CGRect (all attached displays) + ScreenReconfigGlue.start(onChange:) — re-evaluate on display attach/detach",
                  "sizeShellToContent(_:max:) — fit the panel to its content's fittingSize, top-left pinned, invalidateShadow",
                  "ShellFade(duration:) — fadeIn/fadeOut the WHOLE window (animator().alphaValue); fadeOut gated by a monotonic shouldOrderOut token (quick re-show safe)",
@@ -614,11 +614,11 @@ ThemedBackdropView(
                  "ChildOverlayGlue.attach(_ child:to parent:outset:) / sync() / detach() — rides an overlay on a parent window as a child, `outset` larger on every side, copying its level + Spaces and following every move and resize (line-pets on a panel border)",
              ],
         variants: [
-                 "keyMode: never (transient-popup discipline) / onDemand (key only when a subview needs it — facet KeyablePanel, IME edit) / always (editable launcher window)",
-                 "chrome: borderless (overlays/popovers/launchers) / titled(resizable:closable:) / hud (.hudWindow). nonactivating toggles .nonactivatingPanel",
+                 "keyMode: never (transient-popup discipline) / onDemand (key only when a subview needs it — facet's tree panel, IME edit) / always (editable launcher window)",
+                 "chrome: borderless (overlays/popovers/launchers) / titled(resizable:closable:) / hud (.hudWindow). nonactivating toggles .nonactivatingPanel; resizable adds the OS edge resize to any chrome (borderless · resizable = facet's tree panel)",
                  "click-through (ignoresMouseEvents) — pure pass-through overlay; the named shape is WindowShellSpec.overlay / OverlayShell (facet hover preview · DnD veil · line-pets, perch hint canvases, halo ring, wand cast trail + bursts)",
                  "screen-union contentRect spanning every display; live hotplug reflow needs real multi-display hardware (union MATH is unit-tested)",
-                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, click-through, titled-resizable, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window) for single-display verification",
+                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, borderless-resizable, click-through, titled-resizable, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window at a fixed lap time) for single-display verification",
              ],
         family: .feedback,
         imports: [

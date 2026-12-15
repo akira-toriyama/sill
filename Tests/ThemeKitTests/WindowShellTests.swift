@@ -113,6 +113,31 @@ final class WindowShellTests: XCTestCase {
         XCTAssertTrue(p.canBecomeKey, "the knob changes nothing else in the spec")
     }
 
+    /// `resizable` gives a BORDERLESS shell the OS edge resize (facet's tree
+    /// panel), which no `Chrome` case does; off by default, and it touches no other
+    /// bit of the mask.
+    func testResizableIsOptInAndReachesABorderlessPanel() {
+        XCTAssertFalse(WindowShellSpec().resizable)
+        XCTAssertFalse(WindowShellSpec().resolvedStyleMask.contains(.resizable))
+        var spec = WindowShellSpec(keyMode: .onDemand)
+        spec.resizable = true
+        XCTAssertEqual(spec.resolvedStyleMask, [.borderless, .resizable, .nonactivatingPanel])
+        let p = makeWindowShell(spec)
+        XCTAssertTrue(p.styleMask.contains(.resizable))
+        XCTAssertFalse(p.styleMask.contains(.titled))
+        XCTAssertTrue(p.becomesKeyOnlyIfNeeded, "the knob changes nothing else in the spec")
+    }
+
+    /// A titled chrome already carries its own `resizable`; the knob adds the same
+    /// bit, so either one is enough.
+    func testResizableOnATitledChrome() {
+        var spec = WindowShellSpec(chrome: .titled(resizable: false, closable: true))
+        XCTAssertFalse(spec.resolvedStyleMask.contains(.resizable))
+        spec.resizable = true
+        XCTAssertTrue(spec.resolvedStyleMask.contains(.resizable))
+        XCTAssertTrue(spec.resolvedStyleMask.contains(.titled))
+    }
+
     // MARK: - keyMode → key eligibility
 
     func testKeyModeNeverCannotBecomeKey() {
@@ -123,6 +148,18 @@ final class WindowShellTests: XCTestCase {
 
     func testKeyModeOnDemandIsKeyOnlyIfNeeded() {
         let p = makeWindowShell(WindowShellSpec(keyMode: .onDemand))
+        XCTAssertTrue(p.canBecomeKey)
+        XCTAssertTrue(p.becomesKeyOnlyIfNeeded)
+    }
+
+    /// `keyMode` is live: a host gates key at run time (facet's tree panel takes
+    /// key only in keyboard navigation), and `becomesKeyOnlyIfNeeded` keeps what
+    /// the spec set.
+    func testKeyModeCanBeGatedAtRunTime() {
+        let p = makeWindowShell(WindowShellSpec(keyMode: .onDemand))
+        p.keyMode = .never
+        XCTAssertFalse(p.canBecomeKey)
+        p.keyMode = .onDemand
         XCTAssertTrue(p.canBecomeKey)
         XCTAssertTrue(p.becomesKeyOnlyIfNeeded)
     }
