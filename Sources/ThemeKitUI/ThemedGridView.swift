@@ -462,7 +462,9 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     private func ghostCard(_ element: Data.Element) -> some View {
         let f = cellFrames[AnyHashable(element[keyPath: idKey])]
         let size = (f?.isEmpty == false) ? f!.size : CGSize(width: 96, height: 96)
-        return cellBuilder(element, GridCellState(isSelected: false, isHovered: false, isFocused: false))
+        var state = GridCellState(isSelected: false, isHovered: false, isFocused: false)
+        state.isGhost = true
+        return cellBuilder(element, state)
             .modifier(AspectModifier(ratio: aspectRatio))
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))

@@ -6,7 +6,8 @@
 // 2. RENDER: the frozen DnD pose actually DRAWS (t-avbj's rule — a state a
 //    bench can't freeze regresses invisibly): `dragging(source:)` dims the
 //    lifted cell + parks the ghost, `over:` strokes the target ring in the
-//    primary role, and captures are deterministic.
+//    primary role, and captures are deterministic. The builder is told which
+//    of its two renders of the lifted cell is the ghost (`isGhost`).
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
@@ -114,6 +115,36 @@ final class ThemedGridDnDTests: XCTestCase {
                      matches: theme.primary)
         XCTAssertGreaterThan(d.count, 0, "dragging(over:) must draw the target ring")
         XCTAssertTrue(d.hitsColor, "the target ring strokes in the primary role")
+    }
+
+    /// While a drag is live the builder runs twice for the lifted element: in
+    /// its slot and as the ghost. `isGhost` is the only facet that tells the
+    /// two renders apart — facet's grid reports cell geometry from inside its
+    /// builder and must skip the ghost, or the ghost's moving frame overwrites
+    /// the slot's (t-67hz).
+    func testGhostRenderIsMarked() {
+        final class Seen { var renders: [(id: String, state: GridCellState)] = [] }
+        let seen = Seen()
+        func recording() -> ThemedGridView<[ThumbnailItem], String, Color> {
+            ThemedGridView(items, id: \.id, layout: .fixed(columns: 3),
+                           palette: theme) { item, state in
+                let _ = seen.renders.append((item.id, state))
+                Color.clear
+            }
+            .draggable(.dropOnto)
+        }
+
+        _ = raster(recording().preview(GridPreview(focused: false).dragging(source: "c0")))
+        let ghosts = seen.renders.filter { $0.state.isGhost }
+        XCTAssertFalse(ghosts.isEmpty, "the parked ghost must reach the builder marked isGhost")
+        XCTAssertEqual(Set(ghosts.map { $0.id }), ["c0"], "only the lifted element is drawn as the ghost")
+        XCTAssertTrue(seen.renders.contains { $0.id == "c0" && !$0.state.isGhost && $0.state.isSwapSource },
+                      "the slot render of the lifted cell is the source, not the ghost")
+
+        seen.renders = []
+        _ = raster(recording().preview(GridPreview(focused: false)))
+        XCTAssertFalse(seen.renders.isEmpty)
+        XCTAssertFalse(seen.renders.contains { $0.state.isGhost }, "no drag, no ghost render")
     }
 
     func testFrozenDragPoseIsDeterministic() {

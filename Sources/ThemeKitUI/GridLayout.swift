@@ -24,6 +24,15 @@ public struct GridCellState: Sendable {
     public var isDropTarget: Bool = false
     /// True while this cell is the LIFTED drag source (the grid dims it).
     public var isSwapSource: Bool = false
+    /// True when this render is the drag GHOST: the lifted cell drawn a second
+    /// time to follow the pointer (or parked low-right of its slot by a frozen
+    /// `GridPreview`), not the cell in its slot. While a drag is live the
+    /// builder runs twice for the lifted element, once in the slot
+    /// (`isSwapSource`) and once as the ghost (`isGhost`, every other facet
+    /// false). A builder that reports geometry from inside its cell (a
+    /// `GeometryReader` feeding a preference) skips it here, or the ghost's
+    /// moving frame overwrites the slot's — facet's grid did (t-67hz).
+    public var isGhost: Bool = false
     public init(isSelected: Bool, isHovered: Bool, isFocused: Bool) {
         self.isSelected = isSelected
         self.isHovered = isHovered
