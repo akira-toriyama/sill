@@ -35,7 +35,7 @@ window in `FacetApp/PanelHost.swift` + `PetWindowView.swift`.
 | key | never: `canBecomeKey == false`, so ordering it in cannot resign the host's key window or its IME | never (borderless panel) | never | never |
 | clicks | `ignoresMouseEvents = true`: the overlay shows; every click lands beneath it | same | same | same, plus a `hitTest` → nil view (redundant) |
 | level | `.statusBar` by default, a knob. A host that must stay operable on top raises itself above (facet's tree panel) | `.statusBar` | `.statusBar` | the tree panel's level |
-| Spaces | every Space, `.stationary` in Mission Control, `.fullScreenAuxiliary`, `.ignoresCycle` (out of `⌘\``, which it can never be the target of) — `overlayCollectionBehavior`, a knob | the first three, no `.ignoresCycle` | same | the tree panel's |
+| Spaces | every Space, `.stationary` in Mission Control, `.fullScreenAuxiliary`, `.ignoresCycle` (out of the ⌘-backtick window cycle, which it can never be the target of) — `overlayCollectionBehavior`, a knob | the first three, no `.ignoresCycle` | same | the tree panel's (`addChildWindow` adds `.ignoresCycle`) |
 | shadow | off by default, a knob. Traced from the content's alpha, so a rounded card casts a rounded shadow; `OverlayShell` re-traces it on every `show(at:)` and content change | on | off | off |
 | background | clear and non-opaque: the content decides every pixel | same | same | same |
 | hides while the app is inactive | no (`hidesOnDeactivate = false`). An `.accessory` app is never active, so the `NSPanel` default would keep the overlay off screen | no | no | **not set — the `NSPanel` default, yes** (see below) |
@@ -64,7 +64,8 @@ let pets = OverlayShell(rootView: LinePetsView(pets: pets, inset: pad,
 glue.attach(pets.panel, to: treePanel, outset: pad)
 ```
 
-The glue copies the parent's level and Spaces, adds the child above it, and keeps its
+The glue copies the parent's level and Spaces (keeping the child out of the window
+cycle), adds the child above it, and keeps its
 frame at the parent's grown by `outset` on every move and resize, the live-resize ticks
 included. A level or Spaces change on the parent posts no notification: call `sync()`.
 `LinePetsView` (ThemeKitUI) runs on its own clock and takes `inset` (the pad) and

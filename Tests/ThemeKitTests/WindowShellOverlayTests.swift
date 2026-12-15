@@ -116,8 +116,8 @@ final class WindowShellOverlayTests: XCTestCase {
         XCTAssertTrue(parent.childWindows?.contains(child) ?? false)
         XCTAssertTrue(child.parent === parent)
         XCTAssertEqual(child.level, parent.level, "the child takes the parent's level")
-        XCTAssertEqual(child.collectionBehavior, parent.collectionBehavior,
-                       "the child takes the parent's Spaces")
+        XCTAssertEqual(child.collectionBehavior, [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle],
+                       "the child takes the parent's Spaces, out of the window cycle")
         XCTAssertEqual(glue.outset, 24)
     }
 
@@ -166,6 +166,16 @@ final class WindowShellOverlayTests: XCTestCase {
         XCTAssertFalse(first.childWindows?.contains(child) ?? false)
         XCTAssertTrue(second.childWindows?.contains(child) ?? false)
         XCTAssertEqual(child.frame, second.frame)
+    }
+
+    /// The parent's Spaces carry over; the cycle flag is always "out" — the two
+    /// cycle flags are exclusive, so a parent that cycles must not leave both set.
+    func testChildBehaviorKeepsTheSpacesAndLeavesTheCycle() {
+        XCTAssertEqual(ChildOverlayGlue.childBehavior(of: [.canJoinAllSpaces, .stationary]),
+                       [.canJoinAllSpaces, .stationary, .ignoresCycle])
+        let cycling = ChildOverlayGlue.childBehavior(of: [.moveToActiveSpace, .participatesInCycle])
+        XCTAssertEqual(cycling, [.moveToActiveSpace, .ignoresCycle])
+        XCTAssertFalse(cycling.contains(.participatesInCycle))
     }
 
     /// A level change posts no notification, so `sync()` is the way to carry it.

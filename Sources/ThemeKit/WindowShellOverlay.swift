@@ -23,7 +23,7 @@ public extension WindowShellSpec {
 
     /// The Spaces an overlay joins unless the caller says otherwise: every Space,
     /// fixed in place through Mission Control, beside full-screen apps, and out of
-    /// the window cycle (`⌘\``), which an overlay can never be the target of.
+    /// the ⌘-backtick window cycle, which an overlay can never be the target of.
     nonisolated static let overlayCollectionBehavior: NSWindow.CollectionBehavior =
         [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
 
@@ -81,8 +81,9 @@ public func overlayLocalRect(_ rect: CGRect, in overlayFrame: CGRect) -> CGRect 
 /// edge (sprites straddling a border) where the parent's own clipped content view
 /// cannot.
 ///
-/// `attach` copies the parent's `level` and `collectionBehavior` onto the child,
-/// adds it with `addChildWindow(_:ordered: .above)` (so it moves, orders and changes
+/// `attach` copies the parent's `level` and Spaces onto the child (its
+/// `collectionBehavior`, kept out of the window cycle — `childBehavior(of:)`), adds
+/// it with `addChildWindow(_:ordered: .above)` (so it moves, orders and changes
 /// Spaces with the parent) and keeps its frame at `parent.frame` grown by `outset`
 /// on every parent move and resize — the per-tick resize included, so the overlay
 /// never lags a live resize. The parent's own show / hide carries the child; do not
@@ -124,16 +125,28 @@ public final class ChildOverlayGlue {
         }
     }
 
-    /// Re-apply the parent's level, collection behavior and grown frame to the
-    /// child now. Runs by itself on every parent move / resize.
+    /// Re-apply the parent's level, Spaces and grown frame to the child now. Runs by
+    /// itself on every parent move / resize.
     public func sync() {
         guard let child, let parent else { return }
         if child.level != parent.level { child.level = parent.level }
-        if child.collectionBehavior != parent.collectionBehavior {
-            child.collectionBehavior = parent.collectionBehavior
-        }
+        let behavior = Self.childBehavior(of: parent.collectionBehavior)
+        if child.collectionBehavior != behavior { child.collectionBehavior = behavior }
         let frame = parent.frame.insetBy(dx: -outset, dy: -outset)
         if child.frame != frame { child.setFrame(frame, display: false) }
+    }
+
+    /// The child's collection behavior for a parent's: the parent's Spaces and
+    /// Mission Control behavior, but never in the window cycle — an overlay can
+    /// never be the target of ⌘-backtick, and `addChildWindow` itself adds
+    /// `.ignoresCycle` to a child (measured on macOS 26, CI). The two cycle flags
+    /// are exclusive, so the parent's `.participatesInCycle` gives way.
+    nonisolated static func childBehavior(of parent: NSWindow.CollectionBehavior)
+        -> NSWindow.CollectionBehavior {
+        var behavior = parent
+        behavior.remove(.participatesInCycle)
+        behavior.insert(.ignoresCycle)
+        return behavior
     }
 
     /// Stop following and remove the child from its parent. Idempotent.
