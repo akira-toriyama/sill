@@ -80,7 +80,7 @@ tests passed while the body rows rendered blank, caught only in prism). So still
 links zero AppKit. AppKit widget modules (`PaletteKit`, `Effects`, `ThemeKit`)
 must NEVER be a dependency of a pure `*Core`; apps consume them from their
 *View* layer only. Module name ≠ its primary public type (module `ThemeKit`,
-type `ThemedTextField` — avoids a Module.Module collision). The public SwiftUI
+type `ThemedTextField` — avoids a `Module.Module` collision). The public SwiftUI
 front is **`ThemeKitUI`** (SwiftUI-native widgets; the only remaining
 `NSViewRepresentable`s are the floor-1 field host — `ThemedTextFieldView` plus
 its `FieldHostProxy` adoption seam — and the floor-2 `PopupAnchorProxy`); apps

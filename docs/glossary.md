@@ -86,7 +86,7 @@ SwiftUI-native (the backdrop, pill, grid and effect renderers have no AppKit at
 all); some widgets are an `NSViewRepresentable` hosting the real `ThemeKit`
 widget. A module name is deliberately **not** its primary public type — module
 `ThemeKit` ships type `ThemedTextField` — because `ThemeKit.ThemeKit` would be a
-Module.Module collision. `Sources/ThemeKitUI/`, *ThemedButtonView*.
+`Module.Module` collision. `Sources/ThemeKitUI/`, *ThemedButtonView*.
 
 **atom** — a pure module small enough to have no internal layering, shipped under
 the one sill tag alongside the rest: `Palette`, `CLIKit`, `LogKit`,
