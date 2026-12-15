@@ -34,7 +34,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
 5. [The catalog](#5-the-catalog) — catalog, preset, fixed preset, member, rawValue, random, paletteFor, tombstone, verdict, effect name, pet, effect spec
-6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
+6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
 7. [Gates](#7-gates) — gate, ratchet, set equality, allow-list, both directions, baseline, blind spot, green means
 8. [Release and consumers](#8-release-and-consumers) — rule of three, consumer, pin, flag day, on main vs released, rolling draft, publish, fleet
 9. [Verification](#9-verification) — bench, showcase, mock, compile bar, local test gate, live proof
@@ -415,6 +415,11 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   opts a shell that only makes sense in front (an edit popover its app
   activated for key + IME) back into the `NSPanel` hide-while-inactive rule.
   `Sources/ThemeKit/WindowShell.swift`, *WindowShellSpec*.
+- **overlay** — the floor-2 shell that only SHOWS: click-through, never key,
+  non-activating, clear, at a level above other windows, and not hidden while
+  its app is inactive. `WindowShellSpec.overlay` is the shape, `OverlayShell`
+  hosts its SwiftUI content, `ChildOverlayGlue` rides one on a parent window.
+  The property table and who uses it: [window-shell.md](window-shell.md).
 - **floor 3**, the **draw core** — selectable rich text: continuous selection and
   copy, the rounded inline-code pill (`NSLayoutManager.fillBackgroundRectArray`),
   and real `NSTextTable` tables, code blocks and blockquote rules. SwiftUI's
