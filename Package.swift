@@ -42,6 +42,7 @@ let package = Package(
         .library(name: "ConfigSchema", targets: ["ConfigSchema"]),
         .library(name: "CLIKit", targets: ["CLIKit"]),
         .library(name: "LogKit", targets: ["LogKit"]),
+        .library(name: "FileWatch", targets: ["FileWatch"]),
         .library(name: "Gesture", targets: ["Gesture"]),
         .library(name: "ListCore", targets: ["ListCore"]),
         .library(name: "GridCore", targets: ["GridCore"]),
@@ -118,6 +119,15 @@ let package = Package(
         // only — the app names itself and decides what to log; extra
         // channels (wand's validate mirror, chord's watch file) stay app-side.
         .target(name: "LogKit"),
+
+        // AppKit-free CONFIG-FILE WATCHER — the `ConfigWatcher` four apps
+        // carried as drifted copies (perch / facet / wand, chord inline),
+        // lifted once. A pure atom alongside LogKit: Foundation + kqueue
+        // (`DispatchSourceFileSystemObject`), zero AppKit, zero Palette.
+        // Mechanism only — the app names the path and decides what a change
+        // means; diagnostics leave through an optional `trace` callback, so
+        // FileWatch does not depend on LogKit.
+        .target(name: "FileWatch"),
 
         // Pure, Sendable, AppKit-free GESTURE RECOGNITION — wand's mouse-
         // stroke recogniser, generalised. Turns timestamped points into a
@@ -253,6 +263,7 @@ let package = Package(
                                    .product(name: "Toml", package: "swift-toml-edit")]),
         .testTarget(name: "CLIKitTests", dependencies: ["CLIKit"]),
         .testTarget(name: "LogKitTests", dependencies: ["LogKit"]),
+        .testTarget(name: "FileWatchTests", dependencies: ["FileWatch"]),
         .testTarget(name: "GestureTests", dependencies: ["Gesture"]),
         .testTarget(name: "ListCoreTests", dependencies: ["ListCore"]),
         .testTarget(name: "GridCoreTests", dependencies: ["GridCore"]),
