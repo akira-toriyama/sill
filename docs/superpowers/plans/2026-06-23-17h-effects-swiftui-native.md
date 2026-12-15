@@ -385,7 +385,7 @@ private func catmullRom(_ v: [(x: Double, y: Double)]) -> Path {
 
 ## Self-Review
 
-**1. Spec coverage:** §1 goal → all tasks; §2.1 pure layer reuse → consumed in Tasks 3-8; §2.2 promotions → Task 1; §2.3 AppKit draws stay → enforced (no deletion of Effects draws); §3 architecture (Canvas/Image-none/TimelineView) → Tasks 2-8; §3.1 pixel technique → Task 2 + 4/6/7/8; §3.2 selectors → Task 1; §3.3 clock → per-view clock notes; §4 per-part → Tasks 3-8; §5 order (low→high risk) → Task order 3(splatter)→4(pixel)→5(particle)→6(linepets)→7(pathpet)→8(corridor); EffectClock delete → Task 9; §6 verification → build + grep gates + (CI test in Task 1) + maintainer prism gate noted; §7 end-state → Task 9 Step 3. No gaps.
+**1. Spec coverage:** §1 goal → all tasks. §2.1 pure layer reuse → consumed in Tasks 3-8. §2.2 promotions → Task 1. §2.3 AppKit draws stay → enforced (no deletion of Effects draws). §3 architecture (Canvas/Image-none/TimelineView) → Tasks 2-8. §3.1 pixel technique → Task 2 + 4/6/7/8. §3.2 selectors → Task 1. §3.3 clock → per-view clock notes. §4 per-part → Tasks 3-8. §5 order (low→high risk) → Task order 3(splatter)→4(pixel)→5(particle)→6(linepets)→7(pathpet)→8(corridor). EffectClock delete → Task 9. §6 verification → build + grep gates + (CI test in Task 1) + maintainer prism gate noted. §7 end-state → Task 9 Step 3. No gaps.
 
 **2. Placeholder scan:** No TBD/TODO. "Implementer notes" carry concrete fallbacks (verify exact `PixelSprite` init; ZStack rotation fallback; PathStep enum cases) — these are real API-confirmation steps, not deferred work.
 
