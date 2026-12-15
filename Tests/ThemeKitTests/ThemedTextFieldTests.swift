@@ -125,6 +125,26 @@ final class ThemedTextFieldTests: XCTestCase {
         XCTAssertEqual(lastFocus, true, "onFocusChange settles to true")
     }
 
+    /// `focus()` is idempotent: on a field that is already editing it does not
+    /// end the edit session and start another (no `onEndEditing` the user never
+    /// caused), and `selectingAll` still selects the whole value.
+    func testFocusOnFocusedFieldKeepsTheEditSession() {
+        let (f, win) = fieldInKeyWindow()
+        f.stringValue = "kernel"
+        var ended = 0
+        f.onEndEditing = { _ in ended += 1 }
+        XCTAssertTrue(f.focus()); pump()
+        let editor = win.firstResponder as? NSTextView
+        editor?.setSelectedRange(NSRange(location: 6, length: 0))
+        ended = 0
+
+        XCTAssertTrue(f.focus(), "already focused: still true")
+        XCTAssertTrue(f.focus(selectingAll: true)); pump()
+        XCTAssertEqual(ended, 0, "no edit-session restart")
+        XCTAssertTrue(win.firstResponder === editor, "the same field editor keeps first responder")
+        XCTAssertEqual(editor?.selectedRange(), NSRange(location: 0, length: 6))
+    }
+
     /// Clear-button parity: clearText empties the field AND notifies onChange,
     /// unlike the silent `stringValue` setter — so a bound search list refreshes.
     func testClearTextFiresOnChange() {

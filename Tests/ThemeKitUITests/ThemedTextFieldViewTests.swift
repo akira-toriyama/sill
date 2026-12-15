@@ -192,4 +192,147 @@ final class ThemedTextFieldViewTests: XCTestCase {
         win.makeFirstResponder(nil); pump()
         XCTAssertFalse(focus, "resigning reflects back too")
     }
+
+    // MARK: - The imperative handle (t-gdf2)
+
+    private func editor(_ win: NSWindow) -> NSTextView? { win.firstResponder as? NSTextView }
+
+    /// Start an IME conversion the way an input method does: marked text in the
+    /// field editor (no committed text yet).
+    private func compose(_ marked: String, in win: NSWindow) {
+        editor(win)?.setMarkedText(marked,
+                                   selectedRange: NSRange(location: (marked as NSString).length, length: 0),
+                                   replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    /// Before the view makes its field the handle is inert; making the field
+    /// attaches it.
+    func testHandleAttachesWhenTheFieldIsMade() {
+        let h = ThemedTextFieldHandle()
+        XCTAssertFalse(h.isAttached)
+        XCTAssertFalse(h.setText("x", notifying: false), "no field yet: refused")
+        XCTAssertFalse(h.focus(), "no field yet: refused")
+
+        var model = "seed"
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }))
+            .handle(h).makeField()
+        XCTAssertTrue(h.isAttached)
+        XCTAssertEqual(f.stringValue, "seed")
+    }
+
+    /// The point of the handle: replace the text WHILE the field is focused —
+    /// what the binding deliberately never does — keeping focus, silently.
+    func testHandleSetTextWhileFocusedReplacesText() {
+        var model = "typing"
+        var echoes = 0
+        let h = ThemedTextFieldHandle()
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }),
+                                    onChange: { _ in echoes += 1 })
+            .handle(h).makeField()
+        let win = hostInKeyWindow(f)
+        XCTAssertTrue(h.focus()); pump()
+        XCTAssertTrue(h.isFocused)
+
+        XCTAssertTrue(h.setText("", notifying: false))
+        XCTAssertEqual(f.stringValue, "")
+        XCTAssertEqual(editor(win)?.string, "", "the live field editor shows the new text")
+        XCTAssertTrue(h.isFocused, "replacing the text keeps the edit session")
+        XCTAssertEqual(echoes, 0, "notifying: false is silent")
+        XCTAssertEqual(model, "typing", "silent: the host owns its model")
+    }
+
+    /// `notifying: true` routes the new text through onChange into the binding,
+    /// exactly like a keystroke.
+    func testHandleSetTextNotifyingReachesTheBinding() {
+        var model = "a"
+        let h = ThemedTextFieldHandle()
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }))
+            .handle(h).makeField()
+        _ = hostInKeyWindow(f)
+        XCTAssertTrue(h.focus()); pump()
+        XCTAssertTrue(h.setText("@dev or @web", notifying: true))
+        XCTAssertEqual(model, "@dev or @web")
+    }
+
+    /// IME (floor 1): while a conversion is in progress the handle refuses to
+    /// replace the text — the marked text and the conversion survive intact.
+    func testHandleSetTextRefusedWhileComposing() {
+        var model = ""
+        var echoes: [String] = []
+        let h = ThemedTextFieldHandle()
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }),
+                                    onChange: { echoes.append($0) })
+            .handle(h).makeField()
+        let win = hostInKeyWindow(f)
+        XCTAssertTrue(h.focus()); pump()
+        compose("かな", in: win)
+        XCTAssertTrue(h.isComposing, "the field editor holds marked text")
+        echoes.removeAll()
+
+        XCTAssertFalse(h.setText("replaced", notifying: true), "refused mid-conversion")
+        XCTAssertTrue(h.isComposing, "the conversion is still in progress")
+        XCTAssertEqual(editor(win)?.string, "かな", "the marked text is untouched")
+        XCTAssertEqual(editor(win)?.markedRange(), NSRange(location: 0, length: 2))
+        XCTAssertTrue(echoes.isEmpty, "nothing reached onChange")
+    }
+
+    /// Begin editing with the whole value selected — the rename prefill.
+    func testHandleFocusSelectingAll() {
+        var model = "office"
+        let h = ThemedTextFieldHandle()
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }))
+            .handle(h).makeField()
+        let win = hostInKeyWindow(f)
+        win.makeFirstResponder(nil); pump()
+
+        XCTAssertTrue(h.focus(selectingAll: true)); pump()
+        XCTAssertTrue(h.isFocused)
+        XCTAssertEqual(editor(win)?.selectedRange(), NSRange(location: 0, length: 6))
+    }
+
+    /// On a field that is ALREADY editing, focusing again just (re)selects: no
+    /// edit-session restart, so no `onEndEditing` the user never caused.
+    func testHandleFocusSelectingAllWhileFocusedDoesNotRestartEditing() {
+        var model = "office"
+        let h = ThemedTextFieldHandle()
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }))
+            .handle(h).makeField()
+        var ended = 0
+        f.onEndEditing = { _ in ended += 1 }
+        let win = hostInKeyWindow(f)
+        XCTAssertTrue(h.focus()); pump()
+        editor(win)?.setSelectedRange(NSRange(location: 6, length: 0))   // caret at the end
+        ended = 0
+
+        XCTAssertTrue(h.setText("renamed", notifying: false))
+        XCTAssertTrue(h.focus(selectingAll: true)); pump()
+        XCTAssertEqual(editor(win)?.selectedRange(), NSRange(location: 0, length: 7))
+        XCTAssertEqual(ended, 0, "re-focusing a focused field must not end the edit session")
+        XCTAssertTrue(h.isFocused)
+    }
+
+    /// IME (floor 1): a select-all request mid-conversion leaves the marked
+    /// text and its range alone.
+    func testHandleFocusKeepsMarkedTextWhileComposing() {
+        var model = ""
+        let h = ThemedTextFieldHandle()
+        let f = ThemedTextFieldView(palette: palette(),
+                                    text: Binding(get: { model }, set: { model = $0 }))
+            .handle(h).makeField()
+        let win = hostInKeyWindow(f)
+        XCTAssertTrue(h.focus()); pump()
+        compose("にほん", in: win)
+
+        XCTAssertTrue(h.focus(selectingAll: true), "still focused")
+        XCTAssertTrue(h.isComposing)
+        XCTAssertEqual(editor(win)?.markedRange(), NSRange(location: 0, length: 3))
+        XCTAssertEqual(editor(win)?.selectedRange(), NSRange(location: 3, length: 0),
+                       "the caret stays where the conversion put it")
+    }
 }

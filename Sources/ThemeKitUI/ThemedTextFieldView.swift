@@ -14,6 +14,11 @@
 //     layer) and a `focused: Binding<Bool>` (programmatic grab/release +
 //     truthful reflection of user-driven focus) ride along.
 //
+// `.handle(_:)` attaches a `ThemedTextFieldHandle`: the IMPERATIVE seam for the
+// moments the host, not the user, drives the field (begin editing with the
+// value selected; replace the text while focused) — the two things the
+// declarative surface refuses by design. IME-safe: it never touches marked text.
+//
 // `previewFocused` forces the focused state for deterministic capture.
 
 import SwiftUI
@@ -48,6 +53,9 @@ public struct ThemedTextFieldView: NSViewRepresentable {
     var onEscape: (() -> Bool)?
     var onMoveUp: (() -> Bool)?
     var onMoveDown: (() -> Bool)?
+    /// The imperative seam (see `ThemedTextFieldHandle`) — nil unless the host
+    /// attached one with `.handle(_:)`.
+    var fieldHandle: ThemedTextFieldHandle?
 
     public init(palette: ResolvedPalette? = nil, variant: ThemedTextField.Variant = .outlined,
                 label: String? = nil, placeholder: String = "", text: String = "",
@@ -96,6 +104,18 @@ public struct ThemedTextFieldView: NSViewRepresentable {
         self.onMoveDown = onMoveDown
     }
 
+    /// A copy that attaches `handle` to the field this view hosts — the
+    /// imperative seam (focus with the value selected, replace the text while
+    /// focused) for a host whose MODEL sometimes rewrites the field. The handle
+    /// attaches when the field is made; before that its calls are no-ops. (A
+    /// copy-method rather than an init label: the API differ reads a changed
+    /// label set as a removal.)
+    public func handle(_ handle: ThemedTextFieldHandle) -> Self {
+        var copy = self
+        copy.fieldHandle = handle
+        return copy
+    }
+
     public func makeNSView(context: Context) -> ThemedTextField { makeField() }
 
     public func updateNSView(_ f: ThemedTextField, context: Context) { apply(to: f) }
@@ -114,6 +134,8 @@ public struct ThemedTextFieldView: NSViewRepresentable {
     /// never leaves stale captures on the field — and reconciles model→field
     /// text (silently, only while not first responder) and programmatic focus.
     func apply(to f: ThemedTextField) {
+        // (Re)attach every update: a host may hand a NEW handle on a later render.
+        fieldHandle?.attach(f)
         f.palette = palette
         f.variant = variant
         f.label = label
@@ -157,6 +179,75 @@ public struct ThemedTextFieldView: NSViewRepresentable {
         } else {
             f.onFocusChange = nil
         }
+    }
+}
+
+// MARK: - ThemedTextFieldHandle (the imperative seam)
+
+/// An imperative handle on the field a `ThemedTextFieldView` hosts, for the
+/// moments the HOST, not the user, has to drive it: begin editing with the whole
+/// value selected (a rename prefill), or replace the text while the field is
+/// focused (clear a filter after a pick; rewrite an expression that a checklist
+/// beside the field edits).
+///
+/// The declarative surface refuses both on purpose: the controlled `text`
+/// binding never pushes while the field is first responder (so a re-render can
+/// never clobber live typing), and the `focused` binding has no notion of a
+/// selection. The handle is the explicit, one-shot way past that protection, so
+/// the call site names the moment it overrides the user. It is the SwiftUI
+/// host's version of the direct field references a floor-1 controller keeps
+/// (the combo box's synchronous commit — glossary §6, *IME-adjacent
+/// composition*).
+///
+/// **IME (floor 1).** While a conversion is in progress (`isComposing`),
+/// `setText` refuses and returns `false`, and `focus(selectingAll:)` leaves the
+/// selection alone: the marked text belongs to the input method until the user
+/// commits or cancels it. A host reacting to a click mid-conversion checks
+/// `isComposing` and leaves the field as it is.
+///
+/// Create one per field, keep it for the field's lifetime, and attach it with
+/// `ThemedTextFieldView(…).handle(h)`. It holds the field weakly — the view tree
+/// owns the field — so every call is a no-op (returning `false`) until the field
+/// exists and after it is gone.
+@MainActor
+public final class ThemedTextFieldHandle {
+    private weak var field: ThemedTextField?
+
+    public init() {}
+
+    /// Called by the view when it makes (or re-applies to) its field.
+    func attach(_ f: ThemedTextField) { field = f }
+
+    /// The field exists — the view has been made and not yet torn down.
+    public var isAttached: Bool { field != nil }
+
+    /// The IME holds uncommitted (marked) text in the field. While true,
+    /// `setText` refuses and `focus(selectingAll:)` keeps the selection.
+    public var isComposing: Bool { field?.isComposing ?? false }
+
+    /// The field (or its field editor) is its window's first responder.
+    public var isFocused: Bool { field?.isFirstResponderNow ?? false }
+
+    /// Begin editing, or keep editing: idempotent on a field that is already
+    /// focused (no edit session restart, no `onEndEditing`). `selectingAll`
+    /// selects the whole value unless the IME is composing. Returns whether the
+    /// field holds focus afterwards.
+    @discardableResult
+    public func focus(selectingAll: Bool = false) -> Bool {
+        field?.focus(selectingAll: selectingAll) ?? false
+    }
+
+    /// Replace the field's text — also while it is focused, which the `text`
+    /// binding never does. `notifying: true` routes the new text through
+    /// `onChange` (and so the bound model) like a keystroke; `false` is silent,
+    /// for a host that has already put the value in its own model. Refused
+    /// (returns `false`, nothing changes) while the IME is composing or before
+    /// the field exists.
+    @discardableResult
+    public func setText(_ text: String, notifying: Bool) -> Bool {
+        guard let field, !field.isComposing else { return false }
+        field.setText(text, notifying: notifying)
+        return true
     }
 }
 

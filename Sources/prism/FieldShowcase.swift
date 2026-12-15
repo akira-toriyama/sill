@@ -57,6 +57,11 @@ struct MockField: View, ShowcaseBench {
                     ControlledFieldDemo(p: p)
                 }
             }
+            HStack(alignment: .top, spacing: 16) {
+                cell("handle · the host rewrites a FOCUSED field (prefill + select-all · clear)", h: 104, w: 480) {
+                    HandleFieldDemo(p: p)
+                }
+            }
         }
         .showcasePanel(p)
     }
@@ -84,6 +89,43 @@ private struct ControlledFieldDemo: View {
                             onMoveDown: { lastKey = "↓"; return true })
                 .frame(height: 46)
             Text("bound: \"\(query)\" · key: \(lastKey) · focus: \(focused ? "on" : "off")")
+                .font(sysFont(8, design: .monospaced))
+                .foregroundColor(Color(nsColor: p.muted))
+        }
+    }
+}
+
+/// The imperative handle, live: focus the field and type, then press a button —
+/// the host rewrites the text WHILE the field keeps focus (the controlled binding
+/// alone never does), "Rename" re-selects the whole value like a rename prefill.
+/// Start a Japanese conversion and press a button mid-conversion: the handle
+/// refuses, and the status line says so — the marked text is the IME's.
+private struct HandleFieldDemo: View {
+    let p: ResolvedPalette
+    @State private var text = "office"
+    @State private var handle = ThemedTextFieldHandle()
+    @State private var status = "—"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ThemedTextFieldView(palette: p, label: "Name", text: $text,
+                                leading: "pencil", surface: p.background)
+                .handle(handle)
+                .frame(height: 46)
+            HStack(spacing: 8) {
+                ThemedButtonView(palette: p, variant: .outlined, size: .small,
+                                 title: "Rename") {
+                    let ok = handle.setText("renamed", notifying: true)
+                    handle.focus(selectingAll: true)
+                    status = ok ? "rewrote + selected all" : "refused — the IME is composing"
+                }
+                ThemedButtonView(palette: p, variant: .outlined, size: .small,
+                                 title: "Clear") {
+                    let ok = handle.setText("", notifying: true)
+                    status = ok ? "cleared, focus kept" : "refused — the IME is composing"
+                }
+            }
+            Text("bound: \"\(text)\" · focused: \(handle.isFocused ? "yes" : "no") · \(status)")
                 .font(sysFont(8, design: .monospaced))
                 .foregroundColor(Color(nsColor: p.muted))
         }

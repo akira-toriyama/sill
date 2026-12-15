@@ -103,6 +103,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// The rows a resolved drop would actually affect, painted as a BAND.
     /// `nil` ⇒ no band (the line/ring affordances only). Set via `dropBand(_:)`.
     var bandProvider: ((ListCore.DropTarget<ID>) -> [ID])?
+    /// A right-click on a row or section header. `nil` ⇒ no monitor at all.
+    /// Set via `onSecondaryClick(_:)`.
+    var secondaryClickAction: ((ID, CGPoint) -> Void)?
 
     public init(items: [ListItem<ID>],
                 selection: Binding<Set<ID>> = .constant([]),
@@ -197,9 +200,26 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return copy
     }
 
+    /// A copy that reports a SECONDARY click (right mouse-down) on an enabled row
+    /// or section header: `action(id, screenPoint)`, where `screenPoint` is the
+    /// click in AppKit global screen coordinates — where a host opens its context
+    /// menu. The target is the row the pointer is over (the one `onHover` last
+    /// reported), so a right-click on empty list space, a separator or a disabled
+    /// row reports nothing. Observe-only: the event still reaches everything else.
+    /// Standalone lists only — a `hosted` list's AppKit host owns the mouse. The
+    /// kit changes no state on its own; a host that wants the row highlighted sets
+    /// `highlight` itself. (A copy-method rather than an init label: the API
+    /// differ reads a changed label set as a removal.)
+    public func onSecondaryClick(_ action: @escaping (ID, CGPoint) -> Void) -> Self {
+        var copy = self
+        copy.secondaryClickAction = action
+        return copy
+    }
+
     @State private var selectionAnchor: ID?          // sticky anchor for shift-range
     @State private var hoveredID: ID?                // pointer veil + highlightFollowsHover
     @State private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
+    @State private var secondaryClick = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
     @State private var scrollPos = ScrollPosition(edge: .top)   // frozen-preview + keyboard scroll
     @FocusState private var focused: Bool            // standalone keyboard focus (.onKeyPress)
 
@@ -366,6 +386,18 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return mods
     }
 
+    /// The row a right-click would report right now (the hovered enabled row or
+    /// header), and whether the seam's monitor is installed — `package` so the
+    /// seam is testable without synthesizing a mouse event.
+    package var secondaryClickTarget: ID? { secondaryClick.hovered }
+    package var secondaryClickInstalled: Bool { secondaryClick.isInstalled }
+    /// Drive the seam as the monitor does for a right mouse-down at `screenPoint`.
+    @discardableResult
+    package func performSecondaryClick(at screenPoint: CGPoint) -> Bool {
+        secondaryClick.bind(secondaryClickAction)
+        return secondaryClick.fire(at: screenPoint)
+    }
+
     /// Three independent hover consequences, derived separately: the `onHover`
     /// REPORT covers every enabled, non-separator row — headers included; the
     /// pointer VEIL lights `.row`s only; the menu-model FOLLOW moves the
@@ -383,10 +415,12 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         if hovering {
             if isRow { hoveredID = item.id }
             reportedHoverID = item.id
+            secondaryClick.hovered = item.id                 // the right-click target is what hover reports
             onHover(item.id)
             if style.highlightFollowsHover, isRow { highlight = item.id }    // menu: hover drives the cursor
         } else {
             if hoveredID == item.id { hoveredID = nil }
+            if secondaryClick.hovered == item.id { secondaryClick.hovered = nil }
             if reportedHoverID == item.id {
                 reportedHoverID = nil
                 onHover(nil)
@@ -396,6 +430,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     public var body: some View {
+        // Re-bind every render so the monitor always calls the CURRENT closure.
+        let _ = secondaryClick.bind(secondaryClickAction)
         let parity = zebraParity
         let opaque = surfaceIsOpaque
         let dividers = dividerMap
@@ -498,7 +534,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                     .stroke(Color(nsColor: palette.primary), lineWidth: 2)
             }
         }
+        .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen
         .onAppear {
+            secondaryClick.bind(secondaryClickAction)
             // Freeze a deterministic scroll offset for a static prism capture.
             if let p = preview, p.scrollX != nil || p.scrollY != nil {
                 scrollPos.scrollTo(point: CGPoint(x: p.scrollX ?? 0, y: p.scrollY ?? 0))

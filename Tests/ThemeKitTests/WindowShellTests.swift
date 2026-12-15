@@ -101,6 +101,18 @@ final class WindowShellTests: XCTestCase {
         XCTAssertFalse(p.hidesOnDeactivate)        // long-lived: shells do NOT auto-hide
     }
 
+    /// `hidesOnDeactivate` is an opt-in: the default spec keeps the long-lived
+    /// shell discipline, and setting the knob reaches the panel (an edit popover
+    /// that should leave with its app).
+    func testHidesOnDeactivateIsOptIn() {
+        XCTAssertFalse(WindowShellSpec().hidesOnDeactivate)
+        var spec = WindowShellSpec(keyMode: .always)
+        spec.hidesOnDeactivate = true
+        let p = makeWindowShell(spec)
+        XCTAssertTrue(p.hidesOnDeactivate)
+        XCTAssertTrue(p.canBecomeKey, "the knob changes nothing else in the spec")
+    }
+
     // MARK: - keyMode → key eligibility
 
     func testKeyModeNeverCannotBecomeKey() {

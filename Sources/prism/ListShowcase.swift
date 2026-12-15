@@ -557,6 +557,9 @@ struct MockList: View, ShowcaseBench {
                     .overlay(RoundedRectangle(cornerRadius: 8)
                         .stroke(Color(nsColor: p.border), lineWidth: 1))
                 }
+                cell("secondary click · right-click a row or header (onSecondaryClick)") {
+                    SecondaryClickListDemo(p: p)
+                }
                 Spacer(minLength: 0)
             }
         }
@@ -685,5 +688,30 @@ struct MockList: View, ShowcaseBench {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8)
                 .stroke(Color(nsColor: p.border), lineWidth: 1)))
+    }
+}
+
+/// The secondary-click seam, live: right-click any row or section header and the
+/// host's action echoes the reported id + the click's screen point below. A
+/// right-click on empty list space reports nothing (no row under the pointer).
+private struct SecondaryClickListDemo: View {
+    let p: ResolvedPalette
+    @State private var last = "—"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ThemedListView(items: facetItems(), style: makeStyle { $0.selectionMode = .single },
+                           palette: p)
+                .onSecondaryClick { id, pt in
+                    last = "\(id) @ (\(Int(pt.x)), \(Int(pt.y)))"
+                }
+                .frame(width: 300, height: 156)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color(nsColor: p.border), lineWidth: 1))
+            Text("right-clicked: \(last)")
+                .font(sysFont(8, design: .monospaced))
+                .foregroundColor(Color(nsColor: p.muted))
+        }
     }
 }
