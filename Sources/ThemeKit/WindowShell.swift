@@ -68,6 +68,15 @@ public struct WindowShellSpec {
     public var hasShadow: Bool
     public var isOpaque: Bool
     public var backgroundColor: NSColor
+    /// `hidesOnDeactivate` — order the shell out while its app is inactive, and
+    /// back in when the app returns (AppKit does both). Default `false`: a shell
+    /// is long-lived and persists across deactivation. Turn it on for a shell
+    /// that only makes sense while its app is in front — an edit popover the app
+    /// activated itself to take key + IME, which would otherwise float, dead,
+    /// over whatever app the user switched to (the `NSPanel` default the shell
+    /// overrides). A settable property, not an `init` label: the API differ reads
+    /// a changed label set as the old initialiser being removed.
+    public var hidesOnDeactivate: Bool = false
 
     public init(keyMode: KeyMode = .never,
                 chrome: Chrome = .borderless,
@@ -128,8 +137,9 @@ public final class ShellPanel: NSPanel {
 /// content SwiftUI), then size + place + show it with the helpers below.
 ///
 /// Mirrors `themedPopupPanel`'s always-on settings (`isFloatingPanel`, clear +
-/// shadowed) but DIFFERS deliberately: `hidesOnDeactivate` is false (a shell
-/// persists across app deactivation, where a transient popup auto-hides), and the
+/// shadowed) but DIFFERS deliberately: `hidesOnDeactivate` defaults to false (a
+/// shell persists across app deactivation, where a transient popup auto-hides;
+/// `spec.hidesOnDeactivate` opts back in), and the
 /// styleMask/level/collectionBehavior/key behavior all come from the spec.
 @MainActor
 public func makeWindowShell(_ spec: WindowShellSpec) -> ShellPanel {
@@ -140,7 +150,7 @@ public func makeWindowShell(_ spec: WindowShellSpec) -> ShellPanel {
     p.keyMode = spec.keyMode
     p.isFloatingPanel = true
     p.becomesKeyOnlyIfNeeded = (spec.keyMode == .onDemand)
-    p.hidesOnDeactivate = false           // long-lived: do NOT auto-hide on deactivate
+    p.hidesOnDeactivate = spec.hidesOnDeactivate   // default false: long-lived, survives deactivation
     p.level = spec.level
     p.ignoresMouseEvents = spec.clickThrough
     p.hasShadow = spec.hasShadow

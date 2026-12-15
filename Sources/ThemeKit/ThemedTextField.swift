@@ -128,12 +128,22 @@ public final class ThemedTextField: NSView {
 
     /// Begin editing programmatically (make the field first responder).
     /// `selectingAll` selects the whole value — what a host like facet's rename
-    /// field wants on open. Returns whether focus moved. The host calls this
-    /// rather than reaching for the (private) inner field / its field editor.
+    /// field wants on open. Returns whether the field holds focus afterwards.
+    /// The host calls this rather than reaching for the (private) inner field /
+    /// its field editor.
+    ///
+    /// Idempotent: on a field that is ALREADY editing it does not re-make the
+    /// inner field first responder — that would end the edit session and start a
+    /// new one (an `onEndEditing` the user never caused, plus a focus edge) just
+    /// to re-assert what is already true. And while the IME holds marked text it
+    /// leaves the selection alone: the conversion owns the caret until it is
+    /// committed or cancelled (floor 1), so `selectingAll` waits for the next call.
     @discardableResult
     public func focus(selectingAll: Bool = false) -> Bool {
-        guard window?.makeFirstResponder(field) == true else { return false }
-        if selectingAll { field.currentEditor()?.selectAll(nil) }
+        if !isFieldFirstResponder {
+            guard window?.makeFirstResponder(field) == true else { return false }
+        }
+        if selectingAll, !isComposing { field.currentEditor()?.selectAll(nil) }
         return true
     }
 

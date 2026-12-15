@@ -34,7 +34,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
 5. [The catalog](#5-the-catalog) — catalog, preset, fixed preset, member, rawValue, random, paletteFor, tombstone, verdict, effect name, pet, effect spec
-6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, draw core, debt, 要相談
+6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
 7. [Gates](#7-gates) — gate, ratchet, set equality, allow-list, both directions, baseline, blind spot, green means
 8. [Release and consumers](#8-release-and-consumers) — rule of three, consumer, pin, flag day, on main vs released, rolling draft, publish, fleet
 9. [Verification](#9-verification) — bench, showcase, mock, compile bar, local test gate, live proof
@@ -410,7 +410,10 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   are SwiftUI.
 - **floor 2**, the **window shell** — `.nonactivatingPanel`: a window that floats
   without stealing focus, and a popup that escapes its parent window. The shell
-  ONLY; the contents go through `NSHostingView` and are SwiftUI.
+  ONLY; the contents go through `NSHostingView` and are SwiftUI. A shell is
+  long-lived, so it survives app deactivation by default; `hidesOnDeactivate`
+  opts a shell that only makes sense in front (an edit popover its app
+  activated for key + IME) back into the `NSPanel` hide-while-inactive rule.
   `Sources/ThemeKit/WindowShell.swift`, *WindowShellSpec*.
 - **floor 3**, the **draw core** — selectable rich text: continuous selection and
   copy, the rounded inline-code pill (`NSLayoutManager.fillBackgroundRectArray`),
@@ -442,6 +445,26 @@ breaks the commit-before-the-next-tick-focus-reconcile discipline the edit
 core requires. What floor 1 does NOT cover is view-layer bridging: that is why
 `ThemedComboBoxView`'s own representable conformance was **debt**, not floor.
 `Sources/ThemeKitUI/ThemedComboBox.swift`, *the synchronous commit*.
+
+**field handle** — `ThemedTextFieldHandle`, the same floor-1-adjacent wiring
+for a SwiftUI host: attached with `ThemedTextFieldView(…).handle(h)`, it lets the
+host focus the field with the value selected and replace the text WHILE the
+field is focused — the two things the declarative surface refuses (the `text`
+binding never pushes into a focused field, so a re-render cannot clobber
+typing). The call site names the moment the model overrides the user: a rename
+prefill, a filter cleared after a pick, an expression rewritten by a checklist
+beside the field. IME-safe by construction: while the input method holds marked
+text, `setText` refuses and `focus(selectingAll:)` keeps the selection.
+`Sources/ThemeKitUI/ThemedTextFieldView.swift`, *ThemedTextFieldHandle*.
+
+**secondary click** — `ThemedListView.onSecondaryClick(_:)`: a right
+mouse-down on the row or section header under the pointer, reported as its id
+plus the click's screen point (where a host opens its themed context menu).
+Not a floor: SwiftUI has no secondary-click gesture and `.contextMenu` opens a
+native `NSMenu`, so the list resolves the target from its rows' own hover and
+watches right mouse-downs with a local `NSEvent` monitor — no `NSView`, nothing
+the floor gate counts. Observe-only, standalone lists only (a hosted list's
+AppKit host owns the mouse). `Sources/ThemeKitUI/ListSecondaryClick.swift`.
 
 **debt** — an AppKit construct in the tree that is NOT justified by a floor, i.e.
 awaiting SwiftUI conversion. At booking (2026-07-28) the count was **16
