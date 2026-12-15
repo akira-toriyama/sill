@@ -4,7 +4,9 @@
 // mouse-down to the row the pointer is over — the target the rows' own hover
 // edges already report. These tests drive the same `package` seams the live
 // monitor uses (`handleHover` feeds the target, `performSecondaryClick` is the
-// monitor's fire path), so no NSEvent has to be synthesized.
+// monitor's fire path), so no NSEvent has to be synthesized. Each list gets an
+// injected helper (`secondaryClickProbe`): outside a view hierarchy a `@State`
+// value is not stored, and every read would see a fresh, empty helper.
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
@@ -32,6 +34,7 @@ final class ThemedListSecondaryClickTests: XCTestCase {
     private func list(_ record: @escaping (String, CGPoint) -> Void) -> ThemedListView<String> {
         ThemedListView<String>(items: rows(), style: ThemedListStyle(), palette: theme)
             .onSecondaryClick(record)
+            .secondaryClickProbe(ListSecondaryClick<String>())
     }
 
     /// A right-click reports the hovered row and the click's screen point.
@@ -90,6 +93,7 @@ final class ThemedListSecondaryClickTests: XCTestCase {
     /// Without the seam the list installs no monitor and reports nothing.
     func testNoSeamNoMonitor() {
         let v = ThemedListView<String>(items: rows(), style: ThemedListStyle(), palette: theme)
+            .secondaryClickProbe(ListSecondaryClick<String>())
         v.handleHover(item("a"), true)
         XCTAssertFalse(v.performSecondaryClick(at: .zero))
         XCTAssertFalse(v.secondaryClickInstalled)
@@ -125,6 +129,7 @@ final class ThemedListSecondaryClickTests: XCTestCase {
         let v = ThemedListView<String>(items: rows(), highlight: binding,
                                        style: ThemedListStyle(), palette: theme)
             .onSecondaryClick { _, _ in }
+            .secondaryClickProbe(ListSecondaryClick<String>())
         v.handleHover(item("H"), true)          // a header: no highlight follow
         v.performSecondaryClick(at: .zero)
         XCTAssertEqual(highlight, "a")

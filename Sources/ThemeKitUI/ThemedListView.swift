@@ -106,6 +106,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// A right-click on a row or section header. `nil` ⇒ no monitor at all.
     /// Set via `onSecondaryClick(_:)`.
     var secondaryClickAction: ((ID, CGPoint) -> Void)?
+    /// Tests only: a helper to use instead of the `@State` one. Set via
+    /// `secondaryClickProbe(_:)`.
+    var injectedSecondaryClick: ListSecondaryClick<ID>?
 
     public init(items: [ListItem<ID>],
                 selection: Binding<Set<ID>> = .constant([]),
@@ -219,7 +222,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @State private var selectionAnchor: ID?          // sticky anchor for shift-range
     @State private var hoveredID: ID?                // pointer veil + highlightFollowsHover
     @State private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
-    @State private var secondaryClick = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
+    @State private var secondaryClickState = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
+    /// The seam's helper: the view's own `@State` instance, or the one a test
+    /// injected (an uninstalled view's `@State` hands out a FRESH instance on
+    /// every read, so a test could never see the hover it fed).
+    private var secondaryClick: ListSecondaryClick<ID> { injectedSecondaryClick ?? secondaryClickState }
     @State private var scrollPos = ScrollPosition(edge: .top)   // frozen-preview + keyboard scroll
     @FocusState private var focused: Bool            // standalone keyboard focus (.onKeyPress)
 
@@ -388,7 +395,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
 
     /// The row a right-click would report right now (the hovered enabled row or
     /// header), and whether the seam's monitor is installed — `package` so the
-    /// seam is testable without synthesizing a mouse event.
+    /// seam is testable without synthesizing a mouse event. A test injects the
+    /// helper with `secondaryClickProbe(_:)` first: outside a view hierarchy the
+    /// `@State` one does not persist between reads.
+    func secondaryClickProbe(_ probe: ListSecondaryClick<ID>) -> Self {
+        var copy = self
+        copy.injectedSecondaryClick = probe
+        return copy
+    }
     package var secondaryClickTarget: ID? { secondaryClick.hovered }
     package var secondaryClickInstalled: Bool { secondaryClick.isInstalled }
     /// Drive the seam as the monitor does for a right mouse-down at `screenPoint`.
