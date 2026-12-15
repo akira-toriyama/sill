@@ -64,6 +64,7 @@ tests passed while the body rows rendered blank, caught only in prism). So still
 | `CLIKit` | the daemon CLIs' one grammar: `Grammar` table → `resolve` · `dispatch` · `help` · `finish`, `Outcome`, `DoctorReport` ([docs/clikit.md](docs/clikit.md)) | pure |
 | `LogKit` | `Log(app:)` — the family's `/tmp/<app>.log` + `<APP>_DEBUG` two-level logger, one appending handle per process | pure |
 | `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — the family's config-file watcher: follows the path through atomic saves, waits for a missing file or directory, trailing debounce, `@MainActor` | pure |
+| `DaemonKit` | `DaemonLink(app:controlName:)` — a daemon's link to its own CLI: liveness by a `flock`ed `/tmp/<app>.lock` (`claim` / `probe`), the DNC command channel (`post` / `observe`), the status file, and the client verbs' exit-3 `Outcome`s ([docs/daemon-link.md](docs/daemon-link.md)) | pure (Foundation, macOS; depends on CLIKit) |
 | `ListCore` | Foundation-only pure logic behind the stateful list widgets (rows · selection · collapse · DnD geometry); List/ComboBox/Menu wrap it | pure |
 | `GridCore` | Foundation-only pure grid math (adaptive column count) behind `ThemedGridView` (#17e) | pure |
 | `Motion` | easing curves — pure `Easing` `f(t)→value`, sampled per frame by the app | pure |

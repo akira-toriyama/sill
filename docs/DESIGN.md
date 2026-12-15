@@ -54,8 +54,10 @@ sill (1 repo · 1 version)
 Three more modules ride the same one-version tag: **`ThemeKit`** — the AppKit
 **widget kit** (themed MUI-style parts; depends on `PaletteKit` + `Palette`,
 consumed from an app's View layer only, NEVER a `*Core` dependency) — plus the
-two pure siblings **`CLIKit`** (the command-line grammar, [clikit.md](clikit.md)) and **`ConfigSchema`**
-(`Spec<Root>` → config decode + JSON-Schema), and the **`prism`** dev bench.
+pure siblings **`CLIKit`** (the command-line grammar, [clikit.md](clikit.md)), **`ConfigSchema`**
+(`Spec<Root>` → config decode + JSON-Schema), **`DaemonKit`** (a daemon's link to
+its own CLI — liveness by a lock file, the DNC command channel, the status file;
+[daemon-link.md](daemon-link.md)), and the **`prism`** dev bench.
 The widget kit is **§5**; the authoritative target wiring is
 [Package.swift](../Package.swift).
 

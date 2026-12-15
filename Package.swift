@@ -43,6 +43,7 @@ let package = Package(
         .library(name: "CLIKit", targets: ["CLIKit"]),
         .library(name: "LogKit", targets: ["LogKit"]),
         .library(name: "FileWatch", targets: ["FileWatch"]),
+        .library(name: "DaemonKit", targets: ["DaemonKit"]),
         .library(name: "Gesture", targets: ["Gesture"]),
         .library(name: "ListCore", targets: ["ListCore"]),
         .library(name: "GridCore", targets: ["GridCore"]),
@@ -130,6 +131,17 @@ let package = Package(
         // means; diagnostics leave through an optional `trace` callback, so
         // FileWatch does not depend on LogKit.
         .target(name: "FileWatch"),
+
+        // AppKit-free LINK between a daemon and its own CLI — liveness, the
+        // DistributedNotificationCenter command channel and the status file —
+        // that facet / perch / wand carried as copies whose `pgrep -f`
+        // liveness missed a daemon started through Homebrew's symlink (t-han2)
+        // and failed open. Liveness is a lock file the daemon holds with
+        // `flock` for its whole life (docs/daemon-link.md). Foundation only,
+        // zero AppKit; DNC and flock make it macOS-specific. It depends on
+        // CLIKit for the client verbs' `Outcome`, so "no daemon running" and
+        // its exit 3 are written once.
+        .target(name: "DaemonKit", dependencies: ["CLIKit"]),
 
         // Pure, Sendable, AppKit-free GESTURE RECOGNITION — wand's mouse-
         // stroke recogniser, generalised. Turns timestamped points into a
@@ -266,6 +278,7 @@ let package = Package(
         .testTarget(name: "CLIKitTests", dependencies: ["CLIKit"]),
         .testTarget(name: "LogKitTests", dependencies: ["LogKit"]),
         .testTarget(name: "FileWatchTests", dependencies: ["FileWatch"]),
+        .testTarget(name: "DaemonKitTests", dependencies: ["DaemonKit", "CLIKit"]),
         .testTarget(name: "GestureTests", dependencies: ["Gesture"]),
         .testTarget(name: "ListCoreTests", dependencies: ["ListCore"]),
         .testTarget(name: "GridCoreTests", dependencies: ["GridCore"]),
