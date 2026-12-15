@@ -42,18 +42,28 @@ final class ClaimHolder: @unchecked Sendable {
     /// The descriptor holding the lock now. Tests only.
     var heldDescriptor: Int32 { queue.sync { fd } }
 
-    /// Stop watching and drop the lock. Tests only — a daemon never releases.
+    /// Stop watching and drop the lock; returns once the descriptor is
+    /// closed. Tests only — a daemon never releases.
     func release() {
+        // The watch's cancel handler runs later, on `queue`: wait for it
+        // outside `queue`, or a probe right after this call still finds the
+        // lock held.
+        let closed = DispatchSemaphore(value: 0)
         queue.sync {
             let old = fd
             fd = -1
             if let watch {
-                watch.cancel { close(old) }
-            } else if old >= 0 {
-                close(old)
+                watch.cancel {
+                    close(old)
+                    closed.signal()
+                }
+            } else {
+                if old >= 0 { close(old) }
+                closed.signal()
             }
             watch = nil
         }
+        closed.wait()
     }
 
     // MARK: - On `queue`

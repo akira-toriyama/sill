@@ -41,12 +41,12 @@
 //     daemon "running" after it dies.
 //   • The path is opened O_NOFOLLOW and must be a regular file: a symlink or
 //     a FIFO planted at the path is an error, never truncated or blocked on.
-//   • When the file is removed under a running daemon — `rm`, or macOS's
-//     periodic clean-up of /tmp (files untouched for 3 days, and a lock file
-//     is never written to) — a probe would see no file and say "not running",
-//     and a second daemon could start. The claim therefore watches its file
-//     and, the moment it is unlinked or renamed, creates and locks a new one
-//     at the path (ClaimHolder.swift).
+//   • When the file is removed under a running daemon — `rm`, or a /tmp
+//     cleaner (a lock file is never written to after the claim, so an
+//     age-based one would pick it) — a probe would see no file and say "not
+//     running", and a second daemon could start. The claim therefore watches
+//     its file and, the moment it is unlinked or renamed, creates and locks a
+//     new one at the path (ClaimHolder.swift).
 //   • `claim` is idempotent within one process: a second call for the same
 //     path keeps the first lock instead of refusing its own daemon.
 //

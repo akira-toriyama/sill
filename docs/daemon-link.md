@@ -158,11 +158,14 @@ reply channel, which DaemonKit does not offer.
 - **No acknowledgement.** A post stays fire-and-forget, as in every copy.
   chord's ack mostly stood in for liveness; a real ack needs a reply channel,
   and no second app asked for one. Add it when one does.
-- **The lock lives in /tmp, next to the log and the status file.** macOS's
-  daily `periodic` clean-up removes /tmp files untouched for 3 days, and a lock
-  file is never written to after the claim. The claim watches its file (kqueue:
-  delete, rename, revoke) and locks a new one at the path at once, so neither
-  the clean-up nor an `rm` leaves a running daemon invisible.
+- **The lock lives in /tmp, next to the log and the status file.** A lock file
+  is never written to after the claim, so any age-based /tmp cleaner would pick
+  it, and an `rm` can always happen. Older macOS ran `periodic`'s
+  `110.clean-tmps` (files untouched for 3 days); the macOS 26.5 capsule guest
+  has neither `/etc/defaults/periodic.conf` nor `/etc/periodic/daily`, and
+  whether 26 cleans /tmp other than at boot is unverified. The claim watches
+  its file (kqueue: delete, rename, revoke) and locks a new one at the path at
+  once, so a removal never leaves a running daemon invisible.
 - **The descriptor is close-on-exec.** wand and chord run shell actions; a child
   that inherited the lock would keep the daemon "running" after it died, and
   block its restart.
@@ -177,6 +180,22 @@ reply channel, which DaemonKit does not offer.
 
 The unit tests (`Tests/DaemonKitTests`) cover the lock, the refusals, the
 repair and the outcomes, with a second open file description standing in for a
-second process. The cross-process behaviour was measured in a capsule VM with a
-throwaway daemon/client built from this module — see the result recorded on
-projects t-wwjv.
+second process.
+
+The cross-process behaviour was measured on 2026-12-15 in a fresh capsule VM
+(macOS 26.5), with `linkd`: a throwaway daemon/client built from this module at
+the commit of sill#249 by a one-off capsule profile (bare `linkd` claims, then
+counts `ping` commands into its status; `linkd ping`, `show`, `probe` are the
+client). The daemon was started through a symlink (`/tmp/capsule-bin/linkd` →
+`Linkd.app/Contents/MacOS/linkd`; the guest's `/opt/homebrew/bin` was not
+writable), the shape of t-han2. All 19 checks passed:
+
+| # | what | result |
+|---|---|---|
+| S1 | daemon started through the symlink (`ps`: `675 /tmp/capsule-bin/linkd`) | `probe` from the symlink and from the bundle path: `running pid=675` |
+| S2 | control: the apps' `pgrep -f` copy, same daemon | `not running` — the t-han2 miss |
+| S3 | `ping` from the symlink, then from the bundle path | exit 0 each; the daemon counted `pings=1`, `pings=2` |
+| S4 | a second daemon from the bundle path | exit 1, `linkd: another daemon is already running (pid 675, lock /tmp/linkd.lock)`; the first still alive |
+| S5 | `rm /tmp/linkd.lock` under the daemon | re-created holding pid 675 within 1 s; `ping` exit 0 (`pings=3`); a second daemon still exit 1; trace `/tmp/linkd.lock was removed or replaced; locked a new one (pid 675)` |
+| S6 | the daemon spawns `/bin/sleep` (posix_spawn, no close-on-exec default), then `kill -9` | the child outlives it holding no `linkd.lock` (`lsof`: 0 lines); `probe`: `not running`; `ping` exit 3 with the family message; `show` exit 3 though the stale status file is there |
+| S7 | a new daemon while the orphaned child lives, then `kill` (TERM) | starts; after TERM `probe`: `not running` |
