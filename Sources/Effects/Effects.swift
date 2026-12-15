@@ -786,6 +786,18 @@ public func drawChompCorridor(_ path: [CGPoint], now: CFTimeInterval,
     }
 }
 
+/// The lap speed, in points per second, that takes a pet once around `rect`'s
+/// perimeter in `lapSeconds`, whatever the rect's size. An app that configures
+/// its pets by lap time (facet `[tree] pet-lap-seconds`, halo `pet-lap-seconds`)
+/// feeds this to `drawLinePets(speed:)`, re-evaluated whenever the rect changes;
+/// `LinePetsView(lapSeconds:)` does that on its own every frame. A
+/// non-positive `lapSeconds`, or an empty rect, gives 0 — which the line-pet
+/// drawers treat as "draw nothing", like any other non-positive speed.
+public func linePetSpeed(around rect: CGRect, lapSeconds: CGFloat) -> CGFloat {
+    guard lapSeconds > 0, rect.width > 0, rect.height > 0 else { return 0 }
+    return 2 * (rect.width + rect.height) / lapSeconds
+}
+
 /// Walk `rect`'s perimeter linearly (top → right → bottom → left) and
 /// return the centre + travel-direction rotation at `distance`. Each
 /// pet's draw code stays in a canonical "facing-right" frame; the

@@ -4,10 +4,16 @@
 // (the Task-2 `drawPixelSprite` helper). Drawn against `StillableCanvas`'s
 // clock (sill's `f(now)`). Transparent background.
 //
-// GENERAL: the `pets`, border `inset` (points), pet `scale` and lap `speed` are
+// GENERAL: the `pets`, border `inset` (points), pet `scale` and the pace are
 // inputs — an app laps pets around a focused-window ring (halo) or a panel edge
-// (facet). prism passes its showcase values (chomp+ghost, scaled by the gallery
-// knob) and gets the same pixels. `frozen` (absolute seconds) freezes one frame.
+// (facet). The pace is either a fixed `speed` (points per second: a bigger track
+// takes longer) or `lapSeconds` (one lap per that many seconds whatever the
+// track's size: the speed is re-derived from the view's own size every frame,
+// `linePetSpeed(around:lapSeconds:)`, so a view that resizes with its host — a
+// panel whose height follows its content — never changes its lap time, and the
+// pets keep their place on the lap across the resize). prism passes its showcase
+// values (chomp+ghost, scaled by the gallery knob) and gets the same pixels.
+// `frozen` (absolute seconds) freezes one frame.
 //
 // COORDINATE / ORIENTATION
 // `linePetPosition(on:distance:)` (Effects) places pets in a NON-flipped
@@ -43,18 +49,42 @@ public struct LinePetsView: View {
     public var inset: CGFloat
     /// Pet render scale.
     public var scale: CGFloat
-    /// Lap speed in points/second.
+    /// Lap speed in points/second. Not read while `lapSeconds` is set.
     public var speed: CGFloat
+    /// One lap per this many seconds, whatever the track's size; nil walks at
+    /// `speed`. Set by `init(pets:inset:scale:lapSeconds:frozen:)`.
+    public var lapSeconds: CGFloat?
     /// nil = live; non-nil = freeze at that absolute clock value (seconds).
     public var frozen: Double?
 
+    /// Pets walking at a fixed `speed` in points per second.
     public init(pets: [LinePet] = [.chomp, .ghost], inset: CGFloat = 18,
                 scale: CGFloat = 1, speed: CGFloat = 70, frozen: Double? = nil) {
         self.pets = pets
         self.inset = inset
         self.scale = scale
         self.speed = speed
+        self.lapSeconds = nil
         self.frozen = frozen
+    }
+
+    /// Pets that go once around the track every `lapSeconds`, whatever its size —
+    /// for a view whose size follows its host (facet's tree panel grows and
+    /// shrinks with its rows; halo's ring follows the focused window).
+    public init(pets: [LinePet] = [.chomp, .ghost], inset: CGFloat = 18,
+                scale: CGFloat = 1, lapSeconds: CGFloat, frozen: Double? = nil) {
+        self.pets = pets
+        self.inset = inset
+        self.scale = scale
+        self.speed = 0
+        self.lapSeconds = lapSeconds
+        self.frozen = frozen
+    }
+
+    /// The speed the pets walk `track` at: `speed`, or the one that laps `track`
+    /// in `lapSeconds` when that is set.
+    func walkSpeed(on track: CGRect) -> CGFloat {
+        lapSeconds.map { linePetSpeed(around: track, lapSeconds: $0) } ?? speed
     }
 
     public var body: some View {
@@ -67,11 +97,13 @@ public struct LinePetsView: View {
     /// the +y-up → +y-down conversion at each pet's placement.
     private func paint(into ctx: inout GraphicsContext, size: CGSize, now: Double) {
         let bounds = CGRect(origin: .zero, size: size)
-        guard bounds.width > 1, bounds.height > 1, !pets.isEmpty, speed > 0 else { return }
+        guard bounds.width > 1, bounds.height > 1, !pets.isEmpty else { return }
 
         // Lap math — the SAME perimeter walk the old border-lap draw used.
         let track = bounds.insetBy(dx: inset, dy: inset)
         guard track.width > 0, track.height > 0 else { return }
+        let speed = walkSpeed(on: track)
+        guard speed > 0 else { return }
         let perim = 2 * (track.width + track.height)
         let leader = CGFloat(now).truncatingRemainder(dividingBy: perim / speed) * speed
         let chaseGap: CGFloat = 24 * scale   // ~2× ghost width

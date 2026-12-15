@@ -209,13 +209,21 @@ private struct OverlayVeil: View {
         ShellFade().fadeIn(panel)
     }
 
-    // The four key behaviors + chromes, plus the screen-union overlay.
+    // The key behaviors + chromes, plus the screen-union overlay.
 
     func editableOnDemand(_ p: ResolvedPalette) {
         present(WindowShellSpec(keyMode: .onDemand), size: CGSize(width: 380, height: 200),
                 content: ShellDemoContent(p: p, title: "key-on-demand shell",
                                           note: "borderless · .nonactivatingPanel · onDemand key.\nClick the field and TYPE — the shell takes focus only because the field needs it.",
                                           editable: true))
+    }
+
+    func borderlessResizable(_ p: ResolvedPalette) {
+        var spec = WindowShellSpec(keyMode: .onDemand)
+        spec.resizable = true
+        present(spec, size: CGSize(width: 380, height: 200),
+                content: ShellDemoContent(p: p, title: "borderless · resizable",
+                                          note: "borderless · .nonactivatingPanel · spec.resizable.\nDrag any edge or corner to resize — facet's tree panel shape."))
     }
 
     func titledResizable(_ p: ResolvedPalette) {
@@ -311,16 +319,17 @@ private struct OverlayVeil: View {
         let size = CGSize(width: 360, height: 220)
         host.contentView = NSHostingView(rootView: ShellDemoContent(
             p: p, title: "host window · pets ride its border",
-            note: "Drag me, resize me: the click-through overlay\n(ChildOverlayGlue, outset 24) follows."))
+            note: "Drag me, resize me: the click-through overlay\n(ChildOverlayGlue, outset 24) follows; one lap stays 6 s."))
         if let vf = NSScreen.main?.visibleFrame {
             host.setFrame(CGRect(x: vf.midX - size.width / 2, y: vf.midY - size.height / 2,
                                  width: size.width, height: size.height), display: true)
         }
         // The pets: a click-through overlay 24 pt larger than the host on every
-        // side, walking the host's outer edge (inset == the outset).
+        // side, walking the host's outer edge (inset == the outset), one lap per
+        // 6 s however the host is resized (`lapSeconds`).
         let pad: CGFloat = 24
         let pets = OverlayShell(rootView: LinePetsView(pets: [.chomp, .ghost], inset: pad,
-                                                       scale: 0.9, speed: 90))
+                                                       scale: 0.9, lapSeconds: 6))
         let glue = ChildOverlayGlue()
         let mon = ShellDismissMonitor()
         let entry = Live(host, mon, extraTeardown: {
@@ -346,7 +355,7 @@ struct MockWindowShell: View, ShowcaseBench {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("ThemeKit · WindowShell — the family's ONE parameterized AppKit window shell (key-mode / chrome / level / collectionBehavior / click-through), content via NSHostingView (SwiftUI). The card shows an INLINE MOCK of a shell surface; the LIVE TRIGGERS spawn the REAL shell so you can verify single-display behavior: key-on-demand typing, click-through, Esc/outside-click dismiss, fade, auto-size, and the OVERLAY shape (OverlayShell — a shadowed card, a veil placed from screen rects, pets riding a host window via ChildOverlayGlue). (Multi-display hotplug reflow needs a 2nd monitor; the union MATH is unit-tested.)")
+            Text("ThemeKit · WindowShell — the family's ONE parameterized AppKit window shell (key-mode / chrome / level / collectionBehavior / click-through), content via NSHostingView (SwiftUI). The card shows an INLINE MOCK of a shell surface; the LIVE TRIGGERS spawn the REAL shell so you can verify single-display behavior: key-on-demand typing, a borderless shell resized from its edges, click-through, Esc/outside-click dismiss, fade, auto-size, and the OVERLAY shape (OverlayShell — a shadowed card, a veil placed from screen rects, pets riding a host window via ChildOverlayGlue at a fixed lap time). (Multi-display hotplug reflow needs a 2nd monitor; the union MATH is unit-tested.)")
                 .font(sysFont(9, weight: .semibold, design: .monospaced))
                 .foregroundColor(Color(nsColor: p.muted))
                 .fixedSize(horizontal: false, vertical: true)
@@ -368,6 +377,7 @@ struct MockWindowShell: View, ShowcaseBench {
                 cell("live triggers · spawn the real shell") {
                     VStack(alignment: .leading, spacing: 8) {
                         trigger("key-on-demand + text field") { demo.editableOnDemand(p) }
+                        trigger("borderless · resizable")     { demo.borderlessResizable(p) }
                         trigger("titled · resizable")         { demo.titledResizable(p) }
                         trigger("HUD panel")                  { demo.hud(p) }
                         trigger("click-through · screen-union") { demo.clickThroughOverlay(p) }

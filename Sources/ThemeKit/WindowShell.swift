@@ -39,8 +39,9 @@ public struct WindowShellSpec {
     /// - `never`: `canBecomeKey == false` (the transient-popup discipline; a row
     ///   click must not resign the host's first responder). The default.
     /// - `onDemand`: key only when a subview actually needs it (a text field /
-    ///   field editor), via `becomesKeyOnlyIfNeeded`. facet's KeyablePanel + IME
-    ///   editing inside an otherwise-passive overlay.
+    ///   field editor), via `becomesKeyOnlyIfNeeded`. facet's tree panel (which
+    ///   gates it further by switching `ShellPanel.keyMode` between `.never` and
+    ///   `.onDemand` at run time) + IME editing inside an otherwise-passive overlay.
     /// - `always`: a normal key-capable panel (an editable launcher window).
     public enum KeyMode { case never, onDemand, always }
 
@@ -80,6 +81,12 @@ public struct WindowShellSpec {
     /// overrides). A settable property, not an `init` label: the API differ reads
     /// a changed label set as the old initialiser being removed.
     public var hidesOnDeactivate: Bool = false
+    /// `.resizable` on top of the chrome: the user drags any edge or corner and
+    /// AppKit runs the live resize. `.titled(resizable:)` already sets it for a
+    /// titled window; this is how a `.borderless` shell gets the OS edge resize,
+    /// which no other chrome gives it (facet's tree panel). A settable property,
+    /// not an `init` label, for the reason `hidesOnDeactivate` gives.
+    public var resizable: Bool = false
 
     public init(keyMode: KeyMode = .never,
                 chrome: Chrome = .borderless,
@@ -103,8 +110,9 @@ public struct WindowShellSpec {
         self.backgroundColor = backgroundColor
     }
 
-    /// The resolved `styleMask`: the chrome's base bits + `.nonactivatingPanel`
-    /// when `nonactivating`. A HUD requires `.titled` + `.utilityWindow`.
+    /// The resolved `styleMask`: the chrome's base bits, `.resizable` when
+    /// `resizable`, and `.nonactivatingPanel` when `nonactivating`. A HUD requires
+    /// `.titled` + `.utilityWindow`.
     public var resolvedStyleMask: NSWindow.StyleMask {
         var mask: NSWindow.StyleMask
         switch chrome {
@@ -117,6 +125,7 @@ public struct WindowShellSpec {
         case .hud:
             mask = [.hudWindow, .utilityWindow, .titled, .closable]
         }
+        if resizable { mask.insert(.resizable) }
         if nonactivating { mask.insert(.nonactivatingPanel) }
         return mask
     }
@@ -130,7 +139,11 @@ public struct WindowShellSpec {
 /// stays the `NSPanel` default (false) — a shell is auxiliary; the host stays main.
 @MainActor
 public final class ShellPanel: NSPanel {
-    /// Set by `makeWindowShell` from the spec; gates `canBecomeKey`.
+    /// Set by `makeWindowShell` from the spec; gates `canBecomeKey`. A host may
+    /// change it at run time to let the panel take key only in some state (facet's
+    /// tree panel: `.never` while passive, `.onDemand` in keyboard navigation).
+    /// `becomesKeyOnlyIfNeeded` keeps what the spec set, so build such a panel
+    /// with the mode it takes key in.
     public var keyMode: WindowShellSpec.KeyMode = .never
     public override var canBecomeKey: Bool { keyMode != .never }
 }
