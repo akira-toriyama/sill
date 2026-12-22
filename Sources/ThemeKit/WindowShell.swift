@@ -297,8 +297,8 @@ public struct ShellFade {
     /// visible.
     ///
     /// A timer ends the fade, not the animation's completion handler: with the
-    /// display asleep the completion does not come, and the panel stayed up (glance
-    /// measured its own fade on 2026-09-05: still there after 60 s).
+    /// display asleep AppKit calls the handler only once the display wakes, and the
+    /// panel stayed up until then (prism in a macOS 26 VM, 2026-12-22).
     public func fadeOut(_ panel: NSWindow, animated: Bool = true,
                         shouldOrderOut: @escaping @MainActor () -> Bool = { true }) {
         guard animated else {

@@ -36,10 +36,11 @@ monitor.start(panel: panel) { monitor.stop(); ShellFade().fadeOut(panel) }
 - With `onCloseButton` on, the panel must come from `makeWindowShell`. If its delegate
   implements `windowShouldClose`, AppKit asks the delegate and not the shell.
 - `ShellFade.fadeOut` orders the panel out on a timer, so it also ends while the display
-  sleeps, when an animation's completion handler is not called.
+  sleeps. An animation's completion handler is called only once the display wakes.
 
 Tests: `WindowShellTests` (the keys, the close button, the fade). Live check: prism,
-WindowShell bench, the two `popover ·` triggers.
+WindowShell bench, the two `popover ·` triggers. Each row of the table and the fade
+with the display asleep were seen there in a macOS 26 VM on 2026-12-22.
 
 ## The overlay shape
 

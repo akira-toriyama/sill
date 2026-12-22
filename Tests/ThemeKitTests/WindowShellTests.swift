@@ -285,6 +285,27 @@ final class WindowShellTests: XCTestCase {
         XCTAssertFalse(p.isVisible, "a stopped monitor gives the button back to AppKit")
     }
 
+    /// The shell answers `windowShouldClose` itself, so a host keeps the delegate slot,
+    /// and a delegate that answers it too has the last word.
+    func testAHostDelegateThatAnswersWindowShouldCloseIsAskedInstead() throws {
+        final class Host: NSObject, NSWindowDelegate {
+            var asked = 0
+            func windowShouldClose(_ sender: NSWindow) -> Bool { asked += 1; return false }
+        }
+        let p = shownShell()
+        let host = Host()
+        p.delegate = host
+        let monitor = ShellDismissMonitor()
+        monitor.onCloseButton = true
+        var dismissals = 0
+        monitor.start(panel: p) { dismissals += 1 }
+        try pressCloseButton(of: p)
+        XCTAssertEqual(host.asked, 1)
+        XCTAssertEqual(dismissals, 0)
+        monitor.stop()
+        p.orderOut(nil)
+    }
+
     func testAMonitorDroppedWithoutStopGivesTheCloseButtonBack() throws {
         let p = shownShell()
         var monitor: ShellDismissMonitor? = ShellDismissMonitor()
