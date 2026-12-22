@@ -154,8 +154,9 @@ link する target に `resources:` を足さない: bundle が起こした cras
 
 ## 慣習
 
-- commit: **gitmoji + Conventional Commits**（`commit-lint` が強制する）。例: `:sparkles: feat(ThemeKit): …`。
-  squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
+- commit: 規約の正本は `.github` の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)（`commit-lint` が強制する）。
+  例: `:sparkles:(themekit)^ …`。squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
 - ライブラリへの**追加**の変更 ⇒ **minor の版上げ + 対応する git tag**。アプリの family に合わせて `v` を付ける
   （facet は `v6.0.0` を出している、…）。SwiftPM は任意の `v` を取り除くので、`.upToNextMinor` の pin は変わらずに
   解決する。（tag `0.17.0`…`0.32.0` はこれより前のもので、`v` なしのまま残す。`v` が付くのは `v0.33.0` から。公開した

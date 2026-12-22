@@ -130,4 +130,4 @@ SwiftUI is each app's own migration.
 |---|---|---|---|---|
 | perch | hint canvas, search, grid (`NSPanel`, screen union) | `.statusBar` | the sill default | off |
 | halo | focus ring (`NSWindow`) | `.floating` | desktop-local: `[.stationary, .ignoresCycle, .fullScreenAuxiliary]` | off |
-| wand | cast trail, burst, decal, arcade score (`NSWindow`) | `.screenSaver` | the sill default | off |
+| wand | cast trail, burst, decal (`NSWindow`) | `.screenSaver` | the sill default | off |
