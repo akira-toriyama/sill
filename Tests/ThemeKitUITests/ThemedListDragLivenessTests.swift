@@ -6,7 +6,8 @@
 //   * a row's `DragGesture` keeps firing after the row has left the list, and
 //     its closures still see the list as it was, so clearing the lift once is
 //     not enough: the next move starts it again
-//     (macOS 27.0 ends the gesture instead: no more moves, and no release);
+//     (macOS 27.0 ends the gesture instead, also when SwiftUI only rebuilds
+//     the row: no more moves, and no release);
 //   * a mouse-up that never arrives leaves the lift behind, and the next drag
 //     that SwiftUI reports belongs to another row.
 //
@@ -177,15 +178,31 @@ final class ThemedListDragLivenessTests: XCTestCase {
 
     // MARK: the target
 
-    func testARebuiltRowResolvesAgainstTheRowsOnScreen() throws {
+    func testASectionAddedAboveKeepsTheDrag() throws {
         let b = bench()
         try b.press("A1"); try b.drag(to: "A2")
-        b.model.items = section("Z", 2) + b.model.items   // rebuilds every row: sections are keyed by position
+        b.model.items = section("Z", 2) + b.model.items
         b.settle()
         try b.drag(to: "Z1"); try b.release(over: "Z1")
-        let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("A1", onto: "Z1")] }
+        XCTAssertEqual(b.model.drops, [drop("A1", onto: "Z1")],
+                       "the new section rebuilt the rows below it, or the drop resolved against the old rows")
+    }
+
+    /// Section A with B1 in it, and a row that was not there before.
+    private var b1InSectionA: [ListItem<String>] {
+        let a = section("A", 3), b = section("B", 3)
+        return a + [b[2], ListItem(id: "N", primary: "N")] + b.filter { $0.id != "B1" }
+    }
+
+    func testARowThatChangedSectionResolvesAgainstTheRowsOnScreen() throws {
+        let b = bench()
+        try b.press("B1"); try b.drag(to: "B2")
+        b.model.items = b1InSectionA                      // SwiftUI rebuilds B1 in its new section
+        b.settle()
+        try b.drag(to: "N"); try b.release(over: "N")
+        let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("B1", onto: "N")] }
         XCTAssertEqual(b.model.drops, expected,
-                       "Z1 is under the pointer, but the lifted row still resolved against the old rows")
+                       "N is under the pointer, but the lifted row still resolved against the old rows")
     }
 
     func testAReleaseDoesNotCommitATargetThatLeftTheList() throws {

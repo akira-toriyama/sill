@@ -34,8 +34,6 @@ final class ThemedListRestoreSeamsTests: XCTestCase {
     private let theme = resolve(Theme.dracula.spec)
 
     /// Two sections: header "A" with rows a1/a2, header "B" with rows b1/b2.
-    /// String ids on purpose — an Int-keyed fixture can collide with the outer
-    /// `ForEach(\.offset)` identity and hide a gap (t-8xqf, #177's guard test).
     private func sectioned() -> [ListItem<String>] {
         [ListItem<String>(id: "A", primary: "A", kind: .sectionHeader()),
          ListItem<String>(id: "a1", primary: "a1"),

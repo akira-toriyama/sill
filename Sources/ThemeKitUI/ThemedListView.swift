@@ -298,7 +298,16 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                              indentStep: metrics.indentStep)
     }
 
-    private struct RowSection { let header: ListItem<ID>?; let rows: [ListItem<ID>] }
+    private struct RowSection: Identifiable {
+        let header: ListItem<ID>?
+        let rows: [ListItem<ID>]
+        /// The section's header names it, not its position: SwiftUI rebuilds the
+        /// rows of a section whose key changes, and macOS 27 ends the drag of a row
+        /// it rebuilds. Not the bare header id — the header view carries that one as
+        /// its scroll target, and `scrollTo(id:)` must not find the section instead.
+        enum Key: Hashable { case leading, header(ID) }
+        var id: Key { header.map { .header($0.id) } ?? .leading }
+    }
 
     /// Group `visible` into header-led sections (rows before the first header form a
     /// header-less section) so section headers can pin via `.sectionHeaders`.
@@ -457,7 +466,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let band = dropBand
         ScrollView(scrollAxes) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                ForEach(Array(sections.enumerated()), id: \.offset) { _, sec in
+                ForEach(sections) { sec in
                     if let header = sec.header {
                         Section {
                             ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band) }
@@ -465,9 +474,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                             // Explicit scroll-target identity: a Section header is not a
                             // ForEach child, so without this `.id` the keyboard follow's
                             // `scrollTo(id:)` cannot resolve a header row and silently
-                            // no-ops (facet's tree — every row a header — never scrolled;
-                            // an Int-keyed list masks the gap by colliding with the outer
-                            // ForEach's `\.offset` identity).
+                            // no-ops (facet's tree — every row a header — never scrolled).
                             rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band)
                                 .id(header.id)
                         }

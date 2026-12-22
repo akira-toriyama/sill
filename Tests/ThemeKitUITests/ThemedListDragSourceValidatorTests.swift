@@ -10,9 +10,6 @@
 // row must draw exactly the no-drag frame — no ghost, no dimming — or prism
 // would show a state the widget cannot reach (the t-avbj mock, inverted).
 //
-// String ids on purpose — an Int-keyed fixture can collide with the outer
-// `ForEach(\.offset)` identity and hide a gap (t-8xqf, #177's guard test).
-//
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
