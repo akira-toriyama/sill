@@ -34,7 +34,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
 5. [The catalog](#5-the-catalog) — catalog, preset, fixed preset, member, rawValue, random, paletteFor, tombstone, verdict, effect name, pet, effect spec
-6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
+6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, behind-window material, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
 7. [Gates](#7-gates) — gate, ratchet, set equality, allow-list, both directions, baseline, blind spot, green means
 8. [Release and consumers](#8-release-and-consumers) — rule of three, consumer, pin, flag day, on main vs released, rolling draft, publish, fleet
 9. [Verification](#9-verification) — bench, showcase, mock, compile bar, local test gate, live proof
