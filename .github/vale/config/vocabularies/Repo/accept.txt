@@ -19,7 +19,6 @@ backgroundMode
 bestContrast
 bezier
 bgMode
-bitPattern
 blendThrough
 Blinky
 blit
@@ -29,7 +28,6 @@ canonicalise
 capturable
 CATransaction
 cellInit
-centerline
 CGFloat
 CGPath
 CGSize
@@ -52,7 +50,6 @@ dynamicValue
 emph
 exe
 FAB's
-faceLag
 fallthrough
 findability
 fn
@@ -135,7 +132,6 @@ relayout
 Reparent
 resampler
 resolveSelection
-respawns
 rgb
 roleColor
 roundedRect

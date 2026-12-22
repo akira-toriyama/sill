@@ -178,19 +178,18 @@ let package = Package(
         // gate). The future `GridDnD.swift` (macOS-26 milestone) lands here.
         .target(name: "GridCore"),
 
-        // Pure, Sendable, AppKit-free PIXEL-SPRITE atom — wand's chomp
-        // (Pac-Man-style) arcade decals reinterpreted as resolution-independent
-        // integer pixel grids: a `PixelSprite` (rows + palette), the
-        // circle-minus-mouth `pacManCells` wedge, a stable `positionHash01`
-        // jitter, and a `ScaleTier` size knob. A pure atom alongside Palette /
-        // Gesture / CLIKit: zero AppKit, zero Palette (sprite-internal detail
-        // colours are INTRINSIC, baked on the Effects draw side). atan2 comes
-        // from Foundation. Mechanism only — no theming, no clock.
+        // Pure, Sendable, AppKit-free PIXEL-SPRITE atom — the arcade line-pets
+        // as resolution-independent integer pixel grids: a `PixelSprite` (rows +
+        // palette) and the circle-minus-mouth `pacManCells` wedge. A pure atom
+        // alongside Palette / Gesture / CLIKit: zero AppKit, zero Palette
+        // (sprite-internal detail colours are INTRINSIC, baked on the Effects
+        // draw side). atan2 comes from Foundation. Mechanism only — no theming,
+        // no clock.
         .target(name: "PixelArt"),
 
         // Dynamic atom: Sendable EffectSpec + (macOS) AppKit animator.
         // Declared before PaletteKit, which now depends on it. Depends on
-        // Motion since #12 Ph2: the pixel line-pets (chomp mouth-flap / ghost
+        // Motion because the pixel line-pets (chomp mouth-flap / ghost
         // waddle) step their sprites with `Motion.frameStep`. Acyclic — Motion
         // is a pure leaf (it depends on nothing); halo, which links Effects
         // alone, just transitively gains that zero-AppKit math atom.
@@ -241,10 +240,10 @@ let package = Package(
         // directly: `AnimatedBorderView` names `EffectSpec` in its own surface, and
         // ThemeKit only reaches Effects transitively (never re-exports it).
         // `Motion` + `PixelArt` are declared for the #17a effect bridges
-        // (Particle/InkSplatter/PixelSprite/LinePets/PathPet/ChompCorridor): they
-        // name `ThemedTransition.frameStep` (Motion) and `PixelSprite`/`ScaleTier`/
-        // `pixelSize(cell:)` (PixelArt) directly (Trail geometry + the canonical
-        // sprites/blitters already arrive via Effects).
+        // (Particle/InkSplatter/PixelSprite/LinePets): they name
+        // `ThemedTransition.frameStep` (Motion) and `PixelSprite`/
+        // `pixelSize(cell:)` (PixelArt) directly (the canonical sprites/blitters
+        // already arrive via Effects).
         .target(name: "ThemeKitUI",
                 dependencies: ["ThemeKit", "PaletteKit", "Palette", "Effects", "Motion", "PixelArt", "GridCore"]),
 

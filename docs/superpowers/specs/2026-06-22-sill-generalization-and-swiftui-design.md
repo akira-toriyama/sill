@@ -65,7 +65,7 @@
 ### Phase 2 — sill を SwiftUI 化（item2 の A→B）
 
 - **#16 SwiftUI 提供層（A）**（Phase 1 完了を待たず #14a と並行可＝橋は既存・現行ウィジェットの上で成立）
-  - prism の**ウィジェット橋 ~14個**（Field/Button/ButtonGroup/Checkbox/Chip/FAB/Divider/Border/Skeleton/Tooltip/List/Menu/ComboBox/ToolBar）を**公開モジュール `ThemeKitUI`**（deps=`ThemeKit`/`PaletteKit`）に昇格。**Effects/PixelArt/デモ橋（NeonCorridor/Particle/Splatter/LinePet/PixelArt/HeavyRule/IconBar 等）は除外**（widget 製品に Effects/PixelArt 依存を引き込まない＝必要なら別製品 `EffectsUI` で別判断）。
+  - prism の**ウィジェット橋 ~14個**（Field/Button/ButtonGroup/Checkbox/Chip/FAB/Divider/Border/Skeleton/Tooltip/List/Menu/ComboBox/ToolBar）を**公開モジュール `ThemeKitUI`**（deps=`ThemeKit`/`PaletteKit`）に昇格。**Effects/PixelArt/デモ橋（Particle/Splatter/LinePet/PixelArt/HeavyRule/IconBar 等）は除外**（widget 製品に Effects/PixelArt 依存を引き込まない＝必要なら別製品 `EffectsUI` で別判断）。
   - **prism を ThemeKitUI の最初の consumer に**: 昇格後 prism は `import ThemeKitUI` し、**自分の重複橋を削除**、`Package.swift` の prism deps に `ThemeKitUI` 追加（in-tree 橋ゼロ＝ドリフト禁止を満たす）。
   - palette は `Color(nsColor:)` ラッパ（`ResolvedPalette` 上）で **動的 appearance 追従を維持**。**resolver は @MainActor のまま**（system 動的色 `.controlAccentColor` 等の解決は current NSAppearance 下の main-actor 操作）。`Color`/`Font` の値だけが Sendable。RGBA への eager flatten は静的スナップショットが必要な時のみ。
   - 制約: **CLT でビルド可能を維持**（Xcode 専用 `#Preview` マクロ等は禁止＝SwiftDraw `<0.25` ピンと同じ理由）。`NSHostingView`/`NSViewRepresentable` は CLT で動く（prism が実証）。
