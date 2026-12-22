@@ -98,7 +98,7 @@ struct MockTransitions: View, ShowcaseBench {
             if let emission = ParticleEmission(rawValue: effect.rawValue), t > 0, t < 1 {
                 ParticleBurstView(emission: emission, colors: [0xFFD700, 0xFF6EC7, 0x00E5FF],
                                   intensity: .subtle, duration: transitionPlaySeconds,
-                                  scale: uiScale, frozen: t)
+                                  scale: uiScale, frozen: .fraction(t))
             }
         }
     }
