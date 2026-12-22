@@ -88,6 +88,9 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// A `var` outside the init — the API differ reads a changed init label set
     /// as a removal (the `GridPreview` rule), so the knob rides on a default.
     public var cyclesColors: Bool = true
+    /// The width that the glow is sized for, `nil` = the stroke's own. A pill's
+    /// wide rim sets it, so that its glow does not grow with the stroke.
+    var glowWidth: CGFloat?
 
     public init(palette: ResolvedPalette? = nil,
                 effect: EffectSpec? = nil,
@@ -218,45 +221,56 @@ public struct AnimatedBorderView<S: Shape>: View {
             now: now,
             flash: effectsEnabled ? flash : nil)
 
-        let color = swiftUIColor(frame.color)
-        let w = CGFloat(frame.width)
-
-        // The static `primary` stroke (`.off`) never glows; the live rim glows
-        // when `.bloom`. Two-stop neon tube + a crisp centerline, both the stroke
-        // colour, scaled by the breathing width (the retired AppKit
-        // AnimatedCardBorder look, rebuilt in Canvas).
-        guard glow == .bloom, frame.color != .off else {
-            ctx.stroke(path, with: .color(color), lineWidth: w)
-            return
-        }
-        // Wide soft wash (behind) + tight bright halo, each a stroke that casts
-        // its own scoped shadow.
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: color.opacity(0.45), radius: w * 4.8))
-            layer.stroke(path, with: .color(color), lineWidth: w)
-        }
-        ctx.drawLayer { layer in
-            layer.addFilter(.shadow(color: color.opacity(0.85), radius: w * 2.2))
-            layer.stroke(path, with: .color(color), lineWidth: w)
-        }
-        // The crisp bright centerline on top (no shadow filter), free of glow
-        // bleed — the AppKit strokeLayer's own sharp stroke.
-        ctx.stroke(path, with: .color(color), lineWidth: w)
+        strokeRim(path, frame: frame, glow: glow, glowWidth: glowWidth,
+                  palette: palette, in: ctx)
     }
+}
 
-    /// Materialize a resolved `BorderColor` into a SwiftUI `Color`. `.rainbowHue`
-    /// goes through the CALIBRATED `NSColor(hue:…)` space the apps (facet/halo/
-    /// perch) use — pre-converting to sRGB would shift the rainbow's gamut
-    /// (Effects.swift:289-292). `.off` is the palette-side fallback.
-    private func swiftUIColor(_ bc: BorderColor) -> Color {
-        switch bc {
-        case .off:
-            return Color(nsColor: palette.primary)
-        case .rgb(let r, let g, let b):
-            return Color(.sRGB, red: r, green: g, blue: b, opacity: 1)
-        case .rainbowHue(let h):
-            return Color(nsColor: NSColor(hue: h, saturation: 0.9, brightness: 1, alpha: 1))
-        }
+/// Stroke one resolved frame of the rim along `path`: the drawing that
+/// `AnimatedBorderView` and `ThemedPillCanvasView` share.
+@MainActor
+func strokeRim(_ path: Path, frame: BorderFrame, glow: AnimatedBorderGlow,
+               glowWidth: CGFloat?, palette: ResolvedPalette, in ctx: GraphicsContext) {
+    let color = rimColor(frame.color, palette: palette)
+    let w = CGFloat(frame.width)
+
+    // The static `primary` stroke (`.off`) never glows; the live rim glows
+    // when `.bloom`. Two-stop neon tube + a crisp centerline, both the stroke
+    // colour, scaled by the breathing width (the retired AppKit
+    // AnimatedCardBorder look, rebuilt in Canvas).
+    guard glow == .bloom, frame.color != .off else {
+        ctx.stroke(path, with: .color(color), lineWidth: w)
+        return
+    }
+    let g = glowWidth ?? w
+    // Wide soft wash (behind) + tight bright halo, each a stroke that casts
+    // its own scoped shadow.
+    ctx.drawLayer { layer in
+        layer.addFilter(.shadow(color: color.opacity(0.45), radius: g * 4.8))
+        layer.stroke(path, with: .color(color), lineWidth: w)
+    }
+    ctx.drawLayer { layer in
+        layer.addFilter(.shadow(color: color.opacity(0.85), radius: g * 2.2))
+        layer.stroke(path, with: .color(color), lineWidth: w)
+    }
+    // The crisp bright centerline on top (no shadow filter), free of glow
+    // bleed — the AppKit strokeLayer's own sharp stroke.
+    ctx.stroke(path, with: .color(color), lineWidth: w)
+}
+
+/// Materialize a resolved `BorderColor` into a SwiftUI `Color`. `.rainbowHue`
+/// goes through the CALIBRATED `NSColor(hue:…)` space the apps (facet/halo/
+/// perch) use — pre-converting to sRGB would shift the rainbow's gamut
+/// (Effects.swift:289-292). `.off` is the palette-side fallback.
+@MainActor
+private func rimColor(_ bc: BorderColor, palette: ResolvedPalette) -> Color {
+    switch bc {
+    case .off:
+        return Color(nsColor: palette.primary)
+    case .rgb(let r, let g, let b):
+        return Color(.sRGB, red: r, green: g, blue: b, opacity: 1)
+    case .rainbowHue(let h):
+        return Color(nsColor: NSColor(hue: h, saturation: 0.9, brightness: 1, alpha: 1))
     }
 }
 

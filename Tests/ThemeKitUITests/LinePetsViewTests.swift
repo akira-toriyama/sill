@@ -52,7 +52,7 @@ final class LinePetsViewTests: XCTestCase {
     /// (perim 456) puts it 57 pt along the top edge, track 364×64 (perim 856)
     /// 107 pt along: x = 18 + 57 = 75 and 18 + 107 = 125.
     func testLapSecondsKeepsTheLeaderAtTheSameFractionOfTheLap() throws {
-        let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, lapSeconds: 8, frozen: 1)
+        let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, lapSeconds: 8, frozen: .seconds(1))
         let narrow = try XCTUnwrap(leaderX(view, width: 200), "nothing drew on the top edge")
         let wide = try XCTUnwrap(leaderX(view, width: 400), "nothing drew on the top edge")
         XCTAssertEqual(narrow, 75, accuracy: 5)
@@ -64,7 +64,7 @@ final class LinePetsViewTests: XCTestCase {
     /// The control: at a fixed 57 pt/s and clock 1 s the leader is 57 pt along
     /// the top edge on both tracks, so it sits at x = 75 either way.
     func testFixedSpeedKeepsTheLeaderAtTheSameDistance() throws {
-        let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, speed: 57, frozen: 1)
+        let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, speed: 57, frozen: .seconds(1))
         let narrow = try XCTUnwrap(leaderX(view, width: 200), "nothing drew on the top edge")
         let wide = try XCTUnwrap(leaderX(view, width: 400), "nothing drew on the top edge")
         XCTAssertEqual(narrow, 75, accuracy: 5)
@@ -73,7 +73,7 @@ final class LinePetsViewTests: XCTestCase {
 
     /// A lap time that cannot be walked draws nothing, like a non-positive speed.
     func testNonPositiveLapSecondsDrawsNothing() {
-        let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, lapSeconds: 0, frozen: 1)
+        let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, lapSeconds: 0, frozen: .seconds(1))
         XCTAssertNil(leaderX(view, width: 200))
     }
 }

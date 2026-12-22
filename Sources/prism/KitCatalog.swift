@@ -323,7 +323,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
         name: "ThemedPill", module: "ThemeKitUI",
         kind: "Display/indicator pill — perch's universal hint pill in ONE SwiftUI surface (tag/badge/status/search-indicator)",
         summary: "Pure-SwiftUI display pill: 5 shapes, two-color typed-prefix label, idle/matched/miss, frost, drop shadow, corner badge. Non-interactive (use ThemedChip for clickable tokens).",
-        consumes: "A SwiftUI View: ThemedPillView(palette:label:…). Composes ThemedBackdropView for the surface; hit-test passes through (host in any SwiftUI hierarchy, e.g. a perch overlay via NSHostingView).",
+        consumes: "A SwiftUI View: ThemedPillView(palette:label:…); hit-test passes through (host in any SwiftUI hierarchy). For an overlay of tens or hundreds of pills use ThemedPillCanvasView, which draws the same look.",
         keyAPI: [
                  "palette: ResolvedPalette — theme (canonical roles only)",
                  "label: String + typedCount: Int — two-color typed-prefix (first N chars in accent/miss colour, rest in foreground)",
@@ -332,6 +332,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "accent: Color? — override palette.primary (perch [overlay].accent); surfaceAlpha: Double? + frosted: Bool — translucency + .ultraThinMaterial",
                  "badge: String? — optional top-right corner badge; elevated: Bool — themed drop shadow; transform/opacity — app-driven motion passthrough",
                  "borderEffect: EffectSpec? — animated neon/effect rim across ALL shapes (#17k, built on AnimatedBorderView; nil = static tri-state border). borderGlow / borderCycleSeconds / flashToken tune it",
+                 "style: PillStyle — a var, not in the init: fontSize (nil = theme body) + rimWidth (1.5)",
              ],
         variants: [
                  "shape: pill (capsule) / square (r1) / circle (single-glyph, else pill) / underline (body-less + accent bar) / tag (rounded + left triangle)",
@@ -347,6 +348,38 @@ ThemedToolBarView(palette: palette, items: items) { index in
   ThemedPillView(palette: palette, label: "GH")
 """,
         sourcePath: "ThemeKitUI/ThemedPillView.swift"),
+    KitComponent(
+        name: "ThemedPillCanvas", module: "ThemeKitUI",
+        kind: "Hundreds of themed pills in ONE SwiftUI Canvas — the hint overlay that labels everything on screen (perch)",
+        summary: "ThemedPill's look for many pills at once: one Canvas draws them all and one clock drives every effect rim, so a key press redraws 200 pills in one frame. Non-interactive.",
+        consumes: "A SwiftUI View that fills its frame: ThemedPillCanvasView(palette:pills:…), each Pill placed at a point. In an overlay, host it in OverlayShell and pass positions through overlayLocalRect. Use ThemedPillView for a few pills that take part in layout.",
+        keyAPI: [
+                 "palette: ResolvedPalette — theme (canonical roles only)",
+                 "pills: [Pill] — label + position + anchor (.topLeading / .center), typedCount, state, badge, borderEffect, transform (about the pill's centre), opacity; later pills are drawn over earlier ones",
+                 "shape / accent / surfaceAlpha / elevated / borderGlow / borderCycleSeconds — as on ThemedPillView, for all pills",
+                 "cyclesColors: Bool — false rests the rims on their steady colour, with no clock",
+                 "style: PillStyle — fontSize (nil = theme body) + rimWidth (1.5); ThemedPillView has the same `style`",
+                 "static frame(of:shape:style:palette:) → CGRect — where a pill is drawn, for clamping it or for a particle burst's centre",
+                 "static outline(of:shape:style:palette:) → Path — every surface as one path (a Shape), to cut ONE blur to behind the pills",
+             ],
+        variants: [
+                 "shape: pill / square / circle (one character, else pill) / underline / tag",
+                 "state per pill: idle / matched / miss",
+                 "rims: none / per pill, on one shared clock (none runs without a moving rim, or under Reduce Motion)",
+             ],
+        family: .action,
+        defaultType: "ThemedPillCanvasView",
+        imports: [ "import ThemeKitUI   // ThemedPillCanvasView, PillStyle", "import PaletteKit   // resolve(_:) → ResolvedPalette" ],
+        initSnippet: """
+  let palette = resolve(themeSpec)
+  let pills: [ThemedPillCanvasView.Pill] = [.init(label: "GH", position: CGPoint(x: 40, y: 20))]
+  ZStack {
+      Rectangle().fill(.ultraThinMaterial)
+          .clipShape(ThemedPillCanvasView.outline(of: pills, palette: palette))
+      ThemedPillCanvasView(palette: palette, pills: pills, surfaceAlpha: 0.3)
+  }
+""",
+        sourcePath: "ThemeKitUI/ThemedPillCanvasView.swift"),
     KitComponent(
         name: "ThemedCheckbox", module: "ThemeKit",
         kind: "MUI <Checkbox> (basic, tri-state) — outline-box ↔ primary-filled box with a draw-in checkmark/dash",
@@ -1014,7 +1047,8 @@ PixelSpriteView(sprite: CanonicalSprite.ghost, cell: 6)
                  "Block elements: heading (h1–h6, h1/h2 underline) / paragraph / blockquote (NSTextTable left bar) / fenced code block (NSTextTable bg + lang label + highlight) / bullet list / ordered list / task list (☑/☐) / GFM table (NSTextTable, column alignment) / thematic break (hr)",
                  "Inline elements: bold / italic / strikethrough / inline code (rounded pill) / link (primary, underline) / image stub / raw-HTML passthrough",
                  "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, pillCornerRadius — all in pt, scalable",
-                 "Natively selectable + ⌘C copy (the NSTextView handles ⌘C itself, so copy works in a menu-less / non-activating host)",
+                 "Natively selectable + ⌘C copy + ⌘F find bar (the NSTextView handles both itself, so they work in a menu-less / non-activating host; the find bar sits in the enclosing ScrollView, so ⌘F needs one)",
+                 "PlainTextView(palette:text:style:) — the same text view for text that is not markdown: shown verbatim, in the body type of `style`",
              ],
         family: .glance),
 ]
