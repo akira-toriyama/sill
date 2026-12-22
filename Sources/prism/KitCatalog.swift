@@ -871,15 +871,16 @@ let x = tween.value(at: now, from: x0, to: x1)   // eased lerp, this frame
         summary: "The family's shared one-shot particle burst: roll once at the trigger, resolve each particle in CLOSED FORM per frame (ballistic arc + flutter + spin + fade), draw the rich look (glowing sparks / tumbling paper) or your own. Pure + Sendable; the app owns the clock, NSColor, and the off gate — like the border flash + line-pets.",
         consumes: "Pure functions + an AppKit draw helper — no instance to retain. `import Effects`. On the celebratory moment: `burst = rollBurst(emission: .confetti, from: [pt], colors: EffectSpec.rainbow.flash + [accentHex], intensity: cfg.intensity, now: CACurrentMediaTime())` into one stored `ParticleBurst?` cell; tick your redraw clock while `burst.isActive(now:)`; each frame call `drawParticles(burst, now:)` in an isFlipped view (or draw from `resolveParticles(burst, now:)` yourself). Clear the cell when it settles.",
         keyAPI: [
-                 "rollBurst(emission:from:colors:intensity:now:duration:count:) -> ParticleBurst — roll N particles per emitter (Double-tuple or CGPoint emitters). colors are 0xRRGGBB candidates each particle picks from; intensity (subtle…wild) scales count + reach (hard-capped 6…40/emitter)",
-                 "resolveParticles(_:now:) -> [ResolvedParticle] — pure closed form: x=x₀+vx·t+sway·sin(…), y=y₀+vy·t+½g·t², alpha=1−t/(dur·life), rotation=spin·t. Drops dead particles (organic dissolve); [] before roll / after settle",
+                 "rollBurst(emission:from:colors:intensity:now:duration:count:) -> ParticleBurst — roll N particles per emitter (Double-tuple or CGPoint emitters). colors are 0xRRGGBB candidates each particle picks from; intensity (subtle…wild) scales count + reach (.fireworks / .confetti stay within 6…40 per emitter)",
+                 "resolveParticles(_:now:) -> [ResolvedParticle] — pure closed form, t = the particle's age: x=x₀+vx·t+sway·sin(…), y=y₀+vy·t+½g·t², alpha=1−t/(dur·life) or 1+alphaSpeed·t, rotation=spin·t. Drops unborn and dead particles (organic dissolve); [] before roll / after settle",
                  "ParticleBurst — Sendable rolled value (particles + startedAt + duration + gravity + emission). isActive(now:) gates the redraw clock; progress(now:) is 0…1",
-                 "drawParticles(_:now:scale:) — @MainActor AppKit renderer (glowing spark / edge-flipping paper) into the current NSGraphicsContext; the drawLinePets analog. +y is DOWN — host in an isFlipped view, or negate gravity for y-up",
-                 "ParticleEmission { fireworks (radial, light gravity), confetti (popper cone, strong gravity) }; ParticleShape { spark, paper }; EffectIntensity (Palette) scales count + reach",
+                 "drawParticles(_:now:scale:) — @MainActor AppKit renderer (glowing spark / flat dot / edge-flipping paper) into the current NSGraphicsContext; the drawLinePets analog. +y is DOWN — host in an isFlipped view, or negate gravity for y-up",
+                 "ParticleEmission(count:countLimits:launch:gravity:radius:life:birth:alphaSpeed:flutter:shape:) — the numbers a burst is rolled from. .fireworks (radial, light gravity) and .confetti (popper cone, strong gravity) are named sets; an app writes its own, or copies one and changes it. launch: .radial / .sphere / .cone; birth: when each particle leaves the emitter, in seconds; a negative time is already in flight on the first frame",
+                 "ParticleShape { spark, dot, paper }; EffectIntensity (Palette) scales count + reach, not gravity",
              ],
         variants: [
-                 "Emission: .fireworks (radial omni glow) / .confetti (up-and-out popper, tumbling paper)",
-                 "Shape: .spark (glow dot + hot core) / .paper (tumbling, edge-on flip)",
+                 "Emission: .fireworks (radial omni glow) / .confetti (up-and-out popper, tumbling paper) / an app's own ParticleEmission",
+                 "Shape: .spark (glow dot + hot core) / .dot (flat, no glow) / .paper (tumbling, edge-on flip)",
                  "Intensity: subtle 0.6× / normal 1.0× / bold 1.6× / wild 2.5× (count + reach)",
                  "DIVISION OF LABOUR: a burst is one-shot, but it lives in Effects (not Motion) — it is the color-dynamic FlashState pattern at scale, and reuses the EffectSpec palettes + NSColor bridge. No timer/state — app owns the clock (sill f(now) convention)",
              ],
@@ -887,7 +888,7 @@ let x = tween.value(at: now, from: x0, to: x1)   // eased lerp, this frame
         defaultType: "ParticleBurstView",
         imports: [
             "import ThemeKitUI   // ParticleBurstView — the public SwiftUI front (pure Canvas, no AppKit wrap)",
-            "import Effects      // ParticleEmission / EffectIntensity enums used as param types",
+            "import Effects      // ParticleEmission / EffectIntensity, used as param types",
         ],
         initSnippet: """
 ParticleBurstView(
