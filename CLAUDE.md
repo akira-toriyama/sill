@@ -18,7 +18,7 @@ scripts/api-guard.sh     # 公開しているものの削除は major と判定�
 どちらも失敗し、手元のテストの関門は無い。CLT には XCTest も swift-testing も入っておらず、swift-testing を
 package の依存に足しても解決しない（生成される runner が、toolchain にしか無い `_TestingInterop` を link する。
 2026-07-26 に測定）。その状態では、書いたテストが初めて実行されるのは CI である。テストが通ったかのように
-ほのめかさず、そう書く。`swift build` と 2 つのスクリプトの関門は、それでも使える。さらに、assert して 0 以外で
+ほのめかさず、そう伝える。`swift build` と 2 つのスクリプトの関門は、それでも使える。さらに、assert して 0 以外で
 終わる一時的な `.executableTarget` を使えば、純粋な値のロジックより広い範囲を試せる。`ImageRenderer` と、
 `NSHostingView` + `cacheDisplay` は、どちらも XCTest なしで動くので、widget のテストの描画の assertion も
 そこで実行できる（2026-08-02 に測定、#164）。**その target は、テストのファイルから機械的に導き出す** — XCTest の
@@ -159,7 +159,7 @@ link する target に `resources:` を足さない: bundle が起こした cras
   解決する。（tag `0.17.0`…`0.32.0` はこれより前のもので、`v` なしのまま残す。`v` が付くのは `v0.33.0` から。公開した
   tag を書き換えない。）
 - **その版は自分で計算せず、tag も手で切らない。**
-  `.github/workflows/release.yml` が、main への push のたびに `glyph release` を実行する。最も新しい `v*` tag からの、
+  `.github/workflows/release.yml` が、main への push のたびに `glyph release` を実行する。版が最も高い `v*` tag からの、
   squash に強い 1 回の walk が、次の版とノートの**両方**を導き、1 つの rolling の **DRAFT** release を作成・更新する。
   その draft を UI で publish すると、tag ができる。だから release を切ることは、glyph の判定を review することで、
   計算することではない。判定は、`glyph release --dry-run`（手元では `GH_TOKEN` が要る）か、`dry_run: true` を付けた
@@ -169,7 +169,7 @@ link する target に `resources:` を足さない: bundle が起こした cras
   ままになった（t-vq7x）。
 - **公開の名前を 1 つでも削除・改名する ⇒ `:boom:`（または末尾の `!`）⇒ MAJOR。**
   対象: 型、関数、`.library` の product、`Theme` の case **または** その rawValue、effect / pet の名前、vendor した
-  アイコンの slug。**`:fire:` / `:truck:` / `:coffin:` に手を伸ばしてはならない** — glyph は 3 つとも
+  アイコンの slug。**`:fire:` / `:truck:` / `:coffin:` を使ってはならない** — glyph は 3 つとも
   **bump = none** と判定し、**しかも** release ノートに載せない。だから、削除を正直に表す gitmoji が、破壊的変更を
   見えないまま出荷する。`catppuccin-latte` が v1.36.0 でカタログから消え、wand を次の pin の更新で壊したのは、まさに
   これだった。この 3 つは、内部の / 使われていない / 公開していないコードのために残す。
