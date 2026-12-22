@@ -55,7 +55,7 @@ jobs:
     # what a commit MEANS for both the gate and the release, so the two can
     # never disagree. No `glyph-version` input: the reusable installs the binary
     # of the tag it is pinned to (job.workflow_ref), so the two cannot drift.
-    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.0
+    uses: akira-toriyama/glyph/.github/workflows/release.yml@v8.1.1
     with:
       dry-run: ${{ github.event.inputs.dry_run == 'true' }}
       # A library's footer is how to DEPEND on it, not how to install it — the
