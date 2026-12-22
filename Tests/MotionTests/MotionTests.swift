@@ -267,6 +267,15 @@ final class DampedSineTests: XCTestCase {
         }
     }
 
+    /// A phase of a quarter cycle is the cosine, under the same envelope.
+    func testPhaseStartsInsideTheWave() {
+        XCTAssertEqual(TT.dampedSine(0, frequency: 7, phase: 0.25), 1, accuracy: 1e-9)
+        XCTAssertEqual(TT.dampedSine(0.3, frequency: 7, phase: 0.25),
+                       cos(2 * .pi * 7 * 0.3) * 0.7, accuracy: 1e-9)
+        XCTAssertEqual(TT.dampedSine(0.3, frequency: 5, phase: 0, decay: 2),
+                       TT.dampedSine(0.3, frequency: 5, decay: 2))
+    }
+
     func testHigherDecayDampsFaster() {
         // At a sine peak the value equals the envelope; a larger decay yields a
         // smaller late-run amplitude. Use frequency 0.25 so p=1 sits at the

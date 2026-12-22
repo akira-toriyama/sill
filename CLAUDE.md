@@ -51,7 +51,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 |---|---|---|
 | `Palette` | `ThemeSpec` · preset · `HexColor`/`FontKind` — 純粋、Sendable | 純粋（どの `*Core` からも使える） |
 | `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · フォント | AppKit / `@MainActor` |
-| `Effects` | `EffectSpec` · アニメーションするテーマ — 色だけの動的な atom | AppKit（animator） |
+| `Effects` | `EffectSpec` · アニメーションするテーマ · 粒子 · 退場と登場の動き（`resolveExit` / `resolveEntrance`。語彙は `Palette` の `ExitEffect` / `EntranceEffect`、数値はアプリが渡す） | AppKit（animator） |
 | `ColorBridge` | `NSColor(_: HexColor)` だけ。`PaletteKit` と `Effects` の両方が再 export するので、どちらを import しても、両方を import しても使える。product は無い | AppKit |
 | `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、その JSON Schema も出力する。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視し、log は出さない（報告は `Spec.validate`） | 純粋 |
 | `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`（[docs/clikit.md](docs/clikit.md)） | 純粋 |

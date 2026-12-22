@@ -290,7 +290,7 @@ let package = Package(
         .testTarget(name: "ThemeKitTests", dependencies: ["ThemeKit", "PaletteKit", "Palette", "Effects", "TestSupport"]),
         .testTarget(name: "ThemeKitUITests", dependencies: ["ThemeKitUI", "PaletteKit", "Palette", "ThemeKit", "ListCore", "TestSupport"]),
         .testTarget(name: "MarkdownKitUITests", dependencies: ["MarkdownKitUI", "PaletteKit", "Palette"]),
-        .testTarget(name: "EffectsTests", dependencies: ["Effects", "Palette", "PixelArt"],
+        .testTarget(name: "EffectsTests", dependencies: ["Effects", "Palette", "PixelArt", "Motion"],
                     swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")]),
         .testTarget(name: "MotionTests", dependencies: ["Motion"]),
         .testTarget(name: "ConfigSchemaTests",
