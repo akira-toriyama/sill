@@ -36,6 +36,55 @@ final class SelectableTextTests: XCTestCase {
         XCTAssertFalse(textView.isEditable)
     }
 
+    // MARK: - ⌘F
+
+    func testCommandFOpensTheFindBar() throws {
+        for view in [AnyView(PlainTextView(palette: palette, text: "alpha beta")),
+                     AnyView(MarkdownView(palette: palette, source: "alpha **beta**"))] {
+            let hosted = try host(ScrollView { view })
+            let scrollView = try XCTUnwrap(hosted.textView.enclosingScrollView)
+            XCTAssertFalse(scrollView.isFindBarVisible)
+            XCTAssertTrue(hosted.window.performKeyEquivalent(with: commandF()))
+            XCTAssertTrue(scrollView.isFindBarVisible)
+        }
+    }
+
+    func testCommandFInTheFindBarSelectsTheSearchText() throws {
+        let hosted = try host(ScrollView { PlainTextView(palette: palette, text: "alpha") })
+        XCTAssertTrue(hosted.window.performKeyEquivalent(with: commandF()))
+        let searchField = try XCTUnwrap(hosted.window.firstResponder as? NSText)
+        XCTAssertNotIdentical(searchField, hosted.textView)
+
+        searchField.string = "alp"
+        searchField.selectedRange = NSRange(location: 3, length: 0)
+        XCTAssertTrue(hosted.window.performKeyEquivalent(with: commandF()))
+        XCTAssertIdentical(hosted.window.firstResponder, searchField)
+        XCTAssertEqual(searchField.selectedRange, NSRange(location: 0, length: 3))
+    }
+
+    func testCommandFGoesToTheFocusedTextOfTwo() throws {
+        let hosted = try host(HStack {
+            ScrollView { PlainTextView(palette: palette, text: "first") }
+            ScrollView { PlainTextView(palette: palette, text: "second") }
+        })
+        let textViews = allTextViews(in: try XCTUnwrap(hosted.window.contentView))
+        XCTAssertEqual(textViews.count, 2)
+        for focused in textViews {
+            XCTAssertTrue(hosted.window.makeFirstResponder(focused))
+            XCTAssertTrue(hosted.window.performKeyEquivalent(with: commandF()))
+            XCTAssertEqual(textViews.map { $0.enclosingScrollView?.isFindBarVisible },
+                           textViews.map { $0 === focused })
+            focused.enclosingScrollView?.isFindBarVisible = false
+        }
+    }
+
+    /// With nowhere to put the find bar, the key stays free for the host.
+    func testCommandFIsLeftAloneOutsideAScrollView() throws {
+        let hosted = try host(PlainTextView(palette: palette, text: "alpha"))
+        XCTAssertNil(hosted.textView.enclosingScrollView)
+        XCTAssertFalse(hosted.window.performKeyEquivalent(with: commandF()))
+    }
+
     // MARK: - Decorations stay inside the view
 
     /// AppKit draws the pill, the code block, the quote bar and the table rules past the
@@ -66,6 +115,12 @@ final class SelectableTextTests: XCTestCase {
     private func allTextViews(in view: NSView) -> [NSTextView] {
         if let textView = view as? SelectableTextView { return [textView] }
         return view.subviews.flatMap { allTextViews(in: $0) }
+    }
+
+    private func commandF() -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                         windowNumber: 0, context: nil, characters: "f",
+                         charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3)!
     }
 
     /// The horizontal extent, in the text view's own coordinates, of everything the

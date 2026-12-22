@@ -75,17 +75,42 @@ struct MarkdownTextView: NSViewRepresentable {
     }
 }
 
-/// `NSTextView` that copies the selection on ⌘C even with no host Edit menu in the
-/// responder chain — so copy works in a non-activating popover (glance) or a
-/// menu-less bench (prism), not only inside a full app menu bar.
+/// `NSTextView` that copies the selection on ⌘C and opens the find bar on ⌘F even with
+/// no host Edit menu in the responder chain — so both work in a non-activating popover
+/// (glance) or a menu-less bench (prism), not only inside a full app menu bar.
 final class SelectableTextView: NSTextView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           event.charactersIgnoringModifiers == "c",
-           selectedRange().length > 0 {
-            copy(nil)
-            return true
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
+            switch event.charactersIgnoringModifiers {
+            case "c" where selectedRange().length > 0:
+                copy(nil)
+                return true
+            case "f" where openFindBar():
+                return true
+            default:
+                break
+            }
         }
         return super.performKeyEquivalent(with: event)
+    }
+
+    /// Returns whether ⌘F was this view's to take. AppKit offers a key equivalent to
+    /// every view in the window, focused or not, so ⌘F is left to another text view that
+    /// has the focus. It is also left alone with no scroll view for the find bar to sit in.
+    private func openFindBar() -> Bool {
+        guard let scrollView = enclosingScrollView else { return false }
+        if let focused = window?.firstResponder as? NSText, focused !== self {
+            guard let findBar = scrollView.findBarView, focused.isDescendant(of: findBar) else {
+                return false
+            }
+            // Already in the search field. Several text views can share the scroll view and
+            // its one find bar, and opening it again here would point it at the first.
+            focused.selectAll(nil)
+            return true
+        }
+        let sender = NSMenuItem()   // the action is read off the sender's tag
+        sender.tag = NSTextFinder.Action.showFindInterface.rawValue
+        performTextFinderAction(sender)
+        return true
     }
 }

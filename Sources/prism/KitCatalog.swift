@@ -973,7 +973,7 @@ PixelSpriteView(sprite: CanonicalSprite.cherry, cell: 6)
                  "Block elements: heading (h1–h6, h1/h2 underline) / paragraph / blockquote (NSTextTable left bar) / fenced code block (NSTextTable bg + lang label + highlight) / bullet list / ordered list / task list (☑/☐) / GFM table (NSTextTable, column alignment) / thematic break (hr)",
                  "Inline elements: bold / italic / strikethrough / inline code (rounded pill) / link (primary, underline) / image stub / raw-HTML passthrough",
                  "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, pillCornerRadius — all in pt, scalable",
-                 "Natively selectable + ⌘C copy (the NSTextView handles ⌘C itself, so copy works in a menu-less / non-activating host)",
+                 "Natively selectable + ⌘C copy + ⌘F find bar (the NSTextView handles both itself, so they work in a menu-less / non-activating host; the find bar sits in the enclosing ScrollView, so ⌘F needs one)",
                  "PlainTextView(palette:text:style:) — the same text view for text that is not markdown: shown verbatim, in the body type of `style`",
              ],
         family: .glance),

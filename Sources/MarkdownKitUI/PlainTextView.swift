@@ -2,8 +2,8 @@ import SwiftUI
 import PaletteKit
 
 /// The public themed front for text that is NOT markdown: it shows `text` exactly as
-/// given, on the same floor-3 `NSTextView` as `MarkdownView`, so selection, ⌘C and the
-/// 5pt side margin are the same and a host can offer both forms of one text.
+/// given, on the same floor-3 `NSTextView` as `MarkdownView`, so selection, ⌘C, ⌘F and
+/// the 5pt side margin are the same and a host can offer both forms of one text.
 /// Content-sized — wrap in a `ScrollView` for a clamped/scrolling popover.
 public struct PlainTextView: View {
     @Environment(\.sillPalette) private var ambientPalette
