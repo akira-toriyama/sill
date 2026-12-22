@@ -10,8 +10,9 @@ import Effects
 import PaletteKit
 import SwiftUI
 
-/// The sizes of a pill that an app can set, for ``ThemedPillView`` and
-/// ``ThemedPillCanvasView`` alike.
+/// The parts of a pill's look that an app can set, for ``ThemedPillView`` and
+/// ``ThemedPillCanvasView`` alike. The shadow is not here: both views have
+/// `elevated`.
 public struct PillStyle: Equatable, Sendable {
     /// Point size of the label. `nil` = the theme's body size.
     public var fontSize: CGFloat?
@@ -19,6 +20,26 @@ public struct PillStyle: Equatable, Sendable {
     /// widths. A rim wider than the standard 1.5 pt grows as much outward as
     /// inward, under the label, and its glow stays as large as at 1.5 pt.
     public var rimWidth: CGFloat
+
+    // Not in the init: the API differ reads a changed init label set as a removal.
+
+    /// Space around the label. `nil` = the shape's own: 10 pt at the sides and 4 pt
+    /// above and below, or 4 and 2 pt for an `.underline`. The point of a `.tag`
+    /// takes the first 6 pt of the leading side.
+    public var padding: EdgeInsets?
+    /// Makes the pill as tall as the font's bounding box, which holds the tallest
+    /// glyph of the font, with the label in the middle. `false` = as tall as the
+    /// label's line. `padding` is added to either.
+    public var fitsFontBox = false
+    /// Corner radius of a `.pill` and of the body of a `.tag`. `nil` = a capsule,
+    /// and 10 pt.
+    public var cornerRadius: CGFloat?
+    /// Opacity of the error colour that fills the pill on a miss, in place of the
+    /// surface. `nil` = the surface, with a 20% wash of the error colour over it.
+    public var missAlpha: Double?
+    /// Moves the badge from its place inside the top-right corner, 3 pt from the
+    /// side and 1 pt from the top. The default makes it poke out of the corner.
+    public var badgeOffset = CGSize(width: 4, height: -4)
 
     public init(fontSize: CGFloat? = nil, rimWidth: CGFloat = 1.5) {
         self.fontSize = fontSize
@@ -38,13 +59,14 @@ struct PillLook {
     let foreground: Color
     let error: Color
     /// The fill under the label, at the pill's own opacity.
-    let surface: Color
-    /// The wash over the fill on a miss.
-    let missWash: Color
+    private let restingSurface: Color
     let labelFont: Font
     let badgeFont: Font
     private let measuringFont: NSFont
+    /// The height that the label is centred in. `nil` = its own line.
+    let labelBoxHeight: CGFloat?
 
+    private let style: PillStyle
     let rimWidth: CGFloat
     private static let standardRimWidth: CGFloat = 1.5
 
@@ -53,9 +75,8 @@ struct PillLook {
         self.accent = accent ?? Color(nsColor: palette.primary)
         foreground = Color(nsColor: palette.foreground)
         error = Color(nsColor: palette.error)
-        surface = Color(nsColor: palette.background ?? .windowBackgroundColor)
+        restingSurface = Color(nsColor: palette.background ?? .windowBackgroundColor)
             .opacity(max(0, min(1, surfaceAlpha ?? 1)))
-        missWash = error.opacity(0.20)
         let body = palette.uiFont(.body)
         let base = style.fontSize.map { palette.uiFont($0) } ?? body
         labelFont = Font(base as CTFont).weight(.semibold)
@@ -68,7 +89,21 @@ struct PillLook {
         case .menu:    measuringFont = .systemFont(ofSize: base.pointSize, weight: .semibold)
         case .mono, .system: measuringFont = palette.uiFont(base.pointSize, .semibold)
         }
+        labelBoxHeight = style.fitsFontBox ? measuringFont.boundingRectForFont.height.rounded(.up) : nil
+        self.style = style
         rimWidth = max(0, style.rimWidth)
+    }
+
+    // MARK: Fill
+
+    func surface(_ state: State) -> Color {
+        guard state == .miss, let alpha = style.missAlpha else { return restingSurface }
+        return error.opacity(max(0, min(1, alpha)))
+    }
+
+    /// What goes over the surface, `nil` for nothing.
+    func wash(_ state: State) -> Color? {
+        state == .miss && style.missAlpha == nil ? error.opacity(0.20) : nil
     }
 
     // MARK: Label
@@ -87,22 +122,26 @@ struct PillLook {
     }
 
     static let badgePadding = CGSize(width: 3, height: 1)
-    /// How far the badge pokes out of the pill's top-right corner.
-    static let badgeOffset = CGSize(width: 4, height: -4)
+    var badgeOffset: CGSize { style.badgeOffset }
 
     // MARK: Geometry
 
-    static func padding(_ kind: Shape) -> CGSize {
-        kind == .underline ? CGSize(width: 4, height: 2) : CGSize(width: 10, height: 4)
+    func padding(_ kind: Shape) -> EdgeInsets {
+        style.padding ?? (kind == .underline
+            ? EdgeInsets(top: 2, leading: 4, bottom: 2, trailing: 4)
+            : EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10))
     }
 
     /// The outline of the surface and its border.
-    static func outline(_ kind: Shape) -> AnyShape {
+    func outline(_ kind: Shape) -> AnyShape {
+        let radius = style.cornerRadius.map { max(0, $0) }
         switch kind {
-        case .pill:      return AnyShape(Capsule())
+        case .pill:
+            guard let radius else { return AnyShape(Capsule()) }
+            return AnyShape(RoundedRectangle(cornerRadius: radius, style: .circular))
         case .square:    return AnyShape(RoundedRectangle(cornerRadius: 1, style: .continuous))
         case .circle:    return AnyShape(Circle())
-        case .tag:       return AnyShape(TagShape())
+        case .tag:       return AnyShape(TagShape(radius: radius ?? 10))
         case .underline: return AnyShape(Rectangle())   // never drawn as a surface
         }
     }
@@ -116,9 +155,9 @@ struct PillLook {
 
     /// The size `ThemedPillView` lays the pill out at, to the whole point.
     func size(of label: String, kind: Shape) -> CGSize {
-        let text = textSize(label), pad = Self.padding(kind)
-        return CGSize(width: text.width.rounded(.up) + pad.width * 2,
-                      height: text.height.rounded(.up) + pad.height * 2)
+        let text = textSize(label), pad = padding(kind)
+        return CGSize(width: text.width.rounded(.up) + pad.leading + pad.trailing,
+                      height: (labelBoxHeight ?? text.height.rounded(.up)) + pad.top + pad.bottom)
     }
 
     // MARK: Static border

@@ -332,7 +332,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "accent: Color? — override palette.primary (perch [overlay].accent); surfaceAlpha: Double? + frosted: Bool — translucency + .ultraThinMaterial",
                  "badge: String? — optional top-right corner badge; elevated: Bool — themed drop shadow; transform/opacity — app-driven motion passthrough",
                  "borderEffect: EffectSpec? — animated neon/effect rim across ALL shapes (#17k, built on AnimatedBorderView; nil = static tri-state border). borderGlow / borderCycleSeconds / flashToken tune it",
-                 "style: PillStyle — a var, not in the init: fontSize (nil = theme body) + rimWidth (1.5)",
+                 "style: PillStyle — a var, not in the init: fontSize (nil = theme body) / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / rimWidth (1.5); the defaults give the look above",
              ],
         variants: [
                  "shape: pill (capsule) / square (r1) / circle (single-glyph, else pill) / underline (body-less + accent bar) / tag (rounded + left triangle)",
@@ -358,7 +358,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "pills: [Pill] — label + position + anchor (.topLeading / .center), typedCount, state, badge, borderEffect, transform (about the pill's centre), opacity; later pills are drawn over earlier ones",
                  "shape / accent / surfaceAlpha / elevated / borderGlow / borderCycleSeconds — as on ThemedPillView, for all pills",
                  "cyclesColors: Bool — false rests the rims on their steady colour, with no clock",
-                 "style: PillStyle — fontSize (nil = theme body) + rimWidth (1.5); ThemedPillView has the same `style`",
+                 "style: PillStyle — the same as on ThemedPillView: fontSize / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / rimWidth",
                  "static frame(of:shape:style:palette:) → CGRect — where a pill is drawn, for clamping it or for a particle burst's centre",
                  "static outline(of:shape:style:palette:) → Path — every surface as one path (a Shape), to cut ONE blur to behind the pills",
              ],
