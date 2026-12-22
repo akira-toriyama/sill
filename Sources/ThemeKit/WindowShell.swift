@@ -198,7 +198,7 @@ public func unionFrame(of frames: [CGRect]) -> CGRect {
 }
 
 /// The union of all attached displays' frames — the contentRect for a shell that
-/// must cover every display (a full-desktop scrim, facet's DnD veil).
+/// must cover every display (a full-desktop scrim).
 @MainActor
 public func screenUnionFrame() -> CGRect {
     unionFrame(of: NSScreen.screens.map(\.frame))
