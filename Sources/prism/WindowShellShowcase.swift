@@ -229,6 +229,7 @@ private struct OverlayVeil: View {
                                   closesEveryWay: Bool = false) -> Live {
         let panel = makeWindowShell(spec)
         let host = NSHostingView(rootView: content)
+        host.sizingOptions = []             // `size` is the size: the content fills any height
         host.frame = CGRect(origin: .zero, size: size)
         panel.contentView = host
         if let vf = NSScreen.main?.visibleFrame {
