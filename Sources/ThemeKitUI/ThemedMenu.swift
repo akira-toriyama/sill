@@ -1,7 +1,7 @@
 // ThemeKitUI — ThemedMenu: an MUI <Menu> (basic) for the family. A themed pop-up
-// menu of action rows — the floating list facet's 528-line hand-rolled `PopupMenu`
-// and wand's launcher cascade both reinvent today. Themed by assigning a PaletteKit
-// `ResolvedPalette`. AppKit popup shell + SwiftUI-native rows / @MainActor.
+// menu of action rows — the floating list wand's launcher cascade reinvents today.
+// Themed by assigning a PaletteKit `ResolvedPalette`. AppKit popup shell +
+// SwiftUI-native rows / @MainActor.
 //
 // Like `ThemedTooltip` / `ThemedComboBox` (NOT an NSView), it is a CONTROLLER that
 // OWNS a borderless, non-activating `PopupPanel`. The host window stays key — the
@@ -51,8 +51,14 @@
 // BELOW itself (the drop-down `.anchorCorner` placement — no new placement math).
 // Submenu CHILDREN stay vertical SwiftUI lists (a menu bar's dropdowns are vertical);
 // key routing flips per the active leaf's orientation (←→ along a bar, ↓ opens below).
+//
+// FILTER (`filtersByTyping`, opt-in): the root of a vertical menu shows a filter box
+// and typing narrows its rows. The box is drawn (`MenuFilterField`), not a text field:
+// a real one would need the panel to become key, which takes the host window's focus.
+// So the text comes from the same keyDown monitor as the arrows, without an IME.
 
 import AppKit
+import SwiftUI
 import QuartzCore
 import Palette
 import PaletteKit
@@ -165,6 +171,33 @@ public final class ThemedMenu: NSObject {
         didSet { guard presentation != oldValue else { return }; applyPresentation() }
     }
 
+    /// Type to filter (default off). While it is on, an open `.vertical` menu shows a
+    /// filter box, and typing narrows its rows to the titles that contain the text and
+    /// highlights the first match; Backspace takes the last character back, Esc closes.
+    /// The menu then owns the keyboard, as `NSMenu` does: no key reaches the host, and
+    /// Space types. The text is cleared on every open. Submenus are not filtered:
+    /// typing closes an open one. A horizontal `presentation` ignores this.
+    public var filtersByTyping = false {
+        didSet {
+            guard filtersByTyping != oldValue else { return }
+            filterText = ""
+            if panel != nil { installContentView() }
+            rebuildRows()
+            if isOpen { reframe() }
+        }
+    }
+    /// Shown in the empty filter box.
+    public var filterPlaceholder = "Filter…" { didSet { rehostFilterField(); if isOpen { reframe() } } }
+    /// Shown as a single inert row when no title contains the filter text.
+    public var noMatchText = "No match" { didSet { rebuildRows(); if isOpen { reframe() } } }
+
+    /// The window level of the menu and its submenus. A host whose own window already
+    /// sits at `.popUpMenu` raises this: windows of one level stack in the order they
+    /// were last shown, so the menu could end up behind the window it opened from.
+    public var level: NSWindow.Level = .popUpMenu {
+        didSet { panel?.level = level; child?.level = level }
+    }
+
     /// Menu open / close edge.
     public var onOpenChange: ((Bool) -> Void)?
 
@@ -204,6 +237,9 @@ public final class ThemedMenu: NSObject {
     /// are always vertical). #17b M4: was the AppKit `ThemedList`.
     private let controller = ListController<String>()
     private var hosting: HostingListView<String>!
+    /// The filter box above the rows, built on the first open with `filtersByTyping`.
+    private var filterHosting: NSHostingView<MenuFilterField>?
+    private var filterText = ""
     /// The horizontal menu-bar content, built lazily on the first `.toolbar` /
     /// `.labeledToolbar` presentation (the ROOT only — children never host one).
     private var toolbar: ThemedToolBar?
@@ -304,6 +340,36 @@ public final class ThemedMenu: NSObject {
     private func rehostList() {
         controller.style = menuListStyle()
         hosting?.rootView = HostedThemedList(controller: controller, style: controller.style, palette: palette)
+        rehostFilterField()
+    }
+
+    private func rehostFilterField() { filterHosting?.rootView = filterField }
+
+    private var filterField: MenuFilterField {
+        MenuFilterField(text: filterText, placeholder: filterPlaceholder, density: density, palette: palette)
+    }
+
+    /// The open menu of `items` narrowed by `filter`, as an in-window view: the bench
+    /// seam, because the panel is a child window that a capture of the host window
+    /// leaves out. It runs the menu's own filter, row mapping and measurement.
+    package static func previewFiltering(_ items: [MenuItem], filter: String,
+                                         palette: ResolvedPalette) -> some View {
+        let m = ThemedMenu(palette: palette)
+        m.filtersByTyping = true
+        m.items = items
+        m.setFilter(filter)
+        let edge = 1 + m.menuVPad
+        return VStack(spacing: 0) {
+            m.filterField.frame(height: m.filterBand)
+            ThemedListView(items: m.controller.items, style: m.menuListStyle(), palette: palette,
+                           preview: ListPreview(highlight: m.controller.highlight))
+        }
+        .padding(EdgeInsets(top: edge, leading: 1, bottom: edge, trailing: 1))
+        .frame(width: m.menuSize().width, height: m.verticalHeight(of: m.controller.items))
+        .background(Color(nsColor: m.menuSurface))
+        .clipShape(RoundedRectangle(cornerRadius: m.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: m.cornerRadius)
+            .strokeBorder(Color(nsColor: palette.border), lineWidth: 1))
     }
 
     /// Build + return the RETAINED controller (one-liner ergonomics, like
@@ -323,21 +389,38 @@ public final class ThemedMenu: NSObject {
             ensureToolbar().items = items.map(toolbarItem)
             return
         }
-        controller.items = items.map { mi in
-            switch mi.kind {
-            case .separator:
-                return ListItem(id: mi.id, primary: "", kind: .separator)
-            case .header:
-                return ListItem(id: mi.id, primary: mi.title, kind: .sectionHeader())
-            case .item:
-                let leading = mi.isChecked ? ThemedMenu.checkmark : mi.icon
-                let trailing: TrailingAccessory = mi.hasSubmenu ? .chevron
-                    : (mi.shortcut.map { .shortcut($0) } ?? .none)
-                return ListItem(id: mi.id, image: leading, primary: mi.title,
-                                trailing: trailing,
-                                tint: mi.isDestructive ? .error : .none,
-                                isDisabled: !mi.isEnabled, axChecked: mi.isChecked)
-            }
+        controller.items = shownItems.map(listItem)
+    }
+
+    /// The items the filter leaves — all of them while the menu does not filter.
+    private var shownItems: [MenuItem] {
+        guard isFiltering else { return items }
+        let matches = menuFilter(items, query: filterText,
+                                 role: { mi in
+                                     switch mi.kind {
+                                     case .item: .item
+                                     case .header: .header
+                                     case .separator: .separator
+                                     }
+                                 },
+                                 label: { $0.title })
+        return matches.isEmpty && !filterText.isEmpty ? [noMatchRow] : matches
+    }
+
+    private func listItem(_ mi: MenuItem) -> ListItem<String> {
+        switch mi.kind {
+        case .separator:
+            return ListItem(id: mi.id, primary: "", kind: .separator)
+        case .header:
+            return ListItem(id: mi.id, primary: mi.title, kind: .sectionHeader())
+        case .item:
+            let leading = mi.isChecked ? ThemedMenu.checkmark : mi.icon
+            let trailing: TrailingAccessory = mi.hasSubmenu ? .chevron
+                : (mi.shortcut.map { .shortcut($0) } ?? .none)
+            return ListItem(id: mi.id, image: leading, primary: mi.title,
+                            trailing: trailing,
+                            tint: mi.isDestructive ? .error : .none,
+                            isDisabled: !mi.isEnabled, axChecked: mi.isChecked)
         }
     }
 
@@ -403,8 +486,32 @@ public final class ThemedMenu: NSObject {
     private func installContentView() {
         hosting?.removeFromSuperview()
         toolbar?.removeFromSuperview()
+        filterHosting?.removeFromSuperview()
         if isHorizontal, let toolbar { container.addSubview(toolbar) }
         else if let hosting { container.addSubview(hosting) }
+        if isFiltering {
+            let field = filterHosting ?? NSHostingView(rootView: filterField)
+            field.sizingOptions = []            // `reframe` sets its frame
+            filterHosting = field
+            container.addSubview(field)
+        }
+    }
+
+    // MARK: Filter (typed text narrows the root's rows)
+
+    private var isFiltering: Bool { filtersByTyping && !isHorizontal }
+
+    /// Replace the filter text: narrow the rows and light the first match, so that
+    /// typing and then ⏎ runs it.
+    private func setFilter(_ text: String) {
+        guard text != filterText else { return }
+        closeChild()                            // its parent row may be about to go
+        filterText = text
+        rebuildRows()
+        rehostFilterField()
+        clearContentHighlight()
+        moveContentHighlight(1)
+        reframe()
     }
 
     // MARK: Content (orientation-aware highlight / activation / anchor)
@@ -479,6 +586,7 @@ public final class ThemedMenu: NSObject {
     // no stored non-Sendable global is captured).
     private static var loadingRow: MenuItem { MenuItem(id: "__themedmenu.loading", title: "Loading…", isEnabled: false) }
     private static var emptyRow: MenuItem   { MenuItem(id: "__themedmenu.empty",   title: "No items", isEnabled: false) }
+    private var noMatchRow: MenuItem        { MenuItem(id: "__themedmenu.nomatch", title: noMatchText, isEnabled: false) }
 
     public func applyTheme() {
         // Paint the OPAQUE menu surface on BOTH the hosted list (via its style) and
@@ -557,6 +665,7 @@ public final class ThemedMenu: NSObject {
     private func open(animated: Bool, installDismiss: Bool = true, deferMouseMonitor: Bool = false) {
         guard !isInvalidated, hostWindow != nil else { return }
         if isOpen {                                     // idempotent re-show
+            setFilter("")
             reframe()
             if installDismiss { startGlue() }           // rebind glue to the (possibly new) host / anchor
             return
@@ -564,7 +673,9 @@ public final class ThemedMenu: NSObject {
         fadeGen &+= 1
         ensurePanel()
         isOpen = true
+        filterText = ""
         rebuildRows()                                   // never open stale
+        rehostFilterField()
         // The preview path keeps a caller-set highlight: the hosted list's `highlight`
         // IS the vertical preview seam now (no separate override), so only a NON-preview
         // open clears it — else `previewHighlight` set before `previewOpen` is wiped.
@@ -584,6 +695,7 @@ public final class ThemedMenu: NSObject {
     private func ensurePanel() {
         guard panel == nil else { return }
         let p = themedPopupPanel(interactive: true, role: .menu)
+        p.level = level
         container.wantsLayer = true
         container.layer?.cornerRadius = cornerRadius
         container.layer?.masksToBounds = true
@@ -601,7 +713,8 @@ public final class ThemedMenu: NSObject {
 
     /// The menu's size from its content: width = the widest row clamped to
     /// [minWidth, maxWidth]; height = the rows + the vertical padding, capped at
-    /// `maxHeight` (overflow scrolls).
+    /// `maxHeight` (overflow scrolls). A filtering menu measures ALL its rows, so its
+    /// width and its place hold while the filter hides some.
     private func menuSize() -> CGSize {
         if isHorizontal, let toolbar {
             // A menu bar sizes to the toolbar's own flex layout (its gutters replace
@@ -611,24 +724,35 @@ public final class ThemedMenu: NSObject {
             let w = (s.width == NSView.noIntrinsicMetric ? maxWidth : s.width) + 2
             return CGSize(width: w, height: s.height + 2)
         }
-        let contentW = controller.fittingWidth(maxWidth: maxWidth - 2, palette: palette)
+        let rows = isFiltering ? items.map(listItem) : controller.items
+        let measured = isFiltering ? rows + [listItem(noMatchRow)] : rows
+        var contentW = controller.fittingWidth(of: measured, maxWidth: maxWidth - 2, palette: palette)
+        if isFiltering { contentW = max(contentW, filterField.fittingWidth) }
         let width = min(maxWidth, max(minWidth, contentW + 2))      // +2 for the 1pt border L/R
-        let rows = controller.contentHeight()
-        let height = min(maxHeight, rows + 2 * (1 + menuVPad))       // border + vpad, top & bottom
-        return CGSize(width: width, height: height)
+        return CGSize(width: width, height: verticalHeight(of: rows))
     }
+
+    private func verticalHeight(of rows: [ListItem<String>]) -> CGFloat {
+        min(maxHeight, controller.contentHeight(of: rows) + filterBand + 2 * (1 + menuVPad))   // border + vpad, top & bottom
+    }
+
+    /// The height the filter box takes above the rows.
+    private var filterBand: CGFloat { isFiltering ? filterField.bandHeight : 0 }
 
     private func reframe() {
         guard let panel, let host = hostWindow else { return }
         let size = menuSize()
+        let shownHeight = isFiltering ? verticalHeight(of: controller.items) : nil
 
         let result: PopupPlacementResult?
         if let anchor = anchorView {
             let onScreen = host.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-            result = placePopup(panel, anchorRectOnScreen: onScreen, .anchorCorner(size: size, gap: anchorGap))
+            result = placePopup(panel, anchorRectOnScreen: onScreen, .anchorCorner(size: size, gap: anchorGap),
+                                shownHeight: shownHeight)
         } else if let p = pointInHost {
             let onScreen = host.convertToScreen(CGRect(origin: p, size: .zero))
-            result = placePopup(panel, anchorRectOnScreen: onScreen, .point(onScreen.origin, size: size))
+            result = placePopup(panel, anchorRectOnScreen: onScreen, .point(onScreen.origin, size: size),
+                                shownHeight: shownHeight)
         } else if let rowRect = submenuRowOnScreen {
             // A child menu anchored to its parent row (rect already on-screen, captured
             // at open); gap 2 so it reads connected. A HORIZONTAL parent (menu bar) drops
@@ -661,7 +785,11 @@ public final class ThemedMenu: NSObject {
         } else if let hosting {
             hosting.frame = CGRect(x: 1, y: 1 + menuVPad,
                                    width: frame.size.width - 2,
-                                   height: frame.size.height - 2 * (1 + menuVPad))
+                                   height: frame.size.height - 2 * (1 + menuVPad) - filterBand)
+            if isFiltering {
+                filterHosting?.frame = CGRect(x: 1, y: hosting.frame.maxY,
+                                              width: frame.size.width - 2, height: filterBand)
+            }
         }
 
         let s = host.backingScaleFactor
@@ -735,6 +863,7 @@ public final class ThemedMenu: NSObject {
         c.surfaceColor = surfaceColor
         c.highlightsFirstOnOpen = false
         c.density = density
+        c.level = level
         child = c
         childRowID = id
         if !mi.submenu.isEmpty {
@@ -780,7 +909,7 @@ public final class ThemedMenu: NSObject {
     /// rect, or close it if the row vanished / is no longer a submenu. Root-only.
     private func validateOpenChild() {
         guard let c = child, let id = childRowID else { return }
-        guard let vmi = items.first(where: { $0.id == id }), hasChildren(vmi) else {
+        guard let vmi = shownItems.first(where: { $0.id == id }), hasChildren(vmi) else {
             closeChild(); return                             // the submenu row is gone / lost its children
         }
         if let rect = rowRectOnScreen(for: id) {
@@ -818,16 +947,31 @@ public final class ThemedMenu: NSObject {
     /// menu OWNS (↑↓ nav, ⏎/Space activate, Esc dismiss) so the host's first
     /// responder doesn't also act on them; returns the event UNCHANGED for Tab (and
     /// everything else — letters, cmd-combos, an active IME marked-text session) so
-    /// the host keeps working. The single source of truth (the monitor + tests both
-    /// call it).
+    /// the host keeps working. A menu that filters by typing swallows EVERY key: a
+    /// letter meant for the filter must not also reach the host. The single source of
+    /// truth (the monitor + tests both call it).
     func handleKeyDown(_ ev: NSEvent) -> NSEvent? {
         guard isOpen else { return ev }
+        guard isFiltering else {
+            // Intent flips with the LEAF's orientation: a horizontal bar keys ←→ + ↓;
+            // its vertical child (and every vertical menu) keys ↑↓ + → / ←.
+            return perform(menuKeyIntent(keyCode: ev.keyCode, orientation: activeLeaf().orientation), for: ev)
+        }
+        switch menuFilterKey(keyCode: ev.keyCode, characters: ev.charactersIgnoringModifiers,
+                             control: ev.modifierFlags.contains(.control),
+                             command: ev.modifierFlags.contains(.command)) {
+        case let .insert(text): setFilter(filterText + text)
+        case .deleteBackward:   setFilter(String(filterText.dropLast()))
+        case let .menu(intent): _ = perform(intent, for: ev)
+        }
+        return nil
+    }
+
+    private func perform(_ intent: MenuKeyIntent, for ev: NSEvent) -> NSEvent? {
         // The ROOT owns the only monitor; route the keys to the DEEPEST open menu
         // (the active leaf) so a cascade navigates its open child, not the root.
         let leaf = activeLeaf()
-        // Intent flips with the LEAF's orientation: a horizontal bar keys ←→ + ↓;
-        // its vertical child (and every vertical menu) keys ↑↓ + → / ←.
-        switch menuKeyIntent(keyCode: ev.keyCode, orientation: leaf.orientation) {
+        switch intent {
         case .moveDown: leaf.moveContentHighlight(1);  return nil
         case .moveUp:   leaf.moveContentHighlight(-1); return nil
         case .openSubmenu:
@@ -995,6 +1139,9 @@ public final class ThemedMenu: NSObject {
 extension ThemedMenu {
     struct MenuProbe {
         let isOpen: Bool
+        let filterText: String
+        let rowTitles: [String]           // the vertical list's shown rows, separators as ""
+        let panelLevel: NSWindow.Level?
         let presentation: Presentation    // vertical list vs horizontal toolbar bar
         let rowCount: Int                 // hosted content item count (list rows, or bar items)
         let highlightedID: String?        // the highlighted row / bar-item id (orientation-aware)
@@ -1016,6 +1163,9 @@ extension ThemedMenu {
         let animating = container.layer?.animation(forKey: "opacity") != nil
         return MenuProbe(
             isOpen: isOpen,
+            filterText: filterText,
+            rowTitles: controller.items.map(\.primary),
+            panelLevel: panel?.level,
             presentation: presentation,
             rowCount: isHorizontal ? items.count : controller.items.count,      // bar items are 1:1 with menu items
             highlightedID: highlightedContentID,
@@ -1039,7 +1189,7 @@ extension ThemedMenu {
     /// Empty for a horizontal root (the composed `ThemedToolBar` vends its own button AX).
     private var axMenuItemLabels: [String] {
         guard !isHorizontal else { return [] }
-        return items.filter { $0.kind == .item && $0.isEnabled }
+        return shownItems.filter { $0.kind == .item && $0.isEnabled }
                     .map { $0.isChecked ? "\($0.title), checked" : $0.title }
     }
     /// The hosted list controller (drive its probe / nav directly in tests).

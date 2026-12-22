@@ -21,6 +21,7 @@ public struct ThemedMenuTriggerView: View {
     var trailingSymbol: String?
     var items: [ThemedMenu.MenuItem]
     var presentation: ThemedMenu.Presentation
+    private var filters = false
 
     /// The retained controller + its anchor, shared between the proxy (which
     /// creates both) and the button's tap (which presents). A class in `@State`
@@ -43,6 +44,15 @@ public struct ThemedMenuTriggerView: View {
         self.items = items
     }
 
+    /// A copy whose menu filters its rows as the user types
+    /// (`ThemedMenu.filtersByTyping`). (A copy-method rather than an init label: the
+    /// API differ reads a changed label set as a removal.)
+    public func filtersByTyping(_ on: Bool = true) -> Self {
+        var copy = self
+        copy.filters = on
+        return copy
+    }
+
     public var body: some View {
         ThemedButtonView(palette: palette, variant: .outlined, title: title,
                          trailing: trailingSymbol) { [holder] in
@@ -50,16 +60,18 @@ public struct ThemedMenuTriggerView: View {
             menu.present(from: anchor)
         }
         .background(PopupAnchorProxy<ThemedMenu>(
-            attach: { [holder, palette, items, presentation] anchor in
+            attach: { [holder, palette, items, presentation, filters] anchor in
                 let menu = ThemedMenu.make(palette: palette, items: items)
                 menu.presentation = presentation
+                menu.filtersByTyping = filters
                 holder.menu = menu
                 holder.anchor = anchor
                 return menu
             },
-            update: { [palette, items, presentation] menu, _ in
+            update: { [palette, items, presentation, filters] menu, _ in
                 menu.palette = palette
                 menu.presentation = presentation   // swap layout before items rebuild
+                menu.filtersByTyping = filters
                 menu.items = items                 // caller-driven rebuild (ThemedMenu.items didSet)
             },
             detach: { $0.invalidate() }))

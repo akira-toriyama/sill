@@ -94,7 +94,10 @@ public final class ListController<ID: Hashable & Sendable> {
 
     /// Total content height — the sum of every row's height. An empty list keeps one
     /// synthetic row (matching the AppKit widget). The host adds its own border / vpad.
-    public func contentHeight() -> CGFloat {
+    public func contentHeight() -> CGFloat { contentHeight(of: items) }
+
+    /// The same measure for rows this controller is not showing.
+    func contentHeight(of items: [ListItem<ID>]) -> CGFloat {
         guard !items.isEmpty else { return metrics.singleRow }
         return items.reduce(0) { $0 + $1.laidOutHeight(metrics) }
     }
@@ -106,6 +109,12 @@ public final class ListController<ID: Hashable & Sendable> {
     /// the caller's palette (the value-typed list root owns colour; the host has it).
     public func fittingWidth(maxWidth: CGFloat = .greatestFiniteMagnitude,
                              palette: ResolvedPalette) -> CGFloat {
+        fittingWidth(of: items, maxWidth: maxWidth, palette: palette)
+    }
+
+    /// The same measure for rows this controller is not showing.
+    func fittingWidth(of items: [ListItem<ID>], maxWidth: CGFloat,
+                      palette: ResolvedPalette) -> CGFloat {
         let m = metrics
         let textXBase = style.reservesLeadingImageColumn ? m.textXOrigin : m.leadingInset
         var w: CGFloat = 0
