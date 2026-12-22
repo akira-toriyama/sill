@@ -368,11 +368,17 @@ private struct Visitor: MarkupVisitor {
         return inner
     }
 
+    /// The marker of a bullet list at each depth; deeper lists keep the last one. All three
+    /// are glyphs of the system font with one width, so the text starts equally far from
+    /// each. The square that browsers use third (▪) comes from a wider fallback font.
+    private static let bullets = ["•", "◦", "⁃"]
+
     mutating func visitUnorderedList(_ list: UnorderedList) -> NSAttributedString {
         let out = NSMutableAttributedString()
+        let bullet = Self.bullets[min(listDepth, Self.bullets.count - 1)] + "  "
         let items = list.children.compactMap { $0 as? ListItem }
         for (index, item) in items.enumerated() {
-            let prefix = listItemPrefix(item) ?? "•  "
+            let prefix = listItemPrefix(item) ?? bullet
             out.append(renderListItem(item, prefix: prefix))
             appendBlockSeparator(to: out, after: index, of: items.count)
         }

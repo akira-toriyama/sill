@@ -136,6 +136,13 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertEqual(starts.prefix(4).map { $0[0] - text }, [0, 0, step, step * 2])
     }
 
+    func testBulletChangesWithDepthUpToTheThird() {
+        XCTAssertEqual(render("- a\n  - b\n    - c\n      - d\n- e").string,
+                       "•  a\n◦  b\n⁃  c\n⁃  d\n•  e")
+        // Every list around the bullet counts, not only the bullet lists.
+        XCTAssertEqual(render("1. a\n   - b").string, "1.  a\n◦  b")
+    }
+
     func testANestedOrderedListKeepsItsOwnNumbers() {
         XCTAssertEqual(render("3. a\n   1. b\n   2. c\n4. d\n   1. e").string,
                        "3.  a\n1.  b\n2.  c\n4.  d\n1.  e")
