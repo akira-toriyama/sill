@@ -4,7 +4,7 @@
 //
 //   * a cell's `DragGesture` keeps firing after the cell has left the grid, and
 //     its closures still see the data as it was, so clearing the lift once is not
-//     enough: the next move starts it again;
+//     enough: the next move starts it again (macOS 27.0 ends the gesture instead);
 //   * a mouse-up that never arrives leaves the lift behind, and the next drag
 //     that SwiftUI reports belongs to another cell;
 //   * a reorder slot is an index, so a change before it moves it to another gap.

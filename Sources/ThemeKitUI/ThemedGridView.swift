@@ -410,7 +410,7 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     }
 
     /// This grid with the inputs of its LAST render — what the pointer drag must
-    /// resolve and commit against. SwiftUI keeps delivering a `DragGesture` to a
+    /// resolve and commit against. macOS 26 keeps delivering a `DragGesture` to a
     /// cell that has left the grid, and that cell's closures still hold the view
     /// value they were built with: there, `self.data` is the data as it was before
     /// the change (`ThemedGridDragLivenessTests`).
