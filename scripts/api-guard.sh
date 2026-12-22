@@ -12,8 +12,8 @@
 #
 # That is not hypothetical. `catppuccin-latte` left the theme catalog in v1.36.0
 # rated `:sparkles:` (minor) and broke wand at its next pin bump. CLAUDE.md
-# writes the rule down — "Removing or renaming ANY public name => :boom: (or a
-# trailing `!`) => MAJOR" — but prose does not fail a build. This does.
+# writes the rule down: removing or renaming any public name takes :boom: (or a
+# trailing `!`) and is MAJOR. But prose does not fail a build. This does.
 #
 # WHAT IT CHECKS
 #   1. Swift API surface, via `swift package diagnose-api-breaking-changes`

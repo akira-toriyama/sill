@@ -560,7 +560,7 @@ the semver level buys **no automatic protection**. The pin is the safety
 mechanism; a major's entire job is to be the signal a human reads when they
 hand-bump a pin. That is why a mis-rated removal is so expensive — it is
 invisible at exactly the moment someone is looking. [`../CLAUDE.md`](../CLAUDE.md),
-*Conventions*.
+*慣習*.
 
 **flag day** — a coordinated bump of every consumer's pin at once. Because all
 six pins are hand-bumped anyway, batching majors into one flag day is cheaper
@@ -627,4 +627,4 @@ works off a green test alone. The capture recipe (windows jump Spaces under a
 tiling window manager) is to launch `.build/debug/prism` with `PRISM_CONFIG`, get
 the window id, and `screencapture -l<winid> -o out.png` WITHOUT
 `osascript`-activating, using the widget's `preview…` overrides so a static
-screenshot is deterministic. [`../CLAUDE.md`](../CLAUDE.md), *Build / test*.
+screenshot is deterministic. [`../CLAUDE.md`](../CLAUDE.md), *ビルドとテスト*.

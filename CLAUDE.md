@@ -1,126 +1,110 @@
-# sill — agent & contributor guide
+# sill — エージェントと貢献者への手引き
 
-Shared theming + UI foundation for the swift app family
-(**facet · wand · perch · halo · glance**; chord is headless). One repo, many
-modules, ONE version — the swift-collections layout. Full design, decisions, and
-per-app migration plan: [docs/DESIGN.md](docs/DESIGN.md).
+swift のアプリ family（**facet · wand · perch · halo · glance**。chord は headless）が共有する、テーマと UI の
+土台。1 つの repo に多くの module があり、版は 1 つ — swift-collections と同じ構成。設計の全体、決定、アプリごとの
+移行計画: [docs/DESIGN.md](docs/DESIGN.md)。
 
-## Build / test (READ THIS FIRST)
+## ビルドとテスト（最初に読む）
 
 ```sh
-swift build              # fast compile check — works on CommandLineTools
-scripts/test.sh          # full XCTest suite — needs an INSTALLED Xcode
-scripts/appkit-floor.sh  # the 3-floor AppKit policy — CLT-safe, seconds
-scripts/api-guard.sh     # a public removal must be rated major — CLT-safe, ~2 min
+swift build              # 速いコンパイルの確認 — CommandLineTools で動く
+scripts/test.sh          # XCTest の suite 全体 — インストール済みの Xcode が要る
+scripts/appkit-floor.sh  # AppKit の床 3 個のポリシー — CLT で動く、数秒
+scripts/api-guard.sh     # 公開しているものの削除は major と判定されなければならない — CLT で動く、約 2 分
 ```
 
-The bottom two are pure gates and run anywhere; the top two need a toolchain.
-**On a machine with no Xcode at all** (`ls /Applications/Xcode*.app` empty),
-`scripts/test.sh` and `swift test` BOTH fail and there is no local test gate —
-CLT ships neither XCTest nor swift-testing, and adding swift-testing as a package
-dependency does not rescue it (the generated runner links `_TestingInterop`, which
-is toolchain-only; measured 2026-07-26). In that state CI is the FIRST execution
-of any test you write — say so rather than implying a test passed. `swift build`
-plus the two script gates still hold, and a temporary `.executableTarget` that
-asserts and exits non-zero can dry-run more than pure value logic: `ImageRenderer`
-and `NSHostingView` + `cacheDisplay` both work without XCTest, so the RENDER
-assertions of a widget test run there too (measured 2026-08-02, #164). **Derive
-that target from the test file mechanically** — strip the XCTest plumbing with a
-script, never hand-copy — and **never fix a compile error in the derived copy**:
-that leaves it in the source and CI catches it a round-trip later (which is
-exactly what happened in #164). `swift build` does NOT compile test targets, so
-a green build says nothing about whether your tests compile.
+下の 2 つは純粋な関門で、どこでも動く。上の 2 つには toolchain が要る。
+**Xcode がまったく無い機械**（`ls /Applications/Xcode*.app` が空）では、`scripts/test.sh` と `swift test` は
+どちらも失敗し、手元のテストの関門は無い。CLT には XCTest も swift-testing も入っておらず、swift-testing を
+package の依存に足しても解決しない（生成される runner が、toolchain にしか無い `_TestingInterop` を link する。
+2026-07-26 に測定）。その状態では、書いたテストが初めて実行されるのは CI である。テストが通ったかのように
+ほのめかさず、そう書く。`swift build` と 2 つのスクリプトの関門は、それでも使える。さらに、assert して 0 以外で
+終わる一時的な `.executableTarget` を使えば、純粋な値のロジックより広い範囲を試せる。`ImageRenderer` と、
+`NSHostingView` + `cacheDisplay` は、どちらも XCTest なしで動くので、widget のテストの描画の assertion も
+そこで実行できる（2026-08-02 に測定、#164）。**その target は、テストのファイルから機械的に導き出す** — XCTest の
+配管はスクリプトで取り除き、決して手で写さない。そして、**導き出した写しの側でコンパイルエラーを直してはならない**。
+直すと、エラーは元のファイルに残り、1 往復遅れて CI が捕まえる（#164 で実際に起きた）。`swift build` はテストの
+target をコンパイル**しない**ので、build が緑でも、テストがコンパイルできるかどうかは何も分からない。
 
-**Both are local gates now — run them before every commit.** `swift build` is the
-quick CLT compile bar; `scripts/test.sh` runs the whole XCTest suite by pointing
-`DEVELOPER_DIR` at an installed Xcode (auto-detected) and building into an isolated
-`.build-xcode/` so the Swift-6.3 test artifacts never clobber the CLT `.build/`
-that `swift build` uses. CI (`.github/workflows/build.yml`) runs the same tests.
+**今はどちらも手元の関門である — commit のたびに、その前に実行する。** `swift build` は、CLT での素早いコンパイルの
+基準。`scripts/test.sh` は XCTest の suite 全体を実行する。そのとき、`DEVELOPER_DIR` をインストール済みの Xcode
+（自動で検出する）に向け、隔離した `.build-xcode/` に build するので、Swift 6.3 のテストの成果物が、`swift build` の
+使う CLT の `.build/` を壊すことはない。CI（`.github/workflows/build.yml`）も同じテストを実行する。
 
-> A plain `swift test` still fails on a CLT-only shell (no XCTest linkage) — use
-> `scripts/test.sh`, or `DEVELOPER_DIR=…/Xcode.app/Contents/Developer swift test`.
-> With no Xcode installed at all, tests fall back to CI only.
+> 素の `swift test` は、CLT だけの shell では今も失敗する（XCTest を link できない）。`scripts/test.sh` か、
+> `DEVELOPER_DIR=…/Xcode.app/Contents/Developer swift test` を使う。
+> Xcode がまったくインストールされていなければ、テストは CI だけになる。
 
-**`swift test` catches logic, NOT SwiftUI render** — XCTest exercises the pure/logic
-layers but does not prove a widget actually draws (e.g. #17f's GFM table: parser
-tests passed while the body rows rendered blank, caught only in prism). So still:
+**`swift test` が捕まえるのはロジックで、SwiftUI の描画ではない** — XCTest は純粋な層とロジックの層を動かすが、
+widget が実際に描かれることは証明しない（例: #17f の GFM の表。parser のテストは通ったのに、本体の行は空白で
+描画され、prism でしか見つからなかった）。だから、今も次のようにする:
 
-- **prove UI behavior LIVE in `prism`** — don't claim a widget works off a green
-  test alone.
-- prism capture recipe (windows jump Spaces under the tiling WM): launch
-  `.build/debug/prism` with `PRISM_CONFIG=…toml`, get the window id, then
-  `screencapture -l<winid> -o out.png` **without** `osascript`-activating (that
-  jumps Spaces and flakes the capture). For hover/pressed/popup/animation states,
-  use the widget's `preview…` overrides so a static screenshot is deterministic.
+- **UI の振る舞いは `prism` で、実際に動かして証明する** — 緑のテストだけを根拠に、widget が動くと主張しない。
+- prism を撮る手順（tiling WM の下では、ウィンドウが Space を移る）: `PRISM_CONFIG=…toml` を付けて
+  `.build/debug/prism` を起動し、window id を取り、`screencapture -l<winid> -o out.png` を実行する。
+  `osascript` でのアクティブ化は**しない**（Space が移り、撮影が不安定になる）。hover / pressed / popup /
+  アニメーションの状態には、widget の `preview…` の上書きを使い、静止画のスクリーンショットを決定的にする。
 
-## Modules (bare nouns, no `Sill` prefix; `Sources/<Name>/`)
+## モジュール（飾りの無い名詞で、`Sill` の prefix は付けない。`Sources/<Name>/`）
 
-| module | what | layer |
+| モジュール | 中身 | 層 |
 |---|---|---|
-| `Palette` | `ThemeSpec` · presets · `HexColor`/`FontKind` — pure, Sendable | pure (any `*Core`) |
-| `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · fonts | AppKit / `@MainActor` |
-| `Effects` | `EffectSpec` · animated themes — color-only dynamic atom | AppKit (animator) |
-| `ConfigSchema` | one `Spec<Root>` decodes config.toml + emits its JSON Schema | pure |
-| `CLIKit` | the daemon CLIs' one grammar: `Grammar` table → `resolve` · `dispatch` · `help` · `finish`, `Outcome`, `DoctorReport` ([docs/clikit.md](docs/clikit.md)) | pure |
-| `LogKit` | `Log(app:)` — the family's `/tmp/<app>.log` + `<APP>_DEBUG` two-level logger, one appending handle per process | pure |
-| `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — the family's config-file watcher: follows the path through atomic saves, waits for a missing file or directory, trailing debounce, `@MainActor` | pure |
-| `DaemonKit` | `DaemonLink(app:controlName:)` — a daemon's link to its own CLI: liveness by a `flock`ed `/tmp/<app>.lock` (`claim` / `probe`), the DNC command channel (`post` / `observe`), the status file, and the client verbs' exit-3 `Outcome`s ([docs/daemon-link.md](docs/daemon-link.md)) | pure (Foundation, macOS; depends on CLIKit) |
-| `ListCore` | Foundation-only pure logic behind the stateful list widgets (rows · selection · collapse · DnD geometry); List/ComboBox/Menu wrap it | pure |
-| `GridCore` | Foundation-only pure grid math (adaptive column count) behind `ThemedGridView` (#17e) | pure |
-| `Motion` | easing curves — pure `Easing` `f(t)→value`, sampled per frame by the app | pure |
-| `Gesture` | `L U R D` 4-way stroke-direction recognition (wand parity) | pure |
-| `PixelArt` | pure arcade BONUS score-ladder data + deterministic per-cell picker (chomp #12) | pure |
-| `ThemeKit` | shared themed **AppKit widgets** (`ThemedTextField`, …) — the AppKit *draw* layer the SwiftUI bridges wrap | AppKit / `@MainActor` |
-| `ThemeKitUI` | public **SwiftUI** widgets (`ThemedTextFieldView`, …) — the DEFAULT UI layer; AppKit only for the 3 floors (IME edit-core + window shell + selectable rich-text/markdown, see **AppKit 使用可ポリシー**) | SwiftUI / `@MainActor` |
-| `MarkdownKitUI` | selectable **markdown/rich-text** render core (`NSLayoutManager` inline-code pill) — the AppKit floor-3 the SwiftUI front keeps (#17f) | SwiftUI / `@MainActor` |
-| `prism` (exe) | the visual bench — renders every catalog theme + the real widgets | AppKit + SwiftUI |
+| `Palette` | `ThemeSpec` · preset · `HexColor`/`FontKind` — 純粋、Sendable | 純粋（どの `*Core` からも使える） |
+| `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · フォント | AppKit / `@MainActor` |
+| `Effects` | `EffectSpec` · アニメーションするテーマ — 色だけの動的な atom | AppKit（animator） |
+| `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、その JSON Schema も出力する | 純粋 |
+| `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`（[docs/clikit.md](docs/clikit.md)） | 純粋 |
+| `LogKit` | `Log(app:)` — family の `/tmp/<app>.log` + `<APP>_DEBUG` の 2 段階の logger。追記用の handle は 1 プロセスに 1 つ | 純粋 |
+| `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — family の設定ファイルの watcher: atomic な保存をまたいでパスを追い、無いファイルやディレクトリを待つ。trailing debounce、`@MainActor` | 純粋 |
+| `DaemonKit` | `DaemonLink(app:controlName:)` — daemon と、それ自身の CLI とのつながり: `flock` した `/tmp/<app>.lock` による生存の確認（`claim` / `probe`）、DNC のコマンドの経路（`post` / `observe`）、status ファイル、client の動詞の exit 3 の `Outcome`（[docs/daemon-link.md](docs/daemon-link.md)） | 純粋（Foundation、macOS。CLIKit に依存） |
+| `ListCore` | 状態を持つ list の widget の裏にある、Foundation だけの純粋なロジック（行 · 選択 · 折りたたみ · DnD の幾何）。List/ComboBox/Menu がこれを包む | 純粋 |
+| `GridCore` | `ThemedGridView` の裏にある、Foundation だけの純粋な grid の計算（適応する列数）（#17e） | 純粋 |
+| `Motion` | easing の曲線 — 純粋な `Easing` の `f(t)→value`。アプリがフレームごとに標本を取る | 純粋 |
+| `Gesture` | `L U R D` の 4 方向の stroke の認識（wand と同等） | 純粋 |
+| `PixelArt` | 純粋なアーケードの BONUS の得点表のデータ + セルごとの決定的な picker（chomp #12） | 純粋 |
+| `ThemeKit` | 共有のテーマ付き **AppKit widget**（`ThemedTextField`、…） — SwiftUI の bridge が包む、AppKit の*描画*層 | AppKit / `@MainActor` |
+| `ThemeKitUI` | 公開の **SwiftUI** widget（`ThemedTextFieldView`、…） — **既定**の UI 層。AppKit は床 3 個だけ（IME の編集コア + 窓の殻 + 選択可能なリッチテキスト/markdown。**AppKit 使用可ポリシー** を見る） | SwiftUI / `@MainActor` |
+| `MarkdownKitUI` | 選択可能な **markdown/リッチテキスト** の描画コア（`NSLayoutManager` の inline-code のピル） — SwiftUI の front が残す AppKit の床 3（#17f） | SwiftUI / `@MainActor` |
+| `prism` (exe) | 見た目を確かめる bench — カタログのすべてのテーマと、本物の widget を描画する | AppKit + SwiftUI |
 
-**The pure / AppKit split is enforced by the DEPENDENCY GRAPH, not a flag.**
-`Palette` imports nothing platform-specific; a consumer that links only `Palette`
-links zero AppKit. AppKit widget modules (`PaletteKit`, `Effects`, `ThemeKit`)
-must NEVER be a dependency of a pure `*Core`; apps consume them from their
-*View* layer only. Module name ≠ its primary public type (module `ThemeKit`,
-type `ThemedTextField` — avoids a `Module.Module` collision). The public SwiftUI
-front is **`ThemeKitUI`** (SwiftUI-native widgets; the only remaining
-`NSViewRepresentable`s are the floor-1 field host — `ThemedTextFieldView` plus
-its `FieldHostProxy` adoption seam — and the floor-2 `PopupAnchorProxy`); apps
-consume *that* from their View layer. Standing direction: confine AppKit to the
-3 essential floors (IME field-editor core + the nonactivating-panel window shell
-+ the selectable rich-text/markdown render core) — **completed for the widget
-layer on 2026-08-02**, and held there by the ratchet
-(see **AppKit 使用可ポリシー**).
+**純粋 / AppKit の分離を強制するのは依存グラフで、flag ではない。**
+`Palette` はプラットフォーム固有のものを何も import しない。`Palette` だけを link する利用側は、AppKit を一切 link
+しない。AppKit の widget の module（`PaletteKit`、`Effects`、`ThemeKit`）を、純粋な `*Core` の依存に**決して**しては
+ならない。アプリがそれらを使うのは、自分の *View* 層からだけにする。module の名前は、その主な公開型の名前と変える
+（module は `ThemeKit`、型は `ThemedTextField` — `Module.Module` の衝突を避ける）。公開の SwiftUI の front は
+**`ThemeKitUI`** である（SwiftUI ネイティブの widget。残っている `NSViewRepresentable` は、床 1 の field の host —
+`ThemedTextFieldView` と、その採用の継ぎ目 `FieldHostProxy` — と、床 2 の `PopupAnchorProxy` だけ）。アプリは
+*それ*を自分の View 層から使う。変わらない方針: AppKit を、どうしても要る床 3 個に閉じ込める（IME の field editor の
+コア + nonactivating panel の窓の殻 + 選択可能なリッチテキスト/markdown の描画コア）。これは
+**widget 層では 2026-08-02 に完了した**。その状態はラチェットが保っている（**AppKit 使用可ポリシー** を見る）。
 
-## Theming contract
+## テーマの契約
 
-Widgets are themed by ASSIGNING a `ResolvedPalette` and repainting:
+widget にテーマを当てるには、`ResolvedPalette` を**代入**して描き直す:
 
 ```swift
 public var palette: ResolvedPalette { didSet { applyTheme() } }
 ```
 
-Resolve happens on the AppKit side (`@MainActor`, because `NSColor` isn't
-Sendable). Use the canonical role fields only — do NOT invent role names:
-`background · foreground · muted · tertiary · primary · secondary · border ·
-hover · selection · error` (+ `backgroundAlpha`). Accent
-convention: focus/active affordances go `primary`. `backgroundMode` is NOT one of
-them — it is a `ThemeSpec` field, an INPUT to `resolve`, and has no counterpart on
-`ResolvedPalette` (whose other three stored fields are `font`, `vibrancyMaterial`
-and `forceDarkAqua`). Spec-vs-resolved is the easiest pair here to collapse; the
-rest of the vocabulary is in [docs/glossary.md](docs/glossary.md).
+resolve は AppKit の側で行う（`NSColor` が Sendable ではないので、`@MainActor`）。正規の role の field だけを使う。
+role の名前を作っては**ならない**:
+`background · foreground · muted · tertiary · primary · secondary · border · hover · selection · error`
+（+ `backgroundAlpha`）。アクセントの慣習: focus / active を示すものは `primary` にする。`backgroundMode` は、この
+中に**入らない**。これは `ThemeSpec` の field、つまり `resolve` への**入力**で、`ResolvedPalette` に対応するものは無い
+（`ResolvedPalette` が持つほかの 3 つの stored field は、`font`、`vibrancyMaterial`、`forceDarkAqua`）。spec と
+resolved は、ここで最も混同しやすい対である。残りの用語は [docs/glossary.md](docs/glossary.md) にある。
 
-`ThemeKit` is the AppKit widget kit (PaletteKit resolves the theme; ThemeKit
-draws in it) — and **`ThemeKitUI`** wraps it as the public **SwiftUI** front (the
-default front for widgets; AppKit is kept only for the 3 unavoidable floors — the
-IME field editor, the non-activating panel/popup shell, and the selectable
-rich-text/markdown render core — see **AppKit 使用可ポリシー**).
-A widget belongs in sill once ≥2 apps would otherwise hand-draw it
-(rule-of-three). Every widget MUST add a `prism` showcase — a `Themed<Widget>View`
-SwiftUI view in `ThemeKitUI` (SwiftUI-native since 2026-08-02; AppKit only
-through the booked floors) that prism imports + a `Mock<Widget>` view taking the palette as
-`p` (conform it to `ShowcaseBench` for the shared captioned-cell chrome, and give
-its tab a `KitFamily` case), so it appears live across all themes (prism never
-imports an app's View → no drift). `ThemeCard` is RETIRED — earlier notes that
-say mocks are "wired into `ThemeCard`" predate its removal.
+`ThemeKit` は AppKit の widget kit である（PaletteKit がテーマを resolve し、ThemeKit がそれで描く）。
+**`ThemeKitUI`** がそれを包み、公開の **SwiftUI** の front、つまり widget の既定の front になる。AppKit を残すのは、
+避けられない床 3 個だけ — IME の field editor、nonactivating の panel/popup の殻、選択可能なリッチテキスト/markdown の
+描画コア（**AppKit 使用可ポリシー** を見る）。
+widget が sill に入るのは、そうしなければ 2 つ以上のアプリが手で描くことになるとき（rule of three）。どの widget も、
+`prism` の showcase を**必ず**足す。showcase は 2 つの view からなる。1 つは `ThemeKitUI` の中の SwiftUI の view
+`Themed<Widget>View` で（2026-08-02 から SwiftUI ネイティブ。AppKit は登録済みの床を通してだけ）、prism が import する。
+もう 1 つは、palette を `p` で受け取る view `Mock<Widget>` である（`ShowcaseBench` に準拠させて、キャプション付きの
+セルの共有の枠を使い、その tab に `KitFamily` の case を与える）。こうすると、すべてのテーマで実際に動く形で現れる（prism はアプリの View を
+決して import しない → ずれが生じない）。`ThemeCard` は**廃止済み**である。mock は「`ThemeCard` に配線されている」と
+述べる以前のメモは、その削除より前のもの。
 
 ## AppKit 使用可ポリシー（確定 2026-06-23・更新 2026-06-30〔床2個→床3個〕 — sill widget kit）
 
@@ -148,74 +132,57 @@ say mocks are "wired into `ThemeCard`" predate its removal.
 `MarkdownTextView`）。**green の意味を誤読しないこと** —— 「負債が増えなかった」の
 意味は変わらず、ここから DEBT が 1 でも数えられたらそれ自体が退行。
 
-## Icons (SVG, since v1.8.0)
+## アイコン（SVG、v1.8.0 から）
 
-All icons are SVG, rendered by **SwiftDraw** (a ThemeKit-only dep, pinned
-`< 0.25.0` — 0.25+ needs an Xcode-only `#Preview` plugin that breaks the CLT
-build). Load with `phosphorImage(name:pt:weight:)` (Phosphor, MIT — the workhorse
-glyphs) or `simpleIconImage(name:pt:)` (Simple Icons, CC0 — brand/app logos);
-both return a template `NSImage` the widgets tint. Every widget's `*Symbol:
-String?` field now takes a **Phosphor slug** (e.g. `"caret-down"`); the internal
-resolvers load it via `phosphorImage` — SF Symbols are GONE from the codebase (the
-SF→Phosphor sweep, ROADMAP #2, is complete). Pass a pre-resolved image to
-`ThemedButton/FAB.leadingImage` or `ThemedToolBar.ButtonItem.image` (wins over the
-matching `*Symbol`; template ⇒ tinted, multi-colour ⇒ raw). **The vendored set in
-`Sources/ThemeKit/Resources/` is a CURATED SUBSET, not the full catalogs** — need
-a glyph that isn't there? Add it per
-[`Resources/README.md`](Sources/ThemeKit/Resources/README.md): one `curl`, then
-`scripts/icon-assets.sh`. In DEBUG, a lookup of a missing name also prints the
-path of that README.
+アイコンはすべて SVG で、**SwiftDraw** が描画する（ThemeKit だけの依存で、`< 0.25.0` に固定する — 0.25 以降は、Xcode
+にしか無い `#Preview` の plugin を必要とし、CLT の build を壊す）。読み込みには、`phosphorImage(name:pt:weight:)`
+（Phosphor、MIT — 普段使う glyph）か、`simpleIconImage(name:pt:)`（Simple Icons、CC0 — ブランド / アプリのロゴ）を
+使う。どちらも template の `NSImage` を返し、widget がそれに色を付ける。どの widget の `*Symbol: String?` の field も、
+今は **Phosphor の slug**（例: `"caret-down"`）を取り、内部の resolver が `phosphorImage` で読み込む。SF Symbols は
+コードベースから**なくなった**（SF→Phosphor の一掃、ROADMAP #2 は完了している）。resolve 済みの画像は、
+`ThemedButton/FAB.leadingImage` か `ThemedToolBar.ButtonItem.image` に渡す（対応する `*Symbol` に優先する。template ⇒
+色を付ける、多色 ⇒ そのまま）。**`Sources/ThemeKit/Resources/` に vendor したものは、選んだ一部で、カタログの全体では
+ない** — 要る glyph がそこに無ければ、[`Resources/README.md`](Sources/ThemeKit/Resources/README.md) に従って足す:
+`curl` を 1 回、それから `scripts/icon-assets.sh`。DEBUG では、無い名前を引くと、その README のパスも表示される。
 
-**ThemeKit ships no resource bundle.** `scripts/icon-assets.sh` embeds the files
-under `Resources/` as strings in a table in
-`Sources/ThemeKit/IconAssets.generated.swift`, and `phosphorImage` and
-`simpleIconImage` read that table. `scripts/icon-assets.sh --check` (CI job
-`appkit-floor`) fails when the table differs from the files. Do not add
-`resources:` to a target that an app links: the head of `Icons.swift` records
-the crash that a bundle caused.
+**ThemeKit は resource bundle を持たない。** `scripts/icon-assets.sh` は、`Resources/` の下のファイルを、
+`Sources/ThemeKit/IconAssets.generated.swift` の中の表に文字列として埋め込む。`phosphorImage` と `simpleIconImage` は、
+その表を読む。`scripts/icon-assets.sh --check`（CI の job `appkit-floor`）は、表がファイルと違うと失敗する。アプリが
+link する target に `resources:` を足さない: bundle が起こした crash は、`Icons.swift` の冒頭に記録してある。
 
-## Conventions
+## 慣習
 
-- Commits: **gitmoji + Conventional Commits** (enforced by `commit-lint`), e.g.
-  `:sparkles: feat(ThemeKit): …`. Squash-merge; the PR number `(#N)` is appended
-  by GitHub on merge.
-- An ADDITIVE library change ⇒ **minor version bump + a matching git tag**,
-  `v`-prefixed to match the app family (facet ships `v6.0.0`, …). SwiftPM strips
-  the optional `v`, so `.upToNextMinor` pins resolve unchanged. (Tags
-  `0.17.0`…`0.32.0` predate this and stay bare — the `v` prefix begins at
-  `v0.33.0`; don't rewrite published tags.)
-- **You do not compute that version, and you do not cut the tag by hand.**
-  `.github/workflows/release.yml` runs `glyph release` on every push to main:
-  one squash-safe walk since the highest `v*` tag derives BOTH the next version
-  and the notes, and upserts a single rolling **DRAFT** release. Publishing that
-  draft in the UI is what creates the tag — so cutting a release is a review of
-  glyph's verdict, not an act of arithmetic. Preview the verdict any time with
-  `glyph release --dry-run` (locally, needs `GH_TOKEN`) or by dispatching the
-  workflow with `dry_run: true`. sill batches tags on purpose: the draft simply
-  accumulates until someone decides the batch is worth a flag day for six
-  consumers. **A fix sitting on main is NOT released** — that distinction is
-  what made `#138` unreachable for eight days and kept wand#182 blocked (t-vq7x).
-- **Removing or renaming ANY public name ⇒ `:boom:` (or a trailing `!`) ⇒ MAJOR.**
-  A type, a function, a `.library` product, a `Theme` case OR its rawValue, an
-  effect / pet name, a vendored icon slug. **Do NOT reach for `:fire:` /
-  `:truck:` / `:coffin:`** — glyph rates all three **bump = none** *and* keeps
-  them out of the release notes, so a truthful removal gitmoji ships a break
-  invisibly. That is exactly how `catppuccin-latte` left the catalog in v1.36.0
-  and broke wand at its next pin bump. Those three stay for internal / dead /
-  non-public code.
-- Removals are checked MECHANICALLY, not by eye — **`scripts/api-guard.sh`** is
-  the gate, and it runs in CI on every PR (`build.yml`, job `api-guard`). It
-  diffs the Swift API surface AND the `.library` product set against the
-  merge-base, reads the declared level from `glyph`, and fails iff a removal
-  ships rated below major. Run it locally before pushing a removal.
-  Baseline is the **merge-base**, not a tag: sill batches tags, so a tag baseline
-  would inherit other PRs' removals. Blind spot: the differ sees case
-  IDENTIFIERS, not rawValue STRINGS — a rawValue rename reports clean
-  (measured), and `VocabularyTests` is that channel's only guard.
-  A genuine non-break goes in `.api/breakage-allowlist.txt` with a stated reason.
-- Why major matters even though **consumers pin `.upToNextMinor`**: that pin
-  excludes a new minor AND a new major alike, so the bump level buys no automatic
-  protection — the pin is the safety mechanism. Major's whole job is to be the
-  signal a human reads when they hand-bump a pin. That is why a mis-rated removal
-  is so expensive: it is invisible at exactly the moment someone is looking.
-- TOML is taplo-linted in CI.
+- commit: **gitmoji + Conventional Commits**（`commit-lint` が強制する）。例: `:sparkles: feat(ThemeKit): …`。
+  squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
+- ライブラリへの**追加**の変更 ⇒ **minor の版上げ + 対応する git tag**。アプリの family に合わせて `v` を付ける
+  （facet は `v6.0.0` を出している、…）。SwiftPM は任意の `v` を取り除くので、`.upToNextMinor` の pin は変わらずに
+  解決する。（tag `0.17.0`…`0.32.0` はこれより前のもので、`v` なしのまま残す。`v` が付くのは `v0.33.0` から。公開した
+  tag を書き換えない。）
+- **その版は自分で計算せず、tag も手で切らない。**
+  `.github/workflows/release.yml` が、main への push のたびに `glyph release` を実行する。最も新しい `v*` tag からの、
+  squash に強い 1 回の walk が、次の版とノートの**両方**を導き、1 つの rolling の **DRAFT** release を作成・更新する。
+  その draft を UI で publish すると、tag ができる。だから release を切ることは、glyph の判定を review することで、
+  計算することではない。判定は、`glyph release --dry-run`（手元では `GH_TOKEN` が要る）か、`dry_run: true` を付けた
+  workflow の dispatch で、いつでも先に見られる。sill は意図して tag をまとめる: 6 つの利用側が一斉に上げる日
+  （flag day）に値するまとまりだと誰かが決めるまで、draft には変更が溜まっていく。
+  **main にある修正は、release されていない** — この区別のせいで、`#138` は 8 日間届かず、wand#182 は止まった
+  ままになった（t-vq7x）。
+- **公開の名前を 1 つでも削除・改名する ⇒ `:boom:`（または末尾の `!`）⇒ MAJOR。**
+  対象: 型、関数、`.library` の product、`Theme` の case **または** その rawValue、effect / pet の名前、vendor した
+  アイコンの slug。**`:fire:` / `:truck:` / `:coffin:` に手を伸ばしてはならない** — glyph は 3 つとも
+  **bump = none** と判定し、**しかも** release ノートに載せない。だから、削除を正直に表す gitmoji が、破壊的変更を
+  見えないまま出荷する。`catppuccin-latte` が v1.36.0 でカタログから消え、wand を次の pin の更新で壊したのは、まさに
+  これだった。この 3 つは、内部の / 使われていない / 公開していないコードのために残す。
+- 削除は、目ではなく**機械**で検査する — 関門は **`scripts/api-guard.sh`** で、CI ですべての pull request に対して
+  動く（`build.yml`、job `api-guard`）。Swift の API の表面**と** `.library` の product の集合を merge-base と比べ、
+  宣言された level を `glyph` から読み、削除が major 未満の判定で出荷されるときに限って失敗する。削除を push する前に、
+  手元で実行する。
+  基準は tag ではなく **merge-base** である: sill は tag をまとめるので、tag を基準にすると、ほかの pull request の
+  削除まで引き継いでしまう。死角: 差分の道具が見るのは case の**識別子**で、rawValue の**文字列**ではない。rawValue の
+  改名は、問題なしと報告される（測定済み）。その経路を守るのは `VocabularyTests` だけ。
+  本当に破壊的でないものは、理由を書いて `.api/breakage-allowlist.txt` に入れる。
+- **利用側が `.upToNextMinor` で pin していても** major が大事な理由: その pin は、新しい minor も新しい major も
+  同じように除外するので、bump の level は自動の保護を何ももたらさない。安全の仕組みは pin のほうである。major の役目は、
+  人間が手で pin を上げるときに読む合図になること、それだけ。だから、判定を誤った削除は高くつく: 誰かが見ている、
+  まさにその瞬間に、見えない。
+- TOML は CI で taplo の lint にかける。
