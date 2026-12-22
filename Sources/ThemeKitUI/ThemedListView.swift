@@ -764,6 +764,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         case .between(let beforeID): anchor = beforeID
         }
         if let anchor, !visible.contains(where: { $0.id == anchor }) { return false }
+        guard !isInsideChunk(target.placement, source: ds.source, rows: visible.map(\.asRow),
+                             chunkIDs: ds.chunkIDs) else { return false }
         return dropValidate(dragContext(ds), target)
     }
 

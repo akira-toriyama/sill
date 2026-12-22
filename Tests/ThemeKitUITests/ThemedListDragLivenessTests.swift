@@ -195,6 +195,15 @@ final class ThemedListDragLivenessTests: XCTestCase {
         XCTAssertEqual(b.model.drops, [], "B2 is gone; nothing on screen promised a drop")
     }
 
+    func testASectionIsNotDroppedInsideItself() throws {
+        let b = bench()
+        try b.press("hB"); try b.drag(to: "A1")           // aimed at the gap before A2
+        b.model.items = section("B", 3) + section("A", 3).dropFirst()
+        b.settle()                                        // A2 is a row of section B now
+        try b.release(over: "A1")
+        XCTAssertEqual(b.model.drops, [], "the gap is inside the section being dragged")
+    }
+
     // MARK: the keyboard lift
 
     func testAKeyboardLiftFollowsTheRows() throws {
