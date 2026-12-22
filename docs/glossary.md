@@ -34,7 +34,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
 5. [The catalog](#5-the-catalog) — catalog, preset, fixed preset, member, rawValue, random, paletteFor, tombstone, verdict, effect name, pet, effect spec
-6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
+6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, behind-window material, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
 7. [Gates](#7-gates) — gate, ratchet, set equality, allow-list, both directions, baseline, blind spot, green means
 8. [Release and consumers](#8-release-and-consumers) — rule of three, consumer, pin, flag day, on main vs released, rolling draft, publish, fleet
 9. [Verification](#9-verification) — bench, showcase, mock, compile bar, local test gate, live proof
@@ -430,6 +430,11 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   opts a shell that only makes sense in front (an edit popover its app
   activated for key + IME) back into the `NSPanel` hide-while-inactive rule.
   `Sources/ThemeKit/WindowShell.swift`, *WindowShellSpec*.
+- **behind-window material** — the floor-2 shell's blurred background: an
+  `NSVisualEffectView` that blurs the desktop and the windows behind the shell.
+  `ThemedBackdropView` draws it when the palette carries a `vibrancyMaterial`,
+  and is the only way to it. SwiftUI's `Material` is a different scale: it has no
+  `.menu` or `.hudWindow`. `Sources/ThemeKitUI/BackdropMaterial.swift`.
 - **overlay** — the floor-2 shell that only SHOWS: click-through, never key,
   non-activating, clear, at a level above other windows, and not hidden while
   its app is inactive. `WindowShellSpec.overlay` is the shape, `OverlayShell`
@@ -489,9 +494,10 @@ AppKit host owns the mouse). `Sources/ThemeKitUI/ListSecondaryClick.swift`.
 **debt** — an AppKit construct in the tree that is NOT justified by a floor, i.e.
 awaiting SwiftUI conversion. At booking (2026-07-28) the count was **16
 constructs of which 14 were debt**; the 床外し epic booked the last one out on
-2026-08-02, leaving **3 constructs, all floors** — `ThemedTextFieldView` (floor
-1, whose file also carries the `FieldHostProxy` adoption seam),
-`PopupAnchorProxy` (floor-2 plumbing) and `MarkdownTextView` (floor 3). The
+2026-08-02. The **4 constructs in the tree are all floors** —
+`ThemedTextFieldView` (floor 1, whose file also carries the `FieldHostProxy`
+adoption seam), `PopupAnchorProxy` (floor-2 plumbing), `BackdropMaterial`
+(floor 2) and `MarkdownTextView` (floor 3). The
 number is printed on every green run precisely so nobody reads the green as
 "policy met" — from here, any nonzero debt count is a regression.
 `scripts/appkit-floor.sh`, *allow-list*.
@@ -499,9 +505,9 @@ number is printed on every green run precisely so nobody reads the green as
 **要相談** — the standing rule for anything beyond the three floors: ask the user
 first, do not widen AppKit unilaterally. It applies to the named near-misses too
 — dot art is `Image(…).interpolation(.none)`, particle glow is SwiftUI `Canvas`
-with `.addFilter(.shadow)`, blur is `Material` — each of which may use AppKit
-only after a conversation about fidelity. [`../CLAUDE.md`](../CLAUDE.md),
-*AppKit 使用可ポリシー*.
+with `.addFilter(.shadow)`, blur is `Material` (the palette's own
+material aside: floor 2) — each of which may use AppKit only after a conversation
+about fidelity. [`../CLAUDE.md`](../CLAUDE.md), *AppKit 使用可ポリシー*.
 
 ---
 

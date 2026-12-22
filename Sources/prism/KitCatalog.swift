@@ -568,18 +568,19 @@ ThemedTooltipAnchorView(palette: resolve(themeSpec), text: "A live themed toolti
         appkitEscape: "ThemedTooltip (NSObject controller, module ThemeKitUI) — a per-anchor CONTROLLER (not an NSView) that owns a free, click-through, non-activating NSPanel floating above the host window; the bubble CONTENT is SwiftUI (TooltipBubble in an NSHostingView, floor-2 discipline). In SwiftUI, attach to ANY view with the .themedTooltip(_:palette:placement:) modifier (it anchors through the shared PopupAnchorProxy). Only reach for ThemedTooltip.attach(to:text:palette:placement:) directly if you need the controller API (show()/hide()/invalidate(), enterDelay/leaveDelay, previewVisible) on an existing NSView outside a SwiftUI tree."),
     KitComponent(
         name: "ThemedBackdrop", module: "ThemeKitUI",
-        kind: "SwiftUI-native themed backdrop surface — what panels/pills/cards sit on (solid or alpha scrim, any Shape; NO blur)",
-        summary: "Pure-SwiftUI surface: a Shape filled with the theme's background (opaque, or a translucent scrim via backgroundAlpha) + optional hairline; re-themes by reassigning ResolvedPalette. Replaces each app's behind-window NSVisualEffectView blur (床3個 kept — blur was cosmetic, #17c).",
+        kind: "Themed backdrop surface — what panels/pills/cards sit on (solid, alpha scrim, or the palette's behind-window material; any Shape)",
+        summary: "A Shape filled with the theme's background (opaque, or a translucent scrim via backgroundAlpha) + optional hairline; a palette with a vibrancyMaterial (the system theme) blurs what is behind the window, cut to the Shape. Re-themes by reassigning ResolvedPalette. Replaces each app's own NSVisualEffectView.",
         consumes: "A SwiftUI View: `ThemedBackdropView(palette:in:fill:bordered:)`, or the `.themedBackdrop(_:in:fill:bordered:)` modifier to put it behind any view; host it (NSHostingView) at the back of a panel/pill/card.",
         keyAPI: [
                  "palette: ResolvedPalette — theme; reassigning re-themes the surface",
                  "in shape: some Shape — the mask (default continuous rounded-rect r=10); Capsule() for pills, RoundedRectangle(cornerRadius:12) for panels",
-                 "fill: BackdropFill — .auto (from palette) / .solid (opaque) / .scrim(opacity:) (translucent, NOT blurred) / .clear (border-only)",
+                 "fill: BackdropFill — .auto (from palette, the only one that blurs) / .solid (opaque) / .scrim(opacity:) (translucent, NOT blurred) / .clear (border-only)",
+                 "a material the theme does not carry: palette.with(background: .some(nil), vibrancyMaterial: .some(.hudWindow))",
                  "bordered: Bool — 1pt hairline in palette.border",
                  "View.themedBackdrop(_:in:fill:bordered:) — DRY ergonomic for .background(ThemedBackdropView(...))",
              ],
         variants: [
-                 "fill: auto (concrete bg ⇒ opaque or backgroundAlpha scrim; vibrancy theme ⇒ system scrim @ backgroundAlpha ?? 0.85) / solid / scrim(opacity) / clear",
+                 "fill: auto (concrete bg ⇒ opaque or backgroundAlpha scrim; nil bg + material ⇒ the bare material, tinted @ backgroundAlpha if set; nil bg, no material ⇒ system scrim @ backgroundAlpha ?? 0.85) / solid / scrim(opacity) / clear",
                  "shape: any SwiftUI Shape — rounded-rect (cards), Capsule (pills), custom",
                  "bordered on/off; live re-theme by reassigning palette",
              ],
@@ -587,7 +588,7 @@ ThemedTooltipAnchorView(palette: resolve(themeSpec), text: "A live themed toolti
         defaultType: "ThemedBackdropView",
         imports: [
             "import PaletteKit   // ResolvedPalette + resolve(themeSpec)",
-            "import ThemeKitUI   // ThemedBackdropView (pure SwiftUI, no AppKit wrap)",
+            "import ThemeKitUI   // ThemedBackdropView",
         ],
         initSnippet: """
 ThemedBackdropView(
@@ -618,7 +619,7 @@ ThemedBackdropView(
                  "chrome: borderless (overlays/popovers/launchers) / titled(resizable:closable:) / hud (.hudWindow). nonactivating toggles .nonactivatingPanel; resizable adds the OS edge resize to any chrome (borderless · resizable = facet's tree panel)",
                  "click-through (ignoresMouseEvents) — pure pass-through overlay; the named shape is WindowShellSpec.overlay / OverlayShell (facet hover preview · DnD veil · line-pets, perch hint canvases, halo ring, wand cast trail + bursts)",
                  "screen-union contentRect spanning every display; live hotplug reflow needs real multi-display hardware (union MATH is unit-tested)",
-                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, borderless-resizable, click-through, titled-resizable, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window at a fixed lap time) for single-display verification",
+                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, borderless-resizable, click-through, blurred backdrop, titled-resizable, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window at a fixed lap time) for single-display verification",
              ],
         family: .feedback,
         imports: [

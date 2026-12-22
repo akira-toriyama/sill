@@ -477,7 +477,7 @@ public func resolve(
             backgroundAlpha: spec.backgroundAlpha.map { CGFloat($0) },
             // Vibrancy needs a material; a concrete systemDynamic fill
             // does not (no NSVisualEffectView). Don't start emitting a
-            // material for fixed/systemDynamic — the call site owns it.
+            // material for fixed/systemDynamic: a caller passes `material:`.
             // Default `.menu` — the native CONTEXT-MENU material, so the
             // `system` theme reads as a real macOS menu (matches its
             // `font: .menu`): crisp + legible, light by day / dark by
