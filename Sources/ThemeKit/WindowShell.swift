@@ -146,6 +146,15 @@ public final class ShellPanel: NSPanel {
     /// with the mode it takes key in.
     public var keyMode: WindowShellSpec.KeyMode = .never
     public override var canBecomeKey: Bool { keyMode != .never }
+
+    /// Decides what the close button does: false keeps the panel on screen. nil, or
+    /// true, lets AppKit close it. `ShellDismissMonitor.onCloseButton` sets it.
+    var shouldClose: (@MainActor () -> Bool)?
+
+    /// AppKit asks the window itself when its delegate does not implement this, so
+    /// the shell needs no delegate and the host keeps that slot. A host whose own
+    /// delegate implements it is asked instead of the shell.
+    @objc func windowShouldClose(_ sender: NSWindow) -> Bool { shouldClose?() ?? true }
 }
 
 /// Build a window shell from a spec. The returned panel has NO content — assign an
@@ -260,7 +269,7 @@ public func sizeShellToContent(_ panel: NSPanel, max maxSize: CGSize? = nil) {
 /// transient `PopupFade` fades a content LAYER inside a shared `CATransaction`. The
 /// fade-out's deferred `orderOut` is gated by the caller's monotonic generation token
 /// (`shouldOrderOut`) so a quick re-show inside the fade can't be clobbered by a stale
-/// completion. Duration defaults to the family's standard enter step.
+/// `orderOut`. Duration defaults to the family's standard enter step.
 @MainActor
 public struct ShellFade {
     public var duration: TimeInterval
@@ -283,45 +292,66 @@ public struct ShellFade {
     }
 
     /// Fade `panel` to transparent, then `orderOut` — but only if `shouldOrderOut()`
-    /// still holds when the animation completes (same fade generation, still hidden).
+    /// still holds after `duration` (same fade generation, still hidden).
     /// Resets `alphaValue` to 1 after ordering out so the next non-animated show is
     /// visible.
+    ///
+    /// A timer ends the fade, not the animation's completion handler: with the
+    /// display asleep the completion does not come, and the panel stayed up (glance
+    /// measured its own fade on 2026-09-05: still there after 60 s).
     public func fadeOut(_ panel: NSWindow, animated: Bool = true,
                         shouldOrderOut: @escaping @MainActor () -> Bool = { true }) {
         guard animated else {
             if shouldOrderOut() { panel.orderOut(nil); panel.alphaValue = 1 }
             return
         }
-        NSAnimationContext.runAnimationGroup({ ctx in
+        NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = duration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 0
-        }, completionHandler: {
-            MainActor.assumeIsolated {
-                if shouldOrderOut() { panel.orderOut(nil); panel.alphaValue = 1 }
-            }
-        })
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            guard shouldOrderOut() else { return }
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+        }
     }
 }
 
-/// Watches the dismissal gestures a long-lived shell wants — Escape and a mouse-down
-/// OUTSIDE the panel — and calls `dismiss`. Consolidates the local-`NSEvent`-monitor
-/// boilerplate the transient combo/menu each hand-wrote, for SHELL use:
-///   - Esc: a local `keyDown` monitor (key code 53), installed only when `onEscape`.
-///   - outside-click: a local `mouseDown` monitor that dismisses when the click's
-///     window is NOT the shell (a click in another window of THIS app). Cross-app /
-///     desktop clicks (which resign the window's key state) are the caller's to wire
-///     (observe `didResignKey`, or reuse `PopupGlue`), exactly as the combo/menu split it.
-/// Escape is SWALLOWED on dismiss (`return nil`); the outside-click monitor always
-/// returns the event so the click still lands in its target window. Teardown is
+/// Watches the ways a user dismisses a long-lived shell and calls one `dismiss` for
+/// all of them. Two are on by default, in `start`: Esc, and a click in another window
+/// of this app. The others are properties to set before `start`:
+/// `onOtherAppClick`, `onCommandW` and `onCloseButton`. The table of all five is in
+/// docs/window-shell.md.
+///
+/// Esc and ⌘W are SWALLOWED on dismiss (`return nil`); a click always lands in its
+/// target window too. `dismiss` is asked to close the shell, never told that it has
+/// closed: the panel stays on screen until the host orders it out. Teardown is
 /// safe from any thread: `stop()` on main, and a `deinit` backstop via `removeMonitorSafely`.
 @MainActor
 public final class ShellDismissMonitor {
+    /// A click in another app, on the desktop, in the Dock or in the menu bar, with
+    /// any mouse button. A shell that never takes key needs it: `didResignKey`, the
+    /// other sign that the user went elsewhere, does not come. Default `false`.
+    ///
+    /// This knob and the two below are properties, not `start` labels: the API
+    /// differ reads a changed label set as the old method being removed.
+    public var onOtherAppClick = false
+    /// ⌘W typed in the shell, so only while it is key. ⌘W in another window of this
+    /// app stays that window's. Default `false`.
+    public var onCommandW = false
+    /// The title bar's close button, and `performClose`. AppKit closes the panel by
+    /// itself and tells no one, so a host that ends with its shell outlives it; with
+    /// this on, `dismiss` decides. For a `ShellPanel` whose delegate does not
+    /// implement `windowShouldClose`. Default `false`.
+    public var onCloseButton = false
+
     // `nonisolated(unsafe)`: read in the nonisolated `deinit` via `removeMonitorSafely`
     // (the transient combo/menu monitors use this same pattern); dead in the owner by
     // then, so no real concurrent access.
     nonisolated(unsafe) private var keyMon: Any?
     nonisolated(unsafe) private var clickMon: Any?
+    nonisolated(unsafe) private var otherAppClickMon: Any?
     private weak var panel: NSWindow?
 
     public init() {}
@@ -332,10 +362,15 @@ public final class ShellDismissMonitor {
                       dismiss: @escaping @MainActor () -> Void) {
         stop()
         self.panel = panel
-        if onEscape {
-            keyMon = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { ev in
-                if ev.keyCode == 53 { dismiss(); return nil }   // 53 = Escape; swallow it
-                return ev
+        let onCommandW = onCommandW
+        if onEscape || onCommandW {
+            keyMon = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
+                guard let self else { return ev }
+                let closes = (onEscape && ev.keyCode == 53)   // 53 = Escape
+                    || (onCommandW && ev.window === self.panel && Self.isCommandW(ev))
+                guard closes else { return ev }
+                dismiss()
+                return nil                                    // swallow it
             }
         }
         if onOutsideClick {
@@ -346,18 +381,41 @@ public final class ShellDismissMonitor {
                     return ev                                   // never swallow the click
                 }
         }
+        if onOtherAppClick {
+            // A global monitor sees only the events that go to other apps.
+            otherAppClickMon = NSEvent.addGlobalMonitorForEvents(
+                matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in dismiss() }
+        }
+        if onCloseButton {
+            assert(panel is ShellPanel, "onCloseButton needs a panel from makeWindowShell")
+            // A monitor dropped without `stop()` leaves the panel closing as usual.
+            (panel as? ShellPanel)?.shouldClose = { [weak self] in
+                guard self != nil else { return true }
+                dismiss()
+                return false
+            }
+        }
+    }
+
+    private static func isCommandW(_ ev: NSEvent) -> Bool {
+        ev.modifierFlags.intersection([.command, .shift, .option, .control]) == .command
+            && ev.charactersIgnoringModifiers?.lowercased() == "w"
     }
 
     public func stop() {
         if let keyMon { NSEvent.removeMonitor(keyMon) }
         if let clickMon { NSEvent.removeMonitor(clickMon) }
+        if let otherAppClickMon { NSEvent.removeMonitor(otherAppClickMon) }
+        (panel as? ShellPanel)?.shouldClose = nil
         keyMon = nil
         clickMon = nil
+        otherAppClickMon = nil
         panel = nil
     }
 
     deinit {
         removeMonitorSafely(keyMon)
         removeMonitorSafely(clickMon)
+        removeMonitorSafely(otherAppClickMon)
     }
 }
