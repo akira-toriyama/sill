@@ -44,6 +44,8 @@ let package = Package(
         .library(name: "LogKit", targets: ["LogKit"]),
         .library(name: "FileWatch", targets: ["FileWatch"]),
         .library(name: "DaemonKit", targets: ["DaemonKit"]),
+        .library(name: "Glob", targets: ["Glob"]),
+        .library(name: "ScreenCoords", targets: ["ScreenCoords"]),
         .library(name: "Gesture", targets: ["Gesture"]),
         .library(name: "ListCore", targets: ["ListCore"]),
         .library(name: "GridCore", targets: ["GridCore"]),
@@ -142,6 +144,15 @@ let package = Package(
         // CLIKit for the client verbs' `Outcome`, so "no daemon running" and
         // its exit 3 are written once.
         .target(name: "DaemonKit", dependencies: ["CLIKit"]),
+
+        // Pure `*` / `?` match for the family's filters on bundle ids, window
+        // titles and input sources. Standard library only.
+        .target(name: "Glob"),
+
+        // Pure conversion between CG (y down) and AppKit (y up) global screen
+        // coordinates, for points and rects. Foundation only: the caller passes
+        // the primary screen's height, so a `*Core` can link it.
+        .target(name: "ScreenCoords"),
 
         // Pure, Sendable, AppKit-free GESTURE RECOGNITION — wand's mouse-
         // stroke recogniser, generalised. Turns timestamped points into a
@@ -279,6 +290,8 @@ let package = Package(
         .testTarget(name: "LogKitTests", dependencies: ["LogKit"]),
         .testTarget(name: "FileWatchTests", dependencies: ["FileWatch"]),
         .testTarget(name: "DaemonKitTests", dependencies: ["DaemonKit", "CLIKit"]),
+        .testTarget(name: "GlobTests", dependencies: ["Glob"]),
+        .testTarget(name: "ScreenCoordsTests", dependencies: ["ScreenCoords"]),
         .testTarget(name: "GestureTests", dependencies: ["Gesture"]),
         .testTarget(name: "ListCoreTests", dependencies: ["ListCore"]),
         .testTarget(name: "GridCoreTests", dependencies: ["GridCore"]),
