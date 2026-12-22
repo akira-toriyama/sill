@@ -273,7 +273,7 @@ let package = Package(
         .testTarget(name: "EffectsTests", dependencies: ["Effects", "Palette", "PixelArt"]),
         .testTarget(name: "MotionTests", dependencies: ["Motion"]),
         .testTarget(name: "ConfigSchemaTests",
-                    dependencies: ["ConfigSchema",
+                    dependencies: ["ConfigSchema", "Palette",
                                    .product(name: "Toml", package: "swift-toml-edit")]),
         .testTarget(name: "CLIKitTests", dependencies: ["CLIKit"]),
         .testTarget(name: "LogKitTests", dependencies: ["LogKit"]),

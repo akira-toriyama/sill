@@ -306,6 +306,25 @@ final class ValidatorTests: XCTestCase {
         XCTAssertEqual(permissive.validate(doc), [], "a permissive object accepts arbitrary keys")
     }
 
+    /// `nan` compares false to both bounds, and an `inf` with no bound on its side
+    /// passes them, so the range check reports neither. An out-of-range number that
+    /// does not fit an `Int` must not trap while its message is built.
+    func testExtremeNumbersAreReported() throws {
+        let d = SchemaDescriptor(title: "n", sections: [
+            SchemaSection("s", .table(ObjectShape(fields: [
+                SchemaField("bounded", .number, doc: "", minimum: 0, maximum: 1),
+                SchemaField("open", .number, doc: ""),
+            ])), doc: ""),
+        ])
+        XCTAssertEqual(d.validate(try Toml.parse("[s]\nbounded = 0.5\nopen = 1e300")), [])
+        for value in ["nan", "inf", "-inf"] {
+            let errs = d.validate(try Toml.parse("[s]\nbounded = \(value)\nopen = \(value)"))
+            XCTAssertEqual(Set(errs.map(\.pathString)), ["s.bounded", "s.open"], value)
+        }
+        XCTAssertEqual(d.validate(try Toml.parse("[s]\nbounded = 1e300")).map(\.message),
+                       ["s.bounded: must be ≤ 1 (got 1e+300)"], "too large for an Int")
+    }
+
     func testValidatorReportsAllViolationsNotJustFirst() throws {
         let errs = try validate("""
         [[bindings]]
