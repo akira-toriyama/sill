@@ -220,12 +220,14 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             Color.clear.overlay(Rectangle().fill(Color(nsColor: palette.border)).frame(height: 1))
         case let .sectionHeader(subtitle, _):
             HStack(spacing: 0) {
+                // SwiftUI marks a Section header's FIRST accessible element as the
+                // heading: an unlabelled picture there would take it from the title.
                 if isCollapsibleHeader {
-                    disclosureCaret
+                    disclosureCaret.accessibilityHidden(true)
                     Color.clear.frame(width: metrics.disclosureGap)
                 }
                 if item.image != nil {
-                    headerGlyph(hasSubtitle: subtitle != nil)
+                    headerGlyph(hasSubtitle: subtitle != nil).accessibilityHidden(true)
                     Color.clear.frame(width: metrics.gapImageToText)
                 }
                 headerContent(subtitle: subtitle)
@@ -378,7 +380,6 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             // still ENDS in the right orientation — the state is conveyed, the
             // travel between the two states is not.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isCollapsed)
-            .accessibilityHidden(true)     // see `headerGlyph`
     }
 
     /// A section header's KIND glyph (facet: funnel = matched / tray =
@@ -387,27 +388,20 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     /// host declaring a header glyph got silence (the design doc's §4.3 gap).
     /// Templates tint to the header's own title ink (emphasis included);
     /// nothing reserves a column — a glyphless header is untouched.
-    ///
-    /// Hidden from accessibility, like the caret: SwiftUI marks the FIRST
-    /// accessible element of a `Section` header as its heading, so an unlabelled
-    /// picture in front of the title takes the heading and VoiceOver reads no name.
     @ViewBuilder private func headerGlyph(hasSubtitle: Bool) -> some View {
         if let image = item.image {
             let side = image.isTemplate ? metrics.iconGlyph : metrics.imageBox
-            Group {
-                if image.isTemplate {
-                    let ink: NSColor = item.isEmphasized ? palette.primary
-                        : (hasSubtitle ? palette.foreground : palette.muted)
-                    Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
-                        .frame(width: side, height: side)
-                        .foregroundColor(Color(nsColor: ink))
-                } else {
-                    Image(nsImage: image).renderingMode(.original).interpolation(.high)
-                        .resizable().scaledToFit()
-                        .frame(width: side, height: side)
-                }
+            if image.isTemplate {
+                let ink: NSColor = item.isEmphasized ? palette.primary
+                    : (hasSubtitle ? palette.foreground : palette.muted)
+                Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: side, height: side)
+                    .foregroundColor(Color(nsColor: ink))
+            } else {
+                Image(nsImage: image).renderingMode(.original).interpolation(.high)
+                    .resizable().scaledToFit()
+                    .frame(width: side, height: side)
             }
-            .accessibilityHidden(true)
         }
     }
 
