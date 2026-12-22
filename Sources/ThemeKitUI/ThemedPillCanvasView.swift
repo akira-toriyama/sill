@@ -161,7 +161,7 @@ public struct ThemedPillCanvasView: View {
         for pill in pills where pill.opacity > 0 {
             let kind = PillLogic.resolvedShape(shape, label: pill.label)
             let frame = frame(of: pill, kind: kind, look: look)
-            all.addPath(PillLook.outline(kind).path(in: frame),
+            all.addPath(look.outline(kind).path(in: frame),
                         transform: motion(of: pill, about: frame))
         }
         return all
@@ -208,9 +208,9 @@ public struct ThemedPillCanvasView: View {
     private func draw(_ pill: Pill, kind: ThemedPillView.Shape, frame: CGRect,
                       look: PillLook, now: Double, in ctx: GraphicsContext) {
         if kind != .underline {
-            let outline = PillLook.outline(kind).path(in: frame)
-            ctx.fill(outline, with: .color(look.surface))
-            if pill.state == .miss { ctx.fill(outline, with: .color(look.missWash)) }
+            let outline = look.outline(kind).path(in: frame)
+            ctx.fill(outline, with: .color(look.surface(pill.state)))
+            if let wash = look.wash(pill.state) { ctx.fill(outline, with: .color(wash)) }
         }
         if look.labelAboveRim {
             drawEdge(pill, kind: kind, frame: frame, look: look, now: now, in: ctx)
@@ -220,7 +220,7 @@ public struct ThemedPillCanvasView: View {
             drawEdge(pill, kind: kind, frame: frame, look: look, now: now, in: ctx)
         }
         if let badge = pill.badge {
-            let pad = PillLook.badgePadding, offset = PillLook.badgeOffset
+            let pad = PillLook.badgePadding, offset = look.badgeOffset
             ctx.draw(look.badge(badge),
                      at: CGPoint(x: frame.maxX - pad.width + offset.width,
                                  y: frame.minY + pad.height + offset.height),
@@ -233,14 +233,15 @@ public struct ThemedPillCanvasView: View {
     /// against 1.6 ms for 200 labels (measured 2026-12-22).
     private func drawLabel(_ pill: Pill, kind: ThemedPillView.Shape, frame: CGRect,
                            look: PillLook, in ctx: GraphicsContext) {
-        let pad = PillLook.padding(kind)
+        let pad = look.padding(kind)
+        let middle = (frame.minY + pad.top + frame.maxY - pad.bottom) / 2
         let parts = look.labelParts(pill.label, typedCount: pill.typedCount, state: pill.state)
         for (i, part) in parts.enumerated() {
             // The second part starts where the whole label puts it, kerning included.
             let dx = i == 0 ? 0 : look.textWidth(pill.label) - look.textWidth(part.text)
             ctx.draw(Text(verbatim: part.text).font(look.labelFont).foregroundColor(part.color),
-                     at: CGPoint(x: frame.minX + pad.width + dx, y: frame.minY + pad.height),
-                     anchor: .topLeading)
+                     at: CGPoint(x: frame.minX + pad.leading + dx, y: middle),
+                     anchor: .leading)
         }
     }
 
@@ -253,7 +254,7 @@ public struct ThemedPillCanvasView: View {
                 path = HBarShape().path(in: barFrame(frame, height: PillLook.rimBarHeight)
                     .insetBy(dx: inset, dy: inset))
             } else {
-                path = PillLook.outline(kind).path(in: frame.insetBy(dx: inset, dy: inset))
+                path = look.outline(kind).path(in: frame.insetBy(dx: inset, dy: inset))
             }
             let width = Double(look.rimWidth)
             let rim = resolveBorder(spec: pill.borderEffect, baseWidth: width,
@@ -267,7 +268,7 @@ public struct ThemedPillCanvasView: View {
                      with: .color(look.bar(pill.state)))
         } else {
             let border = look.border(pill.state)
-            let outline = PillLook.outline(kind).path(in: frame)
+            let outline = look.outline(kind).path(in: frame)
             var ctx = ctx
             if let glow = border.glow {
                 ctx.addFilter(.shadow(color: glow.color, radius: glow.radius))

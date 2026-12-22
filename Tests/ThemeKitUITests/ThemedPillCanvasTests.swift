@@ -22,6 +22,17 @@ final class ThemedPillCanvasTests: XCTestCase {
     private var dracula: ResolvedPalette { themes[0] }
     private let shapes: [ThemedPillView.Shape] = [.pill, .square, .circle, .underline, .tag]
 
+    /// The pill of perch's `docs/capabilities.md`, §3.
+    private func perch(fontSize: CGFloat = 15) -> PillStyle {
+        var style = PillStyle(fontSize: fontSize)
+        style.padding = EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12)
+        style.fitsFontBox = true
+        style.cornerRadius = 10
+        style.missAlpha = 0.55
+        style.badgeOffset = .zero
+        return style
+    }
+
     // MARK: Geometry
 
     func testTheThemesCoverEveryFontKind() {
@@ -30,19 +41,65 @@ final class ThemedPillCanvasTests: XCTestCase {
 
     func testFrameMatchesTheViewsOwnSize() {
         for (i, palette) in themes.enumerated() {
-            for size in [nil, 8, 20.5, 32] as [CGFloat?] {
+            for style in [PillStyle(), PillStyle(fontSize: 8), PillStyle(fontSize: 20.5), PillStyle(fontSize: 32),
+                          perch(fontSize: 8), perch(), perch(fontSize: 32)] {
                 for label in ["A", "GH", "WM", "AVB"] {
                     for shape in shapes {
-                        let style = PillStyle(fontSize: size)
                         var view = ThemedPillView(palette: palette, label: label, shape: shape)
                         view.style = style
                         let host = NSHostingView(rootView: view.environment(\.displayScale, 1))
                         let frame = ThemedPillCanvasView.frame(of: Pill(label: label, position: .zero),
                                                                shape: shape, style: style, palette: palette)
                         XCTAssertEqual(frame.size, host.fittingSize,
-                                       "theme \(i), \(label) as \(shape) at \(size ?? 0) pt")
+                                       "theme \(i), \(label) as \(shape), \(style)")
                     }
                 }
+            }
+        }
+    }
+
+    /// The expected size is computed as perch's `OverlayCanvas.pillRect` does it.
+    func testPerchsStyleGivesPerchsSize() {
+        for (i, palette) in themes.enumerated() {
+            for size in [8, 15, 20.5, 32] as [CGFloat] {
+                let font: NSFont
+                switch palette.font {
+                case .mono:           font = .monospacedSystemFont(ofSize: size, weight: .semibold)
+                case .system, .menu:  font = .systemFont(ofSize: size, weight: .semibold)
+                // `ThemedPillView` draws a rounded label in the regular weight, perch in semibold.
+                case .rounded:        font = palette.uiFont(size)
+                }
+                for label in ["A", "GH", "WM"] {
+                    let text = (label as NSString).size(withAttributes: [.font: font]).width
+                    XCTAssertEqual(
+                        ThemedPillCanvasView.frame(of: Pill(label: label, position: .zero),
+                                                   style: perch(fontSize: size), palette: palette).size,
+                        CGSize(width: text.rounded(.up) + 24,
+                               height: font.boundingRectForFont.height.rounded(.up) + 18),
+                        "theme \(i), \(label) at \(size) pt")
+                }
+            }
+        }
+        // §3 gives these numbers: at 15 pt SF Mono has a 23 pt box and a 19 pt line.
+        let pill = Pill(label: "GH", position: .zero)
+        XCTAssertEqual(ThemedPillCanvasView.frame(of: pill, style: perch(), palette: dracula).height, 23 + 18)
+        XCTAssertEqual(ThemedPillCanvasView.frame(of: pill, style: PillStyle(fontSize: 15), palette: dracula).height, 19 + 8)
+    }
+
+    func testCornerRadiusRoundsThePillAndTheTagsBody() {
+        var tag = perch()
+        tag.padding?.leading += 6   // the tag's point, which perch draws outside the pill
+        for (shape, style, point) in [(ThemedPillView.Shape.pill, perch(), CGFloat(0)), (.tag, tag, 6)] {
+            let pill = Pill(label: "GH", position: .zero)
+            let frame = ThemedPillCanvasView.frame(of: pill, shape: shape, style: style, palette: dracula)
+            let body = CGRect(x: point, y: 0, width: frame.width - point, height: frame.height)
+            XCTAssertEqual(body.size, ThemedPillCanvasView.frame(of: pill, style: perch(), palette: dracula).size)
+            let outline = ThemedPillCanvasView.outline(of: [pill], shape: shape, style: style, palette: dracula).cgPath
+            // An arc of 10 pt passes 2.93 pt from each side; a capsule is 6 pt away there.
+            for (x, y) in [(1.0, 1.0), (-1, 1), (1, -1), (-1, -1)] {
+                let corner = CGPoint(x: x > 0 ? body.minX : body.maxX, y: y > 0 ? body.minY : body.maxY)
+                XCTAssertTrue(outline.contains(CGPoint(x: corner.x + 3.2 * x, y: corner.y + 3.2 * y)), "\(shape)")
+                XCTAssertFalse(outline.contains(CGPoint(x: corner.x + 2.6 * x, y: corner.y + 2.6 * y)), "\(shape)")
             }
         }
     }
@@ -164,8 +221,40 @@ final class ThemedPillCanvasTests: XCTestCase {
         return Double(sum) / Double(n)
     }
 
-    func testCanvasDrawsThePillThatTheViewDraws() throws {
+    /// The bounds of the pixels that differ visibly, `nil` for none.
+    private func changed(_ a: Raster, _ b: Raster) -> CGRect? {
+        var box: CGRect?
+        for y in 0..<a.h {
+            for x in 0..<a.w {
+                let p = a.at(x, y), q = b.at(x, y)
+                guard max(abs(p.r - q.r), abs(p.g - q.g), abs(p.b - q.b)) > 40 else { continue }
+                let pixel = CGRect(x: x, y: y, width: 1, height: 1)
+                box = box?.union(pixel) ?? pixel
+            }
+        }
+        return box
+    }
+
+    /// The same pill drawn by the view and by the canvas, its top-left at (20, 20).
+    private func rasters(_ label: String, shape: ThemedPillView.Shape = .pill, state: ThemedPillView.State = .idle,
+                         badge: String? = nil, effect: EffectSpec? = nil, style: PillStyle,
+                         elevated: Bool = true, palette: ResolvedPalette) throws
+        -> (frame: CGRect, view: Raster, canvas: Raster) {
         let origin = CGPoint(x: 20, y: 20)
+        var view = ThemedPillView(palette: palette, label: label, shape: shape, state: state, typedCount: 1,
+                                  badge: badge, surfaceAlpha: 0.7, elevated: elevated,
+                                  borderEffect: effect, previewFrozen: true)
+        view.style = style
+        let pill = Pill(label: label, position: origin, typedCount: 1, state: state, badge: badge,
+                        borderEffect: effect)
+        let canvas = ThemedPillCanvasView(palette: palette, pills: [pill], shape: shape, style: style,
+                                          surfaceAlpha: 0.7, elevated: elevated, previewFrozen: true)
+        let frame = ThemedPillCanvasView.frame(of: pill, shape: shape, style: style, palette: palette)
+        let size = CGSize(width: frame.maxX + 20, height: frame.maxY + 20)
+        return (frame, try raster(view.offset(x: origin.x, y: origin.y), size), try raster(canvas, size))
+    }
+
+    func testCanvasDrawsThePillThatTheViewDraws() throws {
         for (i, palette) in themes.enumerated() {
             for shape in shapes {
                 // A circle sits on half a point under an odd-width frame, where the
@@ -173,21 +262,57 @@ final class ThemedPillCanvasTests: XCTestCase {
                 if shape == .circle, i != 3 { continue }
                 for state in [ThemedPillView.State.idle, .matched, .miss] {
                     for effect in [nil, EffectSpec.neon] {
-                        let label = shape == .circle ? "A" : "AVB"
-                        let view = ThemedPillView(palette: palette, label: label, shape: shape, state: state,
-                                                  typedCount: 1, badge: "⌘", surfaceAlpha: 0.7,
-                                                  borderEffect: effect, previewFrozen: true)
-                        let pill = Pill(label: label, position: origin, typedCount: 1, state: state,
-                                        badge: "⌘", borderEffect: effect)
-                        let frame = ThemedPillCanvasView.frame(of: pill, shape: shape, palette: palette)
-                        let size = CGSize(width: frame.maxX + 20, height: frame.maxY + 20)
-                        let a = try raster(view.offset(x: origin.x, y: origin.y), size)
-                        let b = try raster(ThemedPillCanvasView(palette: palette, pills: [pill], shape: shape,
-                                                                surfaceAlpha: 0.7, previewFrozen: true), size)
-                        // The most measured is 1.0, on a capsule's edge.
-                        XCTAssertLessThan(difference(a, b, in: frame), 1.5, "theme \(i), \(shape), \(state), \(effect == nil ? "static" : "neon")")
+                        for (name, style) in [("sill", PillStyle()), ("perch", perch())] {
+                            let (frame, a, b) = try rasters(shape == .circle ? "A" : "AVB", shape: shape, state: state,
+                                                            badge: "⌘", effect: effect, style: style, palette: palette)
+                            // The most measured is 1.0, on a capsule's edge.
+                            XCTAssertLessThan(difference(a, b, in: frame), 1.5, "theme \(i), \(shape), \(state), \(effect == nil ? "static" : "neon"), \(name)")
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    func testMissAlphaReplacesTheSurface() throws {
+        let error = try XCTUnwrap(dracula.error.usingColorSpace(.sRGB))
+        for alpha in [0.55, 0.85] {
+            var style = perch()
+            style.missAlpha = alpha
+            let (frame, view, canvas) = try rasters("GH", state: .miss, style: style, elevated: false, palette: dracula)
+            for (name, r) in [("view", view), ("canvas", canvas)] {
+                // Between the border and the label.
+                let p = r.at(Int(frame.midX), Int(frame.minY) + 5)
+                for (channel, value) in [(p.r, error.redComponent), (p.g, error.greenComponent),
+                                         (p.b, error.blueComponent)] {
+                    let expected = 255 * (alpha * Double(value) + (1 - alpha) * 0.4)
+                    XCTAssertEqual(Double(channel), expected, accuracy: 2, "\(name) at \(alpha)")
+                }
+            }
+        }
+    }
+
+    func testBadgeOffsetPlacesTheBadge() throws {
+        for (offset, inside) in [(CGSize.zero, true), (PillStyle().badgeOffset, false)] {
+            var style = perch()
+            style.badgeOffset = offset
+            let bare = try rasters("GH", style: style, palette: dracula)
+            let badged = try rasters("GH", badge: "⌘", style: style, palette: dracula)
+            for (name, a, b) in [("view", bare.view, badged.view), ("canvas", bare.canvas, badged.canvas)] {
+                let ink = try XCTUnwrap(changed(a, b))
+                XCTAssertEqual(bare.frame.contains(ink), inside, "\(name): the badge at \(ink) in \(bare.frame)")
+                XCTAssertEqual(ink.maxX, bare.frame.maxX - 3 + offset.width, accuracy: 1.5, name)
+            }
+        }
+    }
+
+    func testAPillThatIsNotElevatedHasNoShadow() throws {
+        for elevated in [true, false] {
+            let (frame, view, canvas) = try rasters("GH", style: perch(), elevated: elevated, palette: dracula)
+            for (name, r) in [("view", view), ("canvas", canvas)] {
+                // Past the border, which reaches half a point out.
+                let outside = [r.at(Int(frame.midX), Int(frame.minY) - 3), r.at(Int(frame.midX), Int(frame.maxY) + 2)]
+                XCTAssertEqual(outside.allSatisfy { $0 == (102, 102, 102) }, !elevated, name)
             }
         }
     }
