@@ -37,8 +37,9 @@ struct BackdropMaterial<S: Shape>: NSViewRepresentable {
 
 /// The effect view, cut to an outline that follows its size.
 ///
-/// `maskImage` is the only thing that cuts a behind-window blur: the window server
-/// draws it, and a layer's corner radius or mask leaves a faint square edge.
+/// The cut is `maskImage`, not the layer's corner radius: the window server draws a
+/// behind-window blur, and with the radius alone facet's panel showed a faint
+/// square edge.
 final class BackdropMaterialNSView: NSVisualEffectView {
     /// The outline for a given bounds, in SwiftUI's space (top-left origin, +y down).
     var outline: ((CGRect) -> CGPath)? { didSet { cut() } }

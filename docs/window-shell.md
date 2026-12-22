@@ -93,7 +93,9 @@ TreeContent()
     .themedBackdrop(palette, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 ```
 
-The blur is cut to the shape, any `Shape`, and the cut follows a resize. An app that
+The blur is cut to the shape, any `Shape`, and the cut follows a resize
+(`ThemedBackdropMaterialTests`). The window's shadow follows the same outline (seen
+in prism, macOS 26 VM, 2026-12-22). An app that
 wants a material its theme does not carry puts it in the palette:
 `palette.with(background: .some(nil), vibrancyMaterial: .some(.hudWindow))`. The other
 fills (`.solid`, `.scrim`, `.clear`) never blur.
