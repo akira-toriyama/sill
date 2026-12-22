@@ -23,7 +23,8 @@ struct MarkdownTextView: NSViewRepresentable {
         textStorage.addLayoutManager(layoutManager)
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
-        container.lineFragmentPadding = 0
+        // `lineFragmentPadding` stays at AppKit's 5: the pill outset (3) and the half point
+        // by which AppKit shifts a table reach past the text, and the view clips there.
         layoutManager.addTextContainer(container)
 
         let textView = SelectableTextView(frame: .zero, textContainer: container)
