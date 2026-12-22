@@ -1,9 +1,10 @@
 # sill — api-guard breakage allow-list.
 #
-# Each line is a REGEX matched against a `swift package
-# diagnose-api-breaking-changes` breakage description. An entry here means "this
-# removal is not a break for consumers" — it does NOT mean "we decided to ship a
-# break quietly". If a consumer could notice, rate the commit :boom: instead.
+# Each line is the exact text of a breakage that `swift package
+# diagnose-api-breaking-changes` reports, without the 💔. An entry here means
+# "this removal is not a break for consumers" — it does NOT mean "we decided to
+# ship a break quietly". If a consumer could notice, rate the commit :boom:
+# instead.
 #
 # rationale: (required marker — api-guard.sh refuses to run without it, so an
 # allow-list can never silently become a rubber stamp.) Every entry below must
