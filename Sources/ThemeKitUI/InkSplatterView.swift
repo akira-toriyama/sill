@@ -4,7 +4,7 @@
 // GENERAL by design: colours, the stamp `center`/`size` (bounds-relative
 // closures), `seed`, `duration` and loop cadence are inputs — an app stamps a
 // splat wherever a shot lands (wand decal). prism passes its showcase data and
-// gets the same pixels. `frozen` (0…1 of `duration`) freezes one held frame;
+// gets the same pixels. `frozen` (a `FrozenFrame`) holds one frame;
 // when frozen without an explicit `seed` a stable default keeps it deterministic
 // (prism's old fixed-seed capture).
 //
@@ -13,7 +13,7 @@
 // deterministic per-cadence seed (golden-ratio mix), so a new splat rolls each
 // cadence and is stable within it, with NO state mutation during render (the
 // f(now)/replayable contract). Frozen mode: no TimelineView — one static Canvas
-// frame with the stable seed and the frozen fraction.
+// frame with the stable seed, at the frozen clock value.
 
 import SwiftUI
 import Effects
@@ -32,8 +32,8 @@ public struct InkSplatterView: View {
     public var duration: TimeInterval
     /// nil = stamp ONCE; non-nil = re-stamp every `loopPeriod` seconds.
     public var loopPeriod: Double?
-    /// nil = live; non-nil = freeze ONE frame at that fraction (0…1) of `duration`.
-    public var frozen: Double?
+    /// nil = live; non-nil = hold that ONE frame. A fraction is a share of `duration`.
+    public var frozen: FrozenFrame?
 
     /// Stable seed used when a frozen view was given no explicit `seed`, so a
     /// capture is always deterministic (matches prism's old fixed-seed freeze).
@@ -43,7 +43,7 @@ public struct InkSplatterView: View {
                 seed: UInt64? = nil,
                 duration: TimeInterval = 1.4,
                 loopPeriod: Double? = nil,
-                frozen: Double? = nil,
+                frozen: FrozenFrame? = nil,
                 center: @escaping (CGRect) -> CGPoint = { CGPoint(x: $0.midX, y: $0.midY) },
                 size: @escaping (CGRect) -> Double = { Double(min($0.width, $0.height)) * 0.78 }) {
         self.colors = colors
@@ -63,9 +63,8 @@ public struct InkSplatterView: View {
     /// The frame to hold, if any. An explicit `frozen:` still wins: an app that
     /// asked for a specific frame gets it, and Reduce Motion only supplies one
     /// when the caller supplied none.
-    private var stillFrame: Double? {
-        // This view's `frozen:` is a FRACTION (0…1) of `duration`.
-        frozen ?? (reduceMotion ? ReduceMotionStill.fraction : nil)
+    private var stillFrame: FrozenFrame? {
+        frozen ?? (reduceMotion ? ReduceMotionStill.burst : nil)
     }
 
     public var body: some View {
@@ -77,7 +76,7 @@ public struct InkSplatterView: View {
                 let shape = rollSplatter(at: c, size: sz, colors: colors,
                                          seed: seed ?? InkSplatterView.frozenSeedDefault,
                                          now: 0, duration: duration)
-                let frozenNow = max(0, min(1, f)) * duration
+                let frozenNow = f.clock(run: duration)
                 drawSplat(shape, now: frozenNow, into: &ctx)
             }
         } else {

@@ -3,15 +3,12 @@
 // Replaces the #17a AppKit-backed bridge with a pure SwiftUI `View`.
 // Rendering pipeline: `pixelImage(_:color:)` (Task 2) builds a
 // 1px/cell CGImage with `.interpolation(.none)`, which `.resizable().frame(…)`
-// scales up without any blurring. Same public API as before:
-//   • `frames`, `hz`, `cell`, `color`, `frozen` — identical stored properties.
-//   • Both inits preserved verbatim.
-//   • Intrinsic size: `pixelSize(cell:)` of the first frame, expressed via
-//     `.frame(width:height:)` on the Image — same footprint that prism relies on.
+// scales up without any blurring. Intrinsic size: the sprite's `pixelSize(cell:)`,
+// expressed via `.frame(width:height:)` on the Image.
 //
 // Three render branches (NO @State write during render — that's forbidden):
 //   1. Single frame (`frames.count == 1`): static Image — no TimelineView.
-//   2. Frozen (`frozen != nil`): static Image at `now = frozen!`.
+//   2. Frozen (`frozen != nil`): static Image at the frozen clock value.
 //   3. Live animation: `TimelineView(.animation)`; clock is birth-relative
 //      (`now = context.date.timeIntervalSince(start)` where `start` is a `@State`
 //      default set exactly once at init — reading it during render is fine).
@@ -24,17 +21,18 @@ import Motion
 public struct PixelSpriteView: View {
     /// The animation frames; a single-element array is a static sprite.
     public var frames: [PixelSprite]
-    /// Frame-swap rate (ignored when `frames.count == 1`).
+    /// Passes through `frames` per second (ignored when `frames.count == 1`).
     public var hz: Double
     /// One sprite cell's size in points.
     public var cell: CGFloat
     /// Override tint (nil = the sprite's intrinsic cell colours).
     public var color: UInt32?
-    /// nil = live; non-nil = freeze at that absolute clock value (seconds).
-    public var frozen: Double?
+    /// nil = live; non-nil = hold that frame. A fraction is a share of one pass
+    /// through `frames`.
+    public var frozen: FrozenFrame?
 
     public init(frames: [PixelSprite], hz: Double = CanonicalSprite.waddleHz,
-                cell: CGFloat, color: UInt32? = nil, frozen: Double? = nil) {
+                cell: CGFloat, color: UInt32? = nil, frozen: FrozenFrame? = nil) {
         self.frames = frames
         self.hz = hz
         self.cell = cell
@@ -60,10 +58,12 @@ public struct PixelSpriteView: View {
     /// The frame to hold, if any. An explicit `frozen:` still wins: an app that
     /// asked for a specific frame gets it, and Reduce Motion only supplies one
     /// when the caller supplied none.
-    private var stillFrame: Double? {
-        // This view's `frozen:` is an ABSOLUTE clock value in seconds.
-        frozen ?? (reduceMotion ? ReduceMotionStill.clock : nil)
+    private var stillFrame: FrozenFrame? {
+        frozen ?? (reduceMotion ? ReduceMotionStill.loop : nil)
     }
+
+    /// Seconds one pass through `frames` takes.
+    private var passSeconds: TimeInterval { hz > 0 ? 1 / hz : 0 }
 
     public var body: some View {
         if frames.isEmpty {
@@ -72,7 +72,8 @@ public struct PixelSpriteView: View {
         } else if frames.count == 1 {
             spriteImage(frames[0])
         } else if let f = stillFrame {
-            spriteImage(ThemedTransition.frameStep(now: f, hz: hz, frames: frames))
+            spriteImage(ThemedTransition.frameStep(now: f.clock(run: passSeconds),
+                                                   hz: hz, frames: frames))
         } else {
             // `context.date.timeIntervalSince(start)` gives seconds elapsed since
             // this view was born; `start` is read (never written) here.

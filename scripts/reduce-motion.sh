@@ -157,10 +157,10 @@ if [ -n "$new" ]; then
 
       @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  The six effect views already have the mechanism — their `frozen: Double?`
+  The four effect views already have the mechanism — their `frozen: FrozenFrame?`
   branch renders one static frame — so honouring it is `frozen ?? (reduceMotion
-  ? ReduceMotionStill.clock : nil)` (`.fraction` where `frozen:` is a fraction),
-  not new rendering code. A view that paints a Canvas from a clock gets all of
+  ? ReduceMotionStill.loop : nil)` (`.burst` for an effect that ends), not new
+  rendering code. A view that paints a Canvas from a clock gets all of
   it from StillableCanvas.
 
   An AppKit type reads it live, because the user can flip it while the app runs:

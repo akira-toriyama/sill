@@ -32,8 +32,8 @@ private func splatHex(_ c: NSColor) -> UInt32 {
 }
 
 /// `PRISM_PARTICLE_T` (0…1) freezes a deterministic splatter frame.
-private let splatterFreezeT: Double? =
-    ProcessInfo.processInfo.environment["PRISM_PARTICLE_T"].flatMap(Double.init)
+private let splatterFreeze: FrozenFrame? =
+    ProcessInfo.processInfo.environment["PRISM_PARTICLE_T"].flatMap(Double.init).map(FrozenFrame.fraction)
 
 // MARK: - The showcase mock (wired into Gallery's `.particles` family)
 
@@ -60,7 +60,7 @@ struct MockSplatter: View {
                 liveDot
             }
             InkSplatterView(colors: inkColors, duration: 1.4, loopPeriod: 1.4 + 0.4,
-                            frozen: splatterFreezeT)
+                            frozen: splatterFreeze)
                 .frame(height: 150 * uiScale)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 7)
