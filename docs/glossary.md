@@ -60,7 +60,7 @@ breaks a consumer even when every symbol in it survives. `Package.swift`,
 that links only it links **zero AppKit**: `Palette`, `CLIKit`, `LogKit`,
 `FileWatch`, `DaemonKit`, `ConfigSchema`, `ListCore`, `GridCore`, `Motion`, `Glob`,
 `ScreenCoords`, `Gesture`, `PixelArt`. Distinguish from
-**AppKit module** — `PaletteKit`, `Effects`, `ThemeKit` (and the SwiftUI fronts
+**AppKit module** — `PaletteKit`, `Effects`, `ColorBridge`, `ThemeKit` (and the SwiftUI fronts
 `ThemeKitUI`, `MarkdownKitUI`, which are `@MainActor` and reach AppKit on the
 floors). The split is enforced by the **dependency graph, not a flag or a
 comment**: an AppKit module must never appear as a dependency of a pure one, and

@@ -8,7 +8,11 @@
 # rationale: (required marker — api-guard.sh refuses to run without it, so an
 # allow-list can never silently become a rubber stamp.) Every entry below must
 # carry its own `# why:` line directly above it.
-#
-# Empty today. That is the correct starting state: sill has removed nothing that
-# consumers cannot see.
 
+# why: `NSColor(_: HexColor)` moved from Effects and PaletteKit, which each
+# declared it, to ColorBridge, which both re-export. A file that imports either
+# one, or both, still compiles: ReExportTests, HexColorPaletteKitOnlyTests and
+# HexColorBridgeTests are those three files, and they are what guards the
+# initializer, because the differ does not look at ColorBridge (it has no
+# product).
+API breakage: constructor NSColor.init(_:) has been removed

@@ -19,6 +19,9 @@
 // and `LinePet`, which moved from this module into `Palette` in 0.6.0
 // (a no-AppKit Core must validate config tokens without linking Effects).
 @_exported import Palette
+// Re-exported: `NSColor(_: HexColor)`, for a consumer that imports Effects and
+// not PaletteKit (halo). ColorBridge.swift says why it is a module of its own.
+@_exported import ColorBridge
 
 // The line-pets are PIXEL sprites: PixelArt supplies the chomp pet's
 // mouth wedge + its swap pattern (`mouthHalfRad` / `chompMouthFrames`), Motion
@@ -459,20 +462,6 @@ public func animatedPalette(theme name: String, at phase: CGFloat) -> AnimatedFr
     let selAlpha = paletteFor(name)?.selection.map { CGFloat($0.alpha) } ?? 0.18
     return AnimatedFrame(primary: primary, secondary: secondary,
                          selection: primary.withAlphaComponent(selAlpha))
-}
-
-// MARK: - HexColor → NSColor bridge
-
-public extension NSColor {
-    /// Materialize a pure `HexColor` (rgb + alpha) as an sRGB `NSColor`.
-    /// Lives HERE — not PaletteKit — so an Effects-only consumer (halo)
-    /// can bridge `parseColorToken` output without linking PaletteKit.
-    /// Deliberately a DISTINCT signature from PaletteKit's
-    /// `NSColor(hex: UInt32)` so importing both modules stays unambiguous.
-    convenience init(_ hex: HexColor) {
-        self.init(srgbRed: CGFloat(hex.r), green: CGFloat(hex.g),
-                  blue: CGFloat(hex.b), alpha: CGFloat(hex.alpha))
-    }
 }
 
 // MARK: - Line-pets (AppKit drawing)
