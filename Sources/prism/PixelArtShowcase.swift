@@ -25,6 +25,7 @@ import ThemeKitUI   // PixelSpriteView, LinePetsView
 /// for a deterministic screenshot; absent it, the bench runs live.
 private let petFreezeNow: Double? =
     ProcessInfo.processInfo.environment["PRISM_PET_T"].flatMap(Double.init)
+private let petFreeze: FrozenFrame? = petFreezeNow.map(FrozenFrame.seconds)
 
 // MARK: - The Pac-Man face (prism-local specimen)
 
@@ -127,7 +128,7 @@ struct MockPixelArt: View {
                 HStack(alignment: .top, spacing: 20 * uiScale) {
                     PixelSpriteView(frames: CanonicalSprite.waddleFrames,
                                     hz: CanonicalSprite.waddleHz, cell: 6 * uiScale,
-                                    frozen: petFreezeNow)
+                                    frozen: petFreeze)
                 }
                 .padding(14 * uiScale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -139,7 +140,7 @@ struct MockPixelArt: View {
                     ForEach([GhostLook.up, .right, .down, .left], id: \.self) { look in
                         PixelSpriteView(frames: CanonicalSprite.ghostFrames(look: look),
                                         hz: CanonicalSprite.waddleHz, cell: 3 * uiScale,
-                                        frozen: petFreezeNow)
+                                        frozen: petFreeze)
                     }
                 }
                 .padding(14 * uiScale)
@@ -152,7 +153,7 @@ struct MockPixelArt: View {
             caption("LinePetsView (ThemeKitUI) — chomp + ghost lap the border at a small scale:")
             panel(96 * uiScale) {
                 LinePetsView(pets: [.chomp, .ghost], inset: 18 * uiScale,
-                             scale: 1.6 * uiScale, speed: 70 * uiScale, frozen: petFreezeNow)
+                             scale: 1.6 * uiScale, speed: 70 * uiScale, frozen: petFreeze)
             }
         }
     }

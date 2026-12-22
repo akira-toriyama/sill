@@ -13,7 +13,7 @@
 // panel whose height follows its content — never changes its lap time, and the
 // pets keep their place on the lap across the resize). prism passes its showcase
 // values (chomp+ghost, scaled by the gallery knob) and gets the same pixels.
-// `frozen` (absolute seconds) freezes one frame.
+// `frozen` (a `FrozenFrame`) holds one frame.
 //
 // COORDINATE / ORIENTATION
 // `linePetPosition(on:distance:)` (Effects) places pets in a NON-flipped
@@ -34,10 +34,9 @@
 //     `GhostLook.facing` (which uses the +y-up convention), so the cardinal is
 //     correct even though the body is drawn in the +y-down canvas.
 //
-// CLOCK: `StillableCanvas` owns it — live, `frozen:` (absolute seconds) and
-// Reduce Motion. Every drawn pixel is a PURE function of `now` (the sprites
-// come from the pure Effects selectors; no randomness) — so NO `@State` is
-// written during render.
+// CLOCK: `StillableCanvas` owns it — live, `frozen:` and Reduce Motion. Every
+// drawn pixel is a PURE function of `now` (the sprites come from the pure
+// Effects selectors; no randomness) — so NO `@State` is written during render.
 
 import SwiftUI
 import Effects
@@ -54,12 +53,12 @@ public struct LinePetsView: View {
     /// One lap per this many seconds, whatever the track's size; nil walks at
     /// `speed`. Set by `init(pets:inset:scale:lapSeconds:frozen:)`.
     public var lapSeconds: CGFloat?
-    /// nil = live; non-nil = freeze at that absolute clock value (seconds).
-    public var frozen: Double?
+    /// nil = live; non-nil = hold that frame. A fraction is a share of one lap.
+    public var frozen: FrozenFrame?
 
     /// Pets walking at a fixed `speed` in points per second.
     public init(pets: [LinePet] = [.chomp, .ghost], inset: CGFloat = 18,
-                scale: CGFloat = 1, speed: CGFloat = 70, frozen: Double? = nil) {
+                scale: CGFloat = 1, speed: CGFloat = 70, frozen: FrozenFrame? = nil) {
         self.pets = pets
         self.inset = inset
         self.scale = scale
@@ -72,7 +71,7 @@ public struct LinePetsView: View {
     /// for a view whose size follows its host (facet's tree panel grows and
     /// shrinks with its rows; halo's ring follows the focused window).
     public init(pets: [LinePet] = [.chomp, .ghost], inset: CGFloat = 18,
-                scale: CGFloat = 1, lapSeconds: CGFloat, frozen: Double? = nil) {
+                scale: CGFloat = 1, lapSeconds: CGFloat, frozen: FrozenFrame? = nil) {
         self.pets = pets
         self.inset = inset
         self.scale = scale
@@ -87,8 +86,16 @@ public struct LinePetsView: View {
         lapSeconds.map { linePetSpeed(around: track, lapSeconds: $0) } ?? speed
     }
 
+    /// Seconds one lap takes in a view of `size`; 0 when nothing walks there.
+    private func lapTime(in size: CGSize) -> TimeInterval {
+        let track = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
+        let speed = walkSpeed(on: track)
+        guard track.width > 0, track.height > 0, speed > 0 else { return 0 }
+        return Double(2 * (track.width + track.height) / speed)
+    }
+
     public var body: some View {
-        StillableCanvas(frozen: frozen) { ctx, size, now in
+        StillableCanvas(frozen: frozen, run: lapTime(in:)) { ctx, size, now in
             paint(into: &ctx, size: size, now: now)
         }
     }

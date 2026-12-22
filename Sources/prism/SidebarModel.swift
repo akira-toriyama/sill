@@ -66,7 +66,7 @@ func sidebarItem(forFamily raw: String) -> SidebarItem? {
 /// `default: EmptyView()` blank-page fallback).
 let wiredMockNames: [String] = [
     "ThemedTextField", "ThemedComboBox",
-    "ThemedButton", "ThemedButtonGroup", "ThemedToolBar", "ThemedChip", "ThemedPill", "ThemedCheckbox", "ThemedFAB",
+    "ThemedButton", "ThemedButtonGroup", "ThemedToolBar", "ThemedChip", "ThemedPill", "ThemedPillCanvas", "ThemedCheckbox", "ThemedFAB",
     "ThemedDivider", "AnimatedBorderView", "ThemedSkeleton", "ThemedTooltip", "ThemedBackdrop", "WindowShell",
     "ThemedListView", "ThemedMenu", "ThemedGrid",
     "ThemedTransition",
