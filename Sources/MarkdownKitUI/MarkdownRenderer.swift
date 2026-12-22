@@ -77,6 +77,14 @@ struct MarkdownRenderer {
         }
         return out
     }
+
+    /// `text` as it is, with no markup read: one run in the attributes that a
+    /// markdown document gives its body, so a host that switches between the two
+    /// keeps the same type.
+    func renderPlain(_ text: String) -> NSAttributedString {
+        NSAttributedString(string: text,
+                           attributes: Visitor(style: style, highlighter: nil).bodyAttrs())
+    }
 }
 
 private struct Visitor: MarkupVisitor {
@@ -94,7 +102,7 @@ private struct Visitor: MarkupVisitor {
         return p
     }
 
-    private func bodyAttrs() -> [NSAttributedString.Key: Any] {
+    fileprivate func bodyAttrs() -> [NSAttributedString.Key: Any] {
         [.font: bodyFont, .foregroundColor: style.foreground, .paragraphStyle: bodyParagraph()]
     }
 

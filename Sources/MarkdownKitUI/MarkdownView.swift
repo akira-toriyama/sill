@@ -28,6 +28,8 @@ public struct MarkdownView: View {
     }
 
     public var body: some View {
-        MarkdownTextView(palette: palette, source: source, style: style, highlighter: highlighter)
+        MarkdownTextView(palette: palette,
+                         content: .markdown(source, highlighter: highlighter),
+                         style: style)
     }
 }

@@ -2,17 +2,21 @@ import SwiftUI
 import AppKit
 import PaletteKit
 
-/// The floor-3 `NSTextView` host: a single TextKit 1 text view that renders the whole
-/// markdown document (built by `MarkdownRenderer`) so selection is continuous and the
-/// `InlineCodePillLayoutManager` can round inline code. Content-sized (no scroll of its
-/// own — a consumer that needs clamping wraps it in a `ScrollView`), so it drops into a
-/// SwiftUI layout like any view. Re-themes by reassigning `palette` (the rendered
-/// attributed string is rebuilt in `updateNSView`).
+/// The floor-3 `NSTextView` host behind `MarkdownView` and `PlainTextView`: a single
+/// TextKit 1 text view that renders the whole text (built by `MarkdownRenderer`) so
+/// selection is continuous and the `InlineCodePillLayoutManager` can round inline code.
+/// Content-sized (no scroll of its own — a consumer that needs clamping wraps it in a
+/// `ScrollView`), so it drops into a SwiftUI layout like any view. Re-themes by
+/// reassigning `palette` (the rendered attributed string is rebuilt in `updateNSView`).
 struct MarkdownTextView: NSViewRepresentable {
+    enum Content {
+        case markdown(String, highlighter: MarkdownHighlighter?)
+        case plain(String)
+    }
+
     var palette: ResolvedPalette
-    var source: String
+    var content: Content
     var style: MarkdownStyle
-    var highlighter: MarkdownHighlighter?
 
     func makeNSView(context: Context) -> NSTextView {
         // Explicit TextKit 1 stack so InlineCodePillLayoutManager's
@@ -59,9 +63,14 @@ struct MarkdownTextView: NSViewRepresentable {
 
     @MainActor
     private func apply(to textView: NSTextView) {
-        let renderer = MarkdownRenderer(style: .init(palette: palette, markdown: style),
-                                        highlighter: highlighter)
-        textView.textStorage?.setAttributedString(renderer.render(source))
+        let rendererStyle = MarkdownRenderer.Style(palette: palette, markdown: style)
+        let rendered = switch content {
+        case .markdown(let source, let highlighter):
+            MarkdownRenderer(style: rendererStyle, highlighter: highlighter).render(source)
+        case .plain(let text):
+            MarkdownRenderer(style: rendererStyle, highlighter: nil).renderPlain(text)
+        }
+        textView.textStorage?.setAttributedString(rendered)
         (textView.layoutManager as? InlineCodePillLayoutManager)?.cornerRadius = style.pillCornerRadius
     }
 }

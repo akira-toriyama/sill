@@ -12,6 +12,30 @@ final class SelectableTextTests: XCTestCase {
 
     private let palette = resolve(.terminal)
 
+    // MARK: - Plain text
+
+    func testPlainTextShowsMarkupAsItIsInTheBodyAttributes() throws {
+        let source = "# not a heading\n- **not** bold, `not` code\n\n| a | b |\n"
+        let textView = try host(PlainTextView(palette: palette, text: source,
+                                              style: MarkdownStyle(baseFontSize: 16))).textView
+        let storage = try XCTUnwrap(textView.textStorage)
+        XCTAssertEqual(storage.string, source)
+
+        var run = NSRange()
+        let attributes = storage.attributes(at: 0, effectiveRange: &run)
+        XCTAssertEqual(run, NSRange(location: 0, length: storage.length), "plain text is one run")
+        XCTAssertEqual(attributes[.font] as? NSFont, .systemFont(ofSize: 16))
+        XCTAssertEqual(attributes[.foregroundColor] as? NSColor, palette.foreground)
+        XCTAssertEqual((attributes[.paragraphStyle] as? NSParagraphStyle)?.lineSpacing,
+                       MarkdownStyle.default.bodyLineSpacing)
+    }
+
+    func testPlainTextIsSelectableButNotEditable() throws {
+        let textView = try host(PlainTextView(palette: palette, text: "alpha")).textView
+        XCTAssertTrue(textView.isSelectable)
+        XCTAssertFalse(textView.isEditable)
+    }
+
     // MARK: - Decorations stay inside the view
 
     /// AppKit draws the pill, the code block, the quote bar and the table rules past the

@@ -425,7 +425,7 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   and real `NSTextTable` tables, code blocks and blockquote rules. SwiftUI's
   `Text`/`textRenderer` is mutually exclusive with `.textSelection` (proved in
   prism, 2026-06-30). The `NSTextView` draw core ONLY.
-  `Sources/MarkdownKitUI/`, *MarkdownView*.
+  `Sources/MarkdownKitUI/`, *MarkdownView*, *PlainTextView*.
 
 **IME-adjacent composition** — how a widget whose visible control IS the floor-1
 field (today only the combo box) splits across the floors; settled 2026-08-02,

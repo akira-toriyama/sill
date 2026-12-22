@@ -974,6 +974,7 @@ PixelSpriteView(sprite: CanonicalSprite.cherry, cell: 6)
                  "Inline elements: bold / italic / strikethrough / inline code (rounded pill) / link (primary, underline) / image stub / raw-HTML passthrough",
                  "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, pillCornerRadius — all in pt, scalable",
                  "Natively selectable + ⌘C copy (the NSTextView handles ⌘C itself, so copy works in a menu-less / non-activating host)",
+                 "PlainTextView(palette:text:style:) — the same text view for text that is not markdown: shown verbatim, in the body type of `style`",
              ],
         family: .glance),
 ]
