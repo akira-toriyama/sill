@@ -62,8 +62,9 @@ public struct PixelSpriteView: View {
         frozen ?? (reduceMotion ? ReduceMotionStill.loop : nil)
     }
 
-    /// Seconds one pass through `frames` takes.
-    private var passSeconds: TimeInterval { hz > 0 ? 1 / hz : 0 }
+    /// Seconds one pass through `frames` takes. Rounded up, because `1 / hz * hz`
+    /// can fall below 1, and a fraction would then land one frame early.
+    private var passSeconds: TimeInterval { hz > 0 ? (1 / hz).nextUp : 0 }
 
     public var body: some View {
         if frames.isEmpty {

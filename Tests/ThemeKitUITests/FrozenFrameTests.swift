@@ -66,5 +66,10 @@ final class FrozenFrameTests: XCTestCase {
         assertSameFrame(.fraction(0.75), .seconds(1.5), not: .seconds(0.75)) {
             PixelSpriteView(frames: CanonicalSprite.waddleFrames, hz: 0.5, cell: 6, frozen: $0)
         }
+        // The last of eight frames, at a rate whose pass is not a binary fraction.
+        let eight = [GhostLook.up, .right, .down, .left].flatMap(CanonicalSprite.ghostFrames(look:))
+        assertSameFrame(.fraction(0.875), .seconds(0.625), not: .seconds(0.5)) {
+            PixelSpriteView(frames: eight, hz: 1.5, cell: 6, frozen: $0)
+        }
     }
 }
