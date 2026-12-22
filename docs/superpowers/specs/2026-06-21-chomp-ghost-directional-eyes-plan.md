@@ -2,7 +2,7 @@
 
 - **日付**: 2026-06-21
 - **ステータス**: 計画確定待ち→**別セッションで実行**（ユーザー裁定: 品質重視・計画と実行を分ける・別セッションOK）。Ph3（spec の「不一致幽霊＝直立・目は cardinal」）と統合。
-- **親**: `docs/ROADMAP.md` #12 / 設計 spec `2026-06-21-chomp-sill-reinterpretation-design.md`
+- **親**: `docs/ROADMAP.md` #12
 - **ブランチ**: `feat-chomp-12`（worktree `sill-wt-chomp`）に続けて積む。⚠ **push ゲート継続**（[[chomp-push-gate]]）— ユーザーが sill でライブ確認するまで push しない。
 
 ---
@@ -80,7 +80,7 @@ rrrwrrrwrr                    rrwrrrwrr      rrbbrrbb
 
 1. `GhostLook`（or Gesture.Direction 再利用）＋ `ghostSprite(feet:look:)` ビルダー（Effects/Sprite.swift）。1.3 の 4 目領域を確定（ライブ突合）。
 2. drawLinePets を per-pet transform に（ghost=直立＋look・pac=rotate 据え置き）。tangent→cardinal ヘルパ（純粋・テスト可）。
-3. prism: 周回カードは自動で 4 方向を一巡（各辺で目が変わる）。静止確認用に `PRISM_CHOMP_T` で各辺の look を凍結できるよう、周回位相も freeze に含める。directional の単体カード（4 look 並べ）も追加すると分かりやすい。
+3. prism: 周回カードは自動で 4 方向を一巡（各辺で目が変わる）。静止確認用に `PRISM_PET_T` で各辺の look を凍結できるよう、周回位相も freeze に含める。directional の単体カード（4 look 並べ）も追加すると分かりやすい。
 4. Tests: `ghostSprite` の dims/非ragged/白青赤セル（look 別）・tangent→cardinal の境界（45°境界の丸め）・waddle×look の組合せ smoke。MotionTests は不要（frameStep 既存）。
 5. 検証: `swift build`（ローカルゲート）＋ **オフスクリーン PNG レンダ**（temp executable で drawLinePets を周回各辺で描き Read＝向き確定。Ph2 で実証済みの手法）＋ **ユーザーの prism ライブ確認（必須ゲート）** ＋ CI `swift test`。
 6. 完了で ROADMAP #12 Ph3（一部）反映・push はユーザー確認後。

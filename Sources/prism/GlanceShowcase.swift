@@ -89,10 +89,35 @@ struct MockGlancePopover: View {
     Trailing paragraph.
     """
 
+    /// What glance shows without `--markdown`: the markup stays literal, and a long line
+    /// wraps at the panel's width.
+    private static let plainText = """
+    # plain text
+    Without --markdown the selection is shown as it is: **bold**, `inline code` and \
+    [link](https://example.com) keep their markup.
+
+    - selectable, with the same type as the body above
+    """
+
+    /// glance's bigger-for-quick-read base, for both forms.
+    private static let style = MarkdownStyle(baseFontSize: 16)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             selectionSource   // the faux selected text the popover explains
-            popoverPanel      // the REAL MarkdownView in a floating HUD panel
+            popoverPanel {    // the REAL MarkdownView in a floating HUD panel
+                MarkdownView(palette: p,
+                             source: Self.doc,
+                             style: Self.style,
+                             highlighter: StubSwiftHighlighter(
+                                keyword: Color(nsColor: p.primary),
+                                string: Color(nsColor: p.secondary),
+                                comment: Color(nsColor: p.muted),
+                                base: Color(nsColor: p.foreground)))
+            }
+            popoverPanel {    // the same panel when glance runs without `--markdown`
+                PlainTextView(palette: p, text: Self.plainText, style: Self.style)
+            }
         }
     }
 
@@ -121,21 +146,14 @@ struct MockGlancePopover: View {
 
     /// The floating HUD panel — the MockWindowShell "shell surface" recipe (theme
     /// `background` fill, rounded 10, a drop shadow, a `panelStroke` outline) so the
-    /// card reads as a floating notification panel. It hosts the real `MarkdownView`
-    /// at glance's bigger-for-quick-read 16 pt base, padded to echo the body inset.
+    /// card reads as a floating notification panel. It hosts the real text view, padded
+    /// to echo the body inset.
     /// The panel SIZES TO CONTENT (mirrors glance's auto-size-to-content; glance
     /// scrolls only past its 80..600 clamp — the consumer supplies that `ScrollView`,
     /// here the bench stages the whole doc so every element is verifiable at a
     /// glance). Anchored with a small leading offset so it sits under the selection.
-    private var popoverPanel: some View {
-        MarkdownView(palette: p,
-                     source: Self.doc,
-                     style: MarkdownStyle(baseFontSize: 16),
-                     highlighter: StubSwiftHighlighter(
-                        keyword: Color(nsColor: p.primary),
-                        string: Color(nsColor: p.secondary),
-                        comment: Color(nsColor: p.muted),
-                        base: Color(nsColor: p.foreground)))
+    private func popoverPanel(@ViewBuilder content: () -> some View) -> some View {
+        content()
             .padding(14)
             .frame(width: 380, alignment: .topLeading)
             .background(Color(nsColor: p.background ?? .windowBackgroundColor))

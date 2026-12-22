@@ -121,7 +121,7 @@ public struct LinePetsView: View {
             switch pet {
             case .chomp:
                 // Pac TUMBLES so its (y-symmetric) mouth opens along travel.
-                let cell = scale * chompFaceFootprint / CGFloat(chompFaceCells)
+                let cell = scale * chompPetFootprint / CGFloat(chompPetCells)
                 drawPixelSprite(in: &ctx, chompPacSprite(now: now),
                                 cell: cell, at: posCanvas, rotation: rotCanvas,
                                 color: SpriteColor.pacYellow)
@@ -132,7 +132,7 @@ public struct LinePetsView: View {
                 let ghost = chompGhostSprite(now: now, look: look)
                 // Divisor = the sprite's actual height (not a literal 14) — the
                 // parity-faithful sizing the old border-lap ghost draw used.
-                let cell = scale * ghostFootprint / CGFloat(ghost.height)
+                let cell = scale * ghostPetFootprint / CGFloat(ghost.height)
                 drawPixelSprite(in: &ctx, ghost,
                                 cell: cell, at: posCanvas, rotation: 0, color: nil)
             }

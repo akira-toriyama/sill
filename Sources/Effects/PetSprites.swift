@@ -6,19 +6,19 @@ import Foundation
 import PixelArt
 import Motion
 
-/// The pac line-pet at `now`: a `chompFaceCells`-wide PixelSprite whose mouth
+/// The pac line-pet at `now`: a `chompPetCells`-wide PixelSprite whose mouth
 /// wedge SNAPS through `chompMouthFrames` at `chompMouthHz` (the retro swap).
 /// Pac-yellow filled cells; every other cell transparent. The wedge opens
 /// toward +x (travel) — the caller rotates by the lap tangent.
 public func chompPacSprite(now: Double) -> PixelSprite {
     let phase = ThemedTransition.frameStep(now: now, hz: chompMouthHz, frames: chompMouthFrames)
-    let cells = pacManCells(diameterCells: chompFaceCells, mouthHalfRad: mouthHalfRad(phase: phase))
+    let cells = pacManCells(diameterCells: chompPetCells, mouthHalfRad: mouthHalfRad(phase: phase))
     let filled = Set(cells.map { GridPoint(col: $0.col, row: $0.row) })
     let yellowChar: Character = "Y"
     var rows: [String] = []
-    for r in 0..<chompFaceCells {
+    for r in 0..<chompPetCells {
         var line = ""
-        for c in 0..<chompFaceCells {
+        for c in 0..<chompPetCells {
             line.append(filled.contains(GridPoint(col: c, row: r)) ? yellowChar : " ")
         }
         rows.append(line)

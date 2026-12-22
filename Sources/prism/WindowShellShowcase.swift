@@ -22,6 +22,9 @@
 //     appear upper-left — a wrong flip mirrors it), and line-pets riding a host
 //     window's border (drag and resize the host: the pets stay on its edge, the
 //     resize included).
+//   • blurred backdrop (t-b0qv) — a clear, borderless shell whose content sits on
+//     `ThemedBackdropView`: in `system` whatever is behind it reads blurred, inside
+//     the rounded outline only; in a theme with its own background it is opaque.
 //
 // prism imports no app View: this draws the REAL ThemeKit shell so the bench can't drift.
 
@@ -66,6 +69,29 @@ private struct ShellDemoContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(surface)
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(nsColor: p.primary), lineWidth: 1.5))
+    }
+}
+
+/// Content on the theme's backdrop and nothing else, so the shell's clear window
+/// shows what `ThemedBackdropView` does with what is behind it.
+private struct ShellBackdropContent: View {
+    let p: ResolvedPalette
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("blurred backdrop")
+                .font(sysFont(13, weight: .bold))
+                .foregroundColor(Color(nsColor: p.foreground))
+            Text(p.vibrancyMaterial == nil
+                 ? "this theme carries no material:\nthe backdrop is its own background."
+                 : "this theme carries a material:\nwhat is behind the window reads blurred.")
+                .font(sysFont(10, design: .monospaced))
+                .foregroundColor(Color(nsColor: p.muted))
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .themedBackdrop(p, in: RoundedRectangle(cornerRadius: 24, style: .continuous),
+                        bordered: true)
     }
 }
 
@@ -226,6 +252,12 @@ private struct OverlayVeil: View {
                                           note: "borderless · .nonactivatingPanel · spec.resizable.\nDrag any edge or corner to resize — facet's tree panel shape."))
     }
 
+    func blurredBackdrop(_ p: ResolvedPalette) {
+        var spec = WindowShellSpec(keyMode: .onDemand)
+        spec.resizable = true
+        present(spec, size: CGSize(width: 420, height: 200), content: ShellBackdropContent(p: p))
+    }
+
     func titledResizable(_ p: ResolvedPalette) {
         present(WindowShellSpec(keyMode: .always, chrome: .titled(resizable: true, closable: true),
                                 nonactivating: false),
@@ -378,6 +410,7 @@ struct MockWindowShell: View, ShowcaseBench {
                     VStack(alignment: .leading, spacing: 8) {
                         trigger("key-on-demand + text field") { demo.editableOnDemand(p) }
                         trigger("borderless · resizable")     { demo.borderlessResizable(p) }
+                        trigger("blurred backdrop")           { demo.blurredBackdrop(p) }
                         trigger("titled · resizable")         { demo.titledResizable(p) }
                         trigger("HUD panel")                  { demo.hud(p) }
                         trigger("click-through · screen-union") { demo.clickThroughOverlay(p) }

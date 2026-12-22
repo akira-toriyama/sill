@@ -4,7 +4,7 @@
 // LIVE here (the bench is where the pulse / wave 演出 is demonstrated and
 // felt); `PRISM_SKELETON_FROZEN=1` wires `previewFrozen` on EVERY cell so a
 // screenshot lands on the deterministic mid-cycle phase (the same seam style
-// as `PRISM_CHOMP_T` / `PRISM_PARTICLE_T`).
+// as `PRISM_PET_T` / `PRISM_PARTICLE_T`).
 
 import SwiftUI
 import PaletteKit

@@ -29,12 +29,12 @@ missing entry, because it is the one place a reader trusts not to be stale.
 
 **Contents**
 
-1. [Modules and layers](#1-modules-and-layers) — module, product, pure module, AppKit module, Core, layer, dependency rule, front, draw layer, atom, mechanism-only
+1. [Modules and layers](#1-modules-and-layers) — module, product, pure module, AppKit module, Core, layer, dependency rule, front, draw layer, atom, mechanism-only, glob, CG coordinates, AppKit coordinates, primary screen
 2. [The theming contract](#2-the-theming-contract) — spec, resolved palette, resolve, derive recipe, role, canonical role field, sentinel, background mode, vibrancy, systemDynamic, process default, ambient theming, prop-drilling, precedence
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
 5. [The catalog](#5-the-catalog) — catalog, preset, fixed preset, member, rawValue, random, paletteFor, tombstone, verdict, effect name, pet, effect spec
-6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
+6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, behind-window material, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
 7. [Gates](#7-gates) — gate, ratchet, set equality, allow-list, both directions, baseline, blind spot, green means
 8. [Release and consumers](#8-release-and-consumers) — rule of three, consumer, pin, flag day, on main vs released, rolling draft, publish, fleet
 9. [Verification](#9-verification) — bench, showcase, mock, compile bar, local test gate, live proof
@@ -48,7 +48,7 @@ layout. The words below distinguish the units that share that version.
 
 **module** — a directory under `Sources/<Name>/` compiled as one SwiftPM target.
 Names are bare nouns with **no `Sill` prefix** (`Palette`, not `SillPalette`).
-Seventeen exist; fifteen are shipped, `TestSupport` is test-only and `prism` is an
+Twenty exist; eighteen are shipped, `TestSupport` is test-only and `prism` is an
 executable. Distinguish from **product** — the `.library(name:…)` entry a
 consumer actually writes in its `Package.swift`. The two happen to be 1:1 today,
 but they are different things to the API surface: `scripts/api-guard.sh` diffs
@@ -58,7 +58,8 @@ breaks a consumer even when every symbol in it survives. `Package.swift`,
 
 **pure module** — a module that imports nothing platform-specific, so a consumer
 that links only it links **zero AppKit**: `Palette`, `CLIKit`, `LogKit`,
-`FileWatch`, `DaemonKit`, `ConfigSchema`, `ListCore`, `GridCore`, `Motion`, `Gesture`, `PixelArt`. Distinguish from
+`FileWatch`, `DaemonKit`, `ConfigSchema`, `ListCore`, `GridCore`, `Motion`, `Glob`,
+`ScreenCoords`, `Gesture`, `PixelArt`. Distinguish from
 **AppKit module** — `PaletteKit`, `Effects`, `ThemeKit` (and the SwiftUI fronts
 `ThemeKitUI`, `MarkdownKitUI`, which are `@MainActor` and reach AppKit on the
 floors). The split is enforced by the **dependency graph, not a flag or a
@@ -90,8 +91,8 @@ widget. A module name is deliberately **not** its primary public type — module
 
 **atom** — a pure module small enough to have no internal layering, shipped under
 the one sill tag alongside the rest: `Palette`, `CLIKit`, `LogKit`,
-`FileWatch`, `ConfigSchema`, `Gesture`, `PixelArt`. The word marks intent, not size: an atom takes no
-dependency it could avoid. `Sources/CLIKit/CLIKit.swift`, *header*.
+`FileWatch`, `ConfigSchema`, `Glob`, `ScreenCoords`, `Gesture`, `PixelArt`. The
+word marks intent, not size: an atom takes no dependency it could avoid. `Sources/CLIKit/CLIKit.swift`, *header*.
 
 **mechanism-only** — the boundary sill draws for shared code: sill supplies the
 MECHANISM, the app keeps the POLICY. A rule every app applies the same way counts
@@ -110,6 +111,20 @@ list it. A *standalone* modifier may also be given alone, in place of a verb
 (perch `overlay --theme NAME`). Distinguish from **arity** — how many values a
 flag consumes, each with the label help prints (`.takes("X", "Y")`).
 [`clikit.md`](clikit.md).
+
+**glob** — a pattern in which `*` is any run of characters and `?` is exactly one.
+It matches the whole text, ignores case, and has no escape. The `!` prefix that
+excludes an app is NOT part of a glob: it belongs to the app's list of patterns.
+`Sources/Glob/Glob.swift`, *globMatch*.
+
+**CG coordinates** — global screen positions with y growing DOWN from the top-left
+corner of the primary screen: `CGEvent`, `CGWindowList` and the accessibility
+(AX) API. Distinguish from **AppKit coordinates**, with y growing UP from the
+primary screen's bottom-left corner: `NSScreen`, `NSWindow`,
+`NSEvent.mouseLocation`. The **primary screen** is the one whose AppKit frame has
+its origin at (0, 0). It is not `NSScreen.main`, which is the screen of the key
+window. Its height alone converts a position on any screen, one above or below it
+included. `Sources/ScreenCoords/ScreenCoords.swift`, *appKitRect(fromCG:primaryHeight:)*.
 
 ---
 
@@ -415,6 +430,11 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   opts a shell that only makes sense in front (an edit popover its app
   activated for key + IME) back into the `NSPanel` hide-while-inactive rule.
   `Sources/ThemeKit/WindowShell.swift`, *WindowShellSpec*.
+- **behind-window material** — the floor-2 shell's blurred background: an
+  `NSVisualEffectView` that blurs the desktop and the windows behind the shell.
+  `ThemedBackdropView` draws it when the palette carries a `vibrancyMaterial`,
+  and is the only way to it. SwiftUI's `Material` is a different scale: it has no
+  `.menu` or `.hudWindow`. `Sources/ThemeKitUI/BackdropMaterial.swift`.
 - **overlay** — the floor-2 shell that only SHOWS: click-through, never key,
   non-activating, clear, at a level above other windows, and not hidden while
   its app is inactive. `WindowShellSpec.overlay` is the shape, `OverlayShell`
@@ -425,7 +445,7 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   and real `NSTextTable` tables, code blocks and blockquote rules. SwiftUI's
   `Text`/`textRenderer` is mutually exclusive with `.textSelection` (proved in
   prism, 2026-06-30). The `NSTextView` draw core ONLY.
-  `Sources/MarkdownKitUI/`, *MarkdownView*.
+  `Sources/MarkdownKitUI/`, *MarkdownView*, *PlainTextView*.
 
 **IME-adjacent composition** — how a widget whose visible control IS the floor-1
 field (today only the combo box) splits across the floors; settled 2026-08-02,
@@ -474,9 +494,10 @@ AppKit host owns the mouse). `Sources/ThemeKitUI/ListSecondaryClick.swift`.
 **debt** — an AppKit construct in the tree that is NOT justified by a floor, i.e.
 awaiting SwiftUI conversion. At booking (2026-07-28) the count was **16
 constructs of which 14 were debt**; the 床外し epic booked the last one out on
-2026-08-02, leaving **3 constructs, all floors** — `ThemedTextFieldView` (floor
-1, whose file also carries the `FieldHostProxy` adoption seam),
-`PopupAnchorProxy` (floor-2 plumbing) and `MarkdownTextView` (floor 3). The
+2026-08-02. The **4 constructs in the tree are all floors** —
+`ThemedTextFieldView` (floor 1, whose file also carries the `FieldHostProxy`
+adoption seam), `PopupAnchorProxy` (floor-2 plumbing), `BackdropMaterial`
+(floor 2) and `MarkdownTextView` (floor 3). The
 number is printed on every green run precisely so nobody reads the green as
 "policy met" — from here, any nonzero debt count is a regression.
 `scripts/appkit-floor.sh`, *allow-list*.
@@ -484,9 +505,9 @@ number is printed on every green run precisely so nobody reads the green as
 **要相談** — the standing rule for anything beyond the three floors: ask the user
 first, do not widen AppKit unilaterally. It applies to the named near-misses too
 — dot art is `Image(…).interpolation(.none)`, particle glow is SwiftUI `Canvas`
-with `.addFilter(.shadow)`, blur is `Material` — each of which may use AppKit
-only after a conversation about fidelity. [`../CLAUDE.md`](../CLAUDE.md),
-*AppKit 使用可ポリシー*.
+with `.addFilter(.shadow)`, blur is `Material` (the palette's own
+material aside: floor 2) — each of which may use AppKit only after a conversation
+about fidelity. [`../CLAUDE.md`](../CLAUDE.md), *AppKit 使用可ポリシー*.
 
 ---
 

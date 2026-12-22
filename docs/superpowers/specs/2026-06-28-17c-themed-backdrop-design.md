@@ -1,3 +1,6 @@
+> ⚠ **SUPERSEDED in part (2026-12-22):** with a palette that carries a `vibrancyMaterial`, `.auto` blurs
+> what is behind the window. See [window-shell.md](../../window-shell.md#the-blurred-background).
+
 # #17c ThemedBackdrop — SwiftUI-native themed backdrop surface (no blur)
 
 **Status:** design approved (direction confirmed 2026-06-28). Supersedes the board/ROADMAP

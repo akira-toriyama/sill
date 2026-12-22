@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The clock `ChompCorridorView`, `LinePetsView` and `PathPetView` draw
-/// against, and the one place that decides whether it runs.
+/// The clock `LinePetsView` draws against, and the one place that decides
+/// whether it runs.
 ///
 /// Live = `TimelineView(.animation)` with a birth-relative clock
 /// (`timeline.date.timeIntervalSince(start)`; `start` is `@State` that is only
