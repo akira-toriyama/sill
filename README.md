@@ -13,7 +13,7 @@ import Effects      // dynamic, color-only — EffectSpec, animated themes
 | module | what | layer |
 |---|---|---|
 | `Palette` | `HexColor` · `FontKind` · `BackgroundMode` · `ThemeSpec` · presets · `paletteFor` · `parseColorToken` | pure (any `*Core`) |
-| `PaletteKit` | `resolve` + derive recipe · `pal` · `ink`/`onPrimary` · `uiFont` · `NSColor(hex:)` | AppKit / `@MainActor` |
+| `PaletteKit` | `resolve` + derive recipe · `pal` · `ink`/`onPrimary` · `uiFont` · `NSColor(hex:)` · `NSColor.parseToken` | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · `borderEffectFor` · `blendThrough` · `animatedPalette` | dynamic atom (color-only) |
 
 A consumer that depends on **only `Palette`** links zero AppKit.

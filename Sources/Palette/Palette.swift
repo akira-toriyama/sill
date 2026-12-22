@@ -1005,9 +1005,11 @@ public func hueDistance(_ a: HexColor, _ b: HexColor) -> Double {
 /// isn't a recognized literal. Accepts a small named-color set plus
 /// `#rgb` / `#rrggbb` / `#rrggbbaa` (the leading `#` optional). Opt-in:
 /// an app wanting a stricter grammar (halo's 6-digit-only) keeps its own
-/// parser; this lets wand dedup its token grammar. Semantic tokens like
-/// `primary` / `system` are NOT handled here — they are app-level
-/// sentinels, not literal colors.
+/// parser. The names are fixed sRGB values (`red` = `#FF0000`); an app whose
+/// names mean the macOS system colors uses PaletteKit's
+/// `NSColor.parseToken(_:)`, which hands every other token to this function.
+/// Semantic tokens like `primary` / `system` are NOT handled here — they are
+/// app-level sentinels, not literal colors.
 public func parseColorToken(_ raw: String) -> HexColor? {
     let s = raw.trimmingCharacters(in: .whitespaces).lowercased()
     guard !s.isEmpty else { return nil }
