@@ -134,6 +134,7 @@ public struct AnimatedBorderView<S: Shape>: View {
         // immune). 0 is the "never flashed" rest state: no entrance blink.
         if flashToken != 0, let fx = effect, effectsEnabled, !fx.flash.isEmpty {
             _flash = State(initialValue: rollFlash(fx.flash, now: 0))
+            _flashIsPlaying = State(initialValue: true)
         }
     }
 
@@ -142,6 +143,9 @@ public struct AnimatedBorderView<S: Shape>: View {
     @State private var start = Date()
     /// The pre-rolled focus/WS-switch blink, rolled on `flashToken` change.
     @State private var flash: FlashState?
+    /// Whether the clock has to run for `flash`. Apart from `flash` itself, which
+    /// outlives its burst: a re-attach replays the entrance burst from it.
+    @State private var flashIsPlaying = false
     /// reduce-motion rests the rim on its steady hue (no running clock).
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -159,16 +163,10 @@ public struct AnimatedBorderView<S: Shape>: View {
         return maxBreath > lineWidth || fx.cycles || (cyclesColors && fx.flash.count > 1)
     }
 
-    /// Every instant at which a rim that rests between flashes has to redraw:
-    /// 60 a second through the burst, plus one just past its end that draws the
-    /// resting rim again. With no flash rolled, the birth instant alone.
-    private var flashTicks: [Date] {
-        guard let flash else { return [start] }
-        let frames = Int((flash.endsAt() - flash.startedAt) * 60) + 1
-        return (0...frames).map {
-            start.addingTimeInterval(flash.startedAt + Double($0) / 60)
-        }
-    }
+    private var clockRuns: Bool { movesBetweenFlashes || flashIsPlaying }
+
+    /// When the rolled burst is over, on the wall clock.
+    private var flashEnd: Date? { flash.map { start.addingTimeInterval($0.endsAt()) } }
 
     /// The fattest breathing width — the upper bound `resolveBorder` breathes to
     /// (the lower bound is `lineWidth`).
@@ -196,9 +194,17 @@ public struct AnimatedBorderView<S: Shape>: View {
                 Task { @MainActor in
                     start = Date()
                     if let f = flash, f.startedAt > 0 { flash = nil }
+                    flashIsPlaying = flash != nil
                 }
             }
             .onChange(of: flashToken) { rollFlashBurst() }
+            .task(id: flashEnd) {
+                guard let end = flashEnd else { return }
+                // One frame past the end, so the last blink is not cut short.
+                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow) + 1 / 60))
+                // A burst rolled or re-anchored meanwhile has its own task.
+                if !Task.isCancelled, flashEnd == end { flashIsPlaying = false }
+            }
     }
 
     @ViewBuilder
@@ -209,16 +215,14 @@ public struct AnimatedBorderView<S: Shape>: View {
             // passing `flash` would hold its first blink forever.
             canvas(now: previewFrozen ? Double(previewPhase) * cycleSeconds : 0,
                    flash: previewFrozen ? flash : nil)
-        } else if movesBetweenFlashes {
-            TimelineView(.animation) { timeline in
-                canvas(now: timeline.date.timeIntervalSince(start), flash: flash)
-            }
         } else {
-            // A schedule that ends, not a flag cleared when the burst is over:
-            // `flash` has to stay set, because a re-attach replays the entrance
-            // burst (see `onAppear`).
-            TimelineView(.explicit(flashTicks)) { timeline in
-                canvas(now: timeline.date.timeIntervalSince(start), flash: flash)
+            // Paused, not given a schedule that ends with the burst: once a
+            // `TimelineView(.explicit(…))` runs out of dates, SwiftUI lays the
+            // window out in a loop and holds a whole core without drawing
+            // (measured on macOS 26, 2026-12-22).
+            TimelineView(.animation(paused: !clockRuns)) { timeline in
+                canvas(now: timeline.date.timeIntervalSince(start),
+                       flash: clockRuns ? flash : nil)
             }
         }
     }
@@ -234,6 +238,7 @@ public struct AnimatedBorderView<S: Shape>: View {
     private func rollFlashBurst() {
         guard let fx = effect, effectsEnabled, !fx.flash.isEmpty else { flash = nil; return }
         flash = rollFlash(fx.flash, now: Date().timeIntervalSince(start))
+        flashIsPlaying = true
     }
 
     // MARK: - Render (a pure f(now) — no @State write here)

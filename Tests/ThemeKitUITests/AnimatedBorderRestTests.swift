@@ -135,14 +135,21 @@ final class AnimatedBorderRestTests: XCTestCase {
         private let host: NSHostingView<AnyView>
         private let make: (Counter, Int) -> AnyView
 
-        @MainActor init(side: CGFloat, make: @escaping (Counter, Int) -> AnyView) {
+        @MainActor init(side: CGFloat, token: Int = 0, make: @escaping (Counter, Int) -> AnyView) {
             self.make = make
             window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: side, height: side),
                               styleMask: [.borderless], backing: .buffered, defer: false)
-            host = NSHostingView(rootView: make(draws, 0))
+            host = NSHostingView(rootView: make(draws, token))
             host.frame = NSRect(x: 0, y: 0, width: side, height: side)
             window.contentView = host
             host.layoutSubtreeIfNeeded()
+        }
+
+        @MainActor func pixels() -> [UInt8] {
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return [] }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            guard let data = rep.bitmapData else { return [] }
+            return Array(UnsafeBufferPointer(start: data, count: rep.bytesPerRow * rep.pixelsHigh))
         }
 
         @MainActor func setToken(_ token: Int) { host.rootView = make(draws, token) }
@@ -154,11 +161,22 @@ final class AnimatedBorderRestTests: XCTestCase {
             while Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
             return draws.value - before
         }
+
+        /// Draws made during the next `seconds`, and the share of one core that
+        /// this process used meanwhile. A window can use a whole core without
+        /// drawing: SwiftUI does that when a `TimelineView` schedule runs out
+        /// (0.44 of a core in this test, against 0.005 at rest, 2026-12-22).
+        @MainActor func rest(_ seconds: TimeInterval) -> (draws: Int, core: Double) {
+            func cpu() -> Double { Double(clock()) / Double(CLOCKS_PER_SEC) }
+            let c = cpu(), t = Date()
+            let drawn = drawsDuring(seconds)
+            return (drawn, (cpu() - c) / Date().timeIntervalSince(t))
+        }
     }
 
-    private func live(cycles: Bool) -> Live {
+    private func live(cycles: Bool, token: Int = 0) -> Live {
         let theme = theme, side = side
-        return Live(side: side) { draws, token in
+        return Live(side: side, token: token) { draws, token in
             var v = AnimatedBorderView(palette: theme, effect: .neon, in: CountingSquare(draws: draws),
                                        lineWidth: 3, breathTo: 3, glow: .none, flashToken: token)
             v.cyclesColors = cycles
@@ -170,18 +188,35 @@ final class AnimatedBorderRestTests: XCTestCase {
         let cycling = live(cycles: true)
         _ = cycling.drawsDuring(0.2)
         let cyclingDraws = cycling.drawsDuring(0.5)
-        cycling.window.orderOut(nil)
+        cycling.window.contentView = nil                   // ordered out, it would tick on
         try XCTSkipIf(cyclingDraws < 10, "TimelineView does not tick here (\(cyclingDraws) draws)")
 
         let resting = live(cycles: false)
         defer { resting.window.orderOut(nil) }
         _ = resting.drawsDuring(0.3)                       // attach + the clock's re-anchor
-        XCTAssertEqual(resting.drawsDuring(0.5), 0, "nothing moves, so nothing is drawn")
+        let still = resting.rest(0.5)
+        XCTAssertEqual(still.draws, 0, "nothing moves, so nothing is drawn")
+        XCTAssertLessThan(still.core, 0.2)
 
         resting.setToken(1)
         let burst = resting.drawsDuring(0.4)
         XCTAssertGreaterThanOrEqual(burst, 5, "a flash plays its 5 blinks")
-        XCTAssertEqual(resting.drawsDuring(0.5), 0, "the clock stops after the flash")
-        print("draws: cycling \(cyclingDraws)/0.5 s, flash \(burst)")
+        let after = resting.rest(0.5)
+        XCTAssertEqual(after.draws, 0, "the clock stops after the flash")
+        XCTAssertLessThan(after.core, 0.2, "and the window does not spin")
+    }
+
+    /// The frame the paused clock leaves on screen is the resting rim, not the
+    /// last blink: after an entrance flash, and after a flash on a token bump.
+    func testTheRimRestsOnItsSteadyHueAfterAFlash() {
+        let calm = live(cycles: false), born = live(cycles: false, token: 1)
+        defer { calm.window.orderOut(nil); born.window.orderOut(nil) }
+        _ = born.drawsDuring(0.5)
+        let resting = calm.pixels()
+        XCTAssertTrue(resting.contains { $0 != 0 })
+        XCTAssertEqual(born.pixels(), resting)
+        born.setToken(2)
+        _ = born.drawsDuring(0.5)
+        XCTAssertEqual(born.pixels(), resting)
     }
 }
