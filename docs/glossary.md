@@ -529,9 +529,8 @@ about fidelity. [`../CLAUDE.md`](../CLAUDE.md), *AppKit 使用可ポリシー*.
 ## 7. Gates
 
 **gate** — a check that blocks a merge. sill's are shell scripts rather than
-XCTest cases wherever possible, deliberately: a script can be run on a
-CommandLineTools-only machine and can be proved in **both directions** locally,
-which XCTest here cannot (see §9).
+XCTest cases wherever possible, deliberately: a script needs no Xcode, and can be
+proved in **both directions**.
 
 **ratchet** — a gate whose bar MOVES with the tree instead of standing still. The
 AppKit and interaction-alpha gates are ratchets; a plain gate says "this stayed
@@ -644,16 +643,12 @@ say mocks are "wired into `ThemeCard`"; that type is RETIRED — its
 responsibilities were folded into `FoundationAppPage` and the per-showcase
 files.) `Sources/prism/ShowcaseChrome.swift`, *ShowcaseBench*.
 
-**compile bar** — `swift build`: the fast check that works on CommandLineTools.
-It proves the tree compiles and nothing else. Distinguish from the **local test
-gate** — `scripts/test.sh`, which runs the full XCTest suite by pointing
-`DEVELOPER_DIR` at an INSTALLED Xcode and building into an isolated
-`.build-xcode/` so Swift-6.3 test artifacts never clobber the CLT `.build/`. On a
-machine with no Xcode at all, `scripts/test.sh` and `swift test` both fail and
-**there is no local test gate**: CI is then the FIRST execution of any test
-written, and a report must say so rather than implying a test passed. Adding
-swift-testing as a package dependency does not rescue it — the generated runner
-links `_TestingInterop`, which is toolchain-only (measured 2026-07-26).
+**compile bar** — `swift build`. It proves that the products compile and nothing
+else: it does not compile the test targets. Distinguish from the **local test
+gate** — `swift test`, which runs the whole suite. The hub's
+[`swift-toolchain.md`](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md)
+says which toolchain each one runs on, and what a report says when a Mac has no
+Xcode and so no local test gate.
 
 **live proof** — the standard for claiming a widget works: `swift test` catches
 LOGIC, not SwiftUI RENDER. The canonical counter-example is #17f's GFM table,

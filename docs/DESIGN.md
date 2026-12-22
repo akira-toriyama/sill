@@ -594,8 +594,8 @@ Every widget MUST ship a `prism` showcase — a `<Widget>View` bridge (an
 the pure-SwiftUI parts) plus a `Mock<Widget>` grid wired into the family
 gallery, so it renders live across every catalog theme (the full
 `Palette.themeCatalog` — 34 + `system`, see §4c). `prism` **never imports
-an app's View**, so the bench can't drift toward one app's needs. And because the
-maintainer's machine is **CommandLineTools-only (no XCTest)**, logic is
+an app's View**, so the bench can't drift toward one app's needs. And because a
+green `swift test` does not prove that a widget draws, logic is
 unit-tested but **UI behaviour is proven live in `prism`** — every widget exposes
 `preview…` overrides (`previewHovered` / `previewFocused` / `previewOpen` /
 `previewFrozen` / …) that force a deterministic state for a static screenshot.
@@ -698,11 +698,10 @@ v2 (Phase T) residual risks — carried, not blocking:
 - `swift build` — ✅ clean (Palette · PaletteKit · Effects, no warnings).
 - runtime smoke check — ✅ ALL PASS (derive recipe reproduces facet's
   exact values; system / bg-override / chomp / registry all correct).
-- XCTest suites (`Tests/…`) — written defensively; run in **CI** (CLT has
-  no XCTest locally, same as facet).
+- XCTest suites (`Tests/…`) — `swift test`, locally and in **CI**.
 - widget kit (`ThemeKit` + the public SwiftUI `ThemeKitUI`) + `prism` — `swift build` ✅ clean; widget LOGIC in
   XCTest (CI), but **UI behaviour proven live in `prism`** across every catalog
-  theme, since the CLT-only machine has no XCTest (see §5). Each widget ships
+  theme, since XCTest does not prove that a widget draws (see §5). Each widget ships
   `preview…` seams so a static screenshot captures a deterministic state. The
   `ThemeKitUI` bridges are byte-equivalent SwiftUI wraps proven live in prism,
   with AppKit confined to the three essential floors (IME field-editor core, the

@@ -41,8 +41,8 @@ for the full design, decisions, and per-app migration plan.
 ## Build
 
 ```sh
-swift build          # fast compile check (CommandLineTools)
-scripts/test.sh      # XCTest suite — runs locally via an installed Xcode; also in CI
+swift build          # compile check; CommandLineTools is enough
+swift test           # the test suite; needs Xcode
 ```
 
 macOS 26+ · Swift 6.
