@@ -5,7 +5,8 @@
 //
 //   * a row's `DragGesture` keeps firing after the row has left the list, and
 //     its closures still see the list as it was, so clearing the lift once is
-//     not enough: the next move starts it again;
+//     not enough: the next move starts it again
+//     (macOS 27.0 ends the gesture instead: no more moves, and no release);
 //   * a mouse-up that never arrives leaves the lift behind, and the next drag
 //     that SwiftUI reports belongs to another row.
 //
@@ -182,7 +183,8 @@ final class ThemedListDragLivenessTests: XCTestCase {
         b.model.items = section("Z", 2) + b.model.items   // rebuilds every row: sections are keyed by position
         b.settle()
         try b.drag(to: "Z1"); try b.release(over: "Z1")
-        XCTAssertEqual(b.model.drops, [drop("A1", onto: "Z1")],
+        let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("A1", onto: "Z1")] }
+        XCTAssertEqual(b.model.drops, expected,
                        "Z1 is under the pointer, but the lifted row still resolved against the old rows")
     }
 

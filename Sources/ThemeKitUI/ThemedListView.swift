@@ -672,7 +672,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     /// This list with the inputs of its LAST render — what the pointer drag must
-    /// resolve and commit against. SwiftUI keeps delivering a `DragGesture` to a
+    /// resolve and commit against. macOS 26 keeps delivering a `DragGesture` to a
     /// row that has left the list or was rebuilt in another section, and that
     /// row's closures still hold the view value they were built with: there,
     /// `self.items` is the list as it was before the change
