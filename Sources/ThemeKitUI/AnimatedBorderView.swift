@@ -25,9 +25,12 @@
 // CLOCK: live = `TimelineView(.animation)` with a birth-relative reference-date
 // `@State var start` (the SAME `f(now)` the apps drive `resolveBorder` with),
 // matching `LinePetsView` / `ParticleBurstView`. The `Canvas` closure is a PURE
-// derivation of `now` — NO `@State` is written during render. Static (no effect /
+// derivation of `now` — NO `@State` is written during render. It runs only while
+// the rim moves: an effect that neither cycles its colour nor breathes (halo's
+// default ring) gets ticks for the length of a flash and none between flashes. Static (no effect /
 // master off), `previewFrozen`, and reduce-motion render a single static `Canvas`
-// (no running clock); reduce-motion rests on the effect's steady hue (phase 0).
+// (no clock at all); reduce-motion rests on the effect's steady hue (phase 0) and
+// shows no flash.
 
 import SwiftUI
 import AppKit
@@ -140,6 +143,25 @@ public struct AnimatedBorderView<S: Shape>: View {
         effect != nil && effectsEnabled && !previewFrozen && !reduceMotion
     }
 
+    /// Whether a live rim changes from frame to frame with no flash playing: it
+    /// breathes, or `resolveBorder` moves its colour. Has to agree with
+    /// `resolveBorder` — an animation it misses here stands still on screen.
+    var movesBetweenFlashes: Bool {
+        guard let fx = effect else { return false }
+        return maxBreath > lineWidth || fx.cycles || (cyclesColors && fx.flash.count > 1)
+    }
+
+    /// Every instant at which a rim that rests between flashes has to redraw:
+    /// 60 a second through the burst, plus one just past its end that draws the
+    /// resting rim again. With no flash rolled, the birth instant alone.
+    private var flashTicks: [Date] {
+        guard let flash else { return [start] }
+        let frames = Int((flash.endsAt() - flash.startedAt) * 60) + 1
+        return (0...frames).map {
+            start.addingTimeInterval(flash.startedAt + Double($0) / 60)
+        }
+    }
+
     /// The fattest breathing width — the upper bound `resolveBorder` breathes to
     /// (the lower bound is `lineWidth`).
     private var maxBreath: CGFloat { max(lineWidth, breathTo ?? lineWidth * 2.5) }
@@ -173,18 +195,29 @@ public struct AnimatedBorderView<S: Shape>: View {
 
     @ViewBuilder
     private var content: some View {
-        if isLive {
+        if !isLive {
+            // Only a frozen preview shows a flash here. Under reduce-motion the
+            // clock stands at 0, the very instant an entrance burst starts, so
+            // passing `flash` would hold its first blink forever.
+            canvas(now: previewFrozen ? Double(previewPhase) * cycleSeconds : 0,
+                   flash: previewFrozen ? flash : nil)
+        } else if movesBetweenFlashes {
             TimelineView(.animation) { timeline in
-                Canvas { ctx, size in
-                    paint(into: &ctx, size: size,
-                          now: timeline.date.timeIntervalSince(start))
-                }
+                canvas(now: timeline.date.timeIntervalSince(start), flash: flash)
             }
         } else {
-            Canvas { ctx, size in
-                paint(into: &ctx, size: size,
-                      now: previewFrozen ? Double(previewPhase) * cycleSeconds : 0)
+            // A schedule that ends, not a flag cleared when the burst is over:
+            // `flash` has to stay set, because a re-attach replays the entrance
+            // burst (see `onAppear`).
+            TimelineView(.explicit(flashTicks)) { timeline in
+                canvas(now: timeline.date.timeIntervalSince(start), flash: flash)
             }
+        }
+    }
+
+    private func canvas(now: Double, flash: FlashState?) -> some View {
+        Canvas { ctx, size in
+            paint(into: &ctx, size: size, now: now, flash: flash)
         }
     }
 
@@ -197,7 +230,8 @@ public struct AnimatedBorderView<S: Shape>: View {
 
     // MARK: - Render (a pure f(now) — no @State write here)
 
-    private func paint(into ctx: inout GraphicsContext, size: CGSize, now: Double) {
+    private func paint(into ctx: inout GraphicsContext, size: CGSize, now: Double,
+                       flash: FlashState?) {
         let bounds = CGRect(origin: .zero, size: size)
         // Inset by half the RESTING width so the stroke sits flush inside the
         // surface edge without clipping (a fat breath's slight overflow is masked

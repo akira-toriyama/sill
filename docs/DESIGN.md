@@ -511,8 +511,10 @@ master switch:
 - **`AnimatedBorderView`** (ThemeKitUI) — the universal surface rim. No effect (or
   `effectsEnabled = false`) → a static `primary` stroke; an effect + effects ON →
   the live `Effects.resolveBorder` rim (glowing / breathing / colour-cycling),
-  drawn SwiftUI-native (#17d) on a `TimelineView(.animation)` clock + a `Canvas`
-  two-stop bloom, resting on the steady hue under reduce-motion.
+  drawn SwiftUI-native (#17d) on a `TimelineView` clock + a `Canvas` two-stop
+  bloom, resting on the steady hue under reduce-motion. The clock ticks only while
+  the rim moves: an effect that neither cycles its colour nor breathes redraws
+  during a flash and stands still between flashes.
 - **`ResolvedPalette.animated(forTheme:at:enabled:)`** (PaletteKit) — grafts the
   live accent trio onto an otherwise-steady palette each frame, so a widget's
   *whole* appearance cycles, not just its border. `prism` drives every widget

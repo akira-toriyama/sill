@@ -284,6 +284,13 @@ public struct FlashState: Sendable, Equatable {
         return (i >= 0 && i < seq.count) ? i : nil
     }
 
+    /// The clock value at which the burst has settled, on the clock `startedAt`
+    /// was stamped on — so a view can stop its redraws there.
+    public func endsAt(hz: Double = 30) -> Double {
+        guard hz > 0 else { return startedAt }
+        return startedAt + Double(seq.count) / hz
+    }
+
     /// True while the burst is mid-flight at `now`. The app's redraw-clock gate
     /// uses this (keep ticking while flashing), as does `resolveBorder`.
     public func isActive(now: Double, hz: Double = 30) -> Bool {
