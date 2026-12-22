@@ -198,9 +198,10 @@ struct PillLook {
 
     // MARK: Shadow
 
-    /// The drop shadow under the pill, in the values SwiftUI's `shadow` takes.
+    /// The drop shadow under the pill, in the values SwiftUI's `shadow` takes: its
+    /// y points down, and that of `palette.shadow` up.
     var shadow: (color: Color, radius: CGFloat, y: CGFloat) {
         let s = palette.shadow(.dp2)
-        return (.black.opacity(Double(s.opacity)), s.radius, s.offsetY)
+        return (.black.opacity(Double(s.opacity)), s.radius, -s.offsetY)
     }
 }

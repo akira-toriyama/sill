@@ -317,6 +317,15 @@ final class ThemedPillCanvasTests: XCTestCase {
         }
     }
 
+    func testTheShadowFallsBelowThePill() throws {
+        let (frame, view, canvas) = try rasters("GH", style: PillStyle(), palette: dracula)
+        for (name, r) in [("view", view), ("canvas", canvas)] {
+            // Past the border, which reaches half a point out.
+            let above = r.at(Int(frame.midX), Int(frame.minY) - 3), below = r.at(Int(frame.midX), Int(frame.maxY) + 2)
+            XCTAssertLessThan(below.r, above.r, "\(name): the shadow is darker below the pill")
+        }
+    }
+
     /// `rim-width` goes up to 30 pt in perch, wider than the pill is tall.
     func testAWideRimGrowsOutwardAndLeavesTheLabelOnTop() throws {
         let style = PillStyle(rimWidth: 30)
