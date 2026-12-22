@@ -121,7 +121,8 @@ private extension TableShape {
             return
         }
         if path.count == 1 {
-            if isRequired { required.append(name) }
+            // Draft-07 refuses a `required` list that names a key twice.
+            if isRequired && !required.contains(name) { required.append(name) }
             if case .rows(let rows) = section {
                 precondition(children[name] == nil, "[[\(name)]] is declared twice")
                 children[name] = .rows(rows)

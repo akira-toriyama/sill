@@ -70,10 +70,12 @@ public extension ConfigSchema.Section {
     ) -> Self {
         let shape = RowsShape(doc: doc, row: table.shape, nonEmpty: nonEmpty)
         return Self(header, .rows(shape), required: required) { value, root, path, _, errors in
-            for (index, row) in (value.asRows ?? []).enumerated() {
+            guard let rows = value.asRows else { return false }
+            for (index, row) in rows.enumerated() {
                 let element = table.entry(row, seed, at: path + [.index(index)], &errors, finish)
                 if let element { root[keyPath: property].append(element) }
             }
+            return true
         }
     }
 
@@ -93,7 +95,9 @@ public extension ConfigSchema.Section {
         doc: String? = nil, row table: ConfigSchema.Table<Row>
     ) -> Self {
         let shape = RowsShape(doc: doc, row: table.shape, nonEmpty: nonEmpty)
-        return Self(header, .rows(shape), required: required) { _, _, _, _, _ in }
+        return Self(header, .rows(shape), required: required) { value, _, _, _, _ in
+            value.asRows != nil
+        }
     }
 
     /// `[header.<name>]`: one table for each name the user picks, beside whatever
@@ -164,7 +168,7 @@ public extension ConfigSchema.Section {
         read: @escaping (Toml.Value, [Toml.PathSegment], inout [ValidationError]) -> (Key, Value)?
     ) -> Self {
         Self(header, .open(shape, doc: doc), required: required) { value, root, path, names, errors in
-            guard let table = value.asTable else { return }
+            guard let table = value.asTable else { return false }
             let declared = names()
             var holders: [Key: String] = [:]
             for name in table.keys.sorted() where !declared.contains(name) && shape.admits(name) {
@@ -180,6 +184,7 @@ public extension ConfigSchema.Section {
                     root[keyPath: property][key] = decoded
                 }
             }
+            return true
         }
     }
 }
@@ -187,26 +192,29 @@ public extension ConfigSchema.Section {
 // MARK: - One table
 
 extension ConfigSchema.Table {
-    /// Answers whether the table has every required key, with a value that could be
-    /// used, and keeps its rules. The caller throws `root` away when it does not.
+    /// Answers whether the table has every required key and keeps its rules, both as
+    /// written and without the keys whose value was refused. The caller throws `root`
+    /// away when it does not.
     func read(
         _ table: [String: Toml.Value], into root: inout Root,
         at path: [Toml.PathSegment], _ errors: inout [ValidationError]
     ) -> Bool {
-        var isWhole = rules.allSatisfy { $0.holds(in: table) }
+        var usable = table
         for field in fields {
-            let taken = table[field.key].map { field.take($0, into: &root) } ?? false
-            if field.shape.required && !taken { isWhole = false }
+            guard let value = table[field.key] else { continue }
+            if !field.take(value, into: &root) { usable[field.key] = nil }
         }
         for section in sections {
-            guard let value = table.value(at: section.path) else {
-                if section.required && section.path.count == 1 { isWhole = false }
-                continue
-            }
-            section.read(value, &root, path + section.path.map { .key($0) },
-                         { shape.table(at: section.path)?.names ?? [] }, &errors)
+            guard let value = table.value(at: section.path) else { continue }
+            let isUsed = section.read(value, &root, path + section.path.map { .key($0) },
+                                      { shape.table(at: section.path)?.names ?? [] }, &errors)
+            if !isUsed, section.path.count == 1 { usable[section.path[0]] = nil }
         }
-        return isWhole
+        return fields.allSatisfy { !$0.shape.required || usable[$0.key] != nil }
+            && sections.allSatisfy {
+                !$0.required || $0.path.count != 1 || usable[$0.path[0]] != nil
+            }
+            && rules.allSatisfy { $0.holds(in: table) && $0.holds(in: usable) }
     }
 
     func entry<Out>(

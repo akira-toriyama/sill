@@ -119,6 +119,30 @@ final class DecodeTests: XCTestCase {
         XCTAssertEqual(try decode(sections, "[s]\ntitle = \"x\"\nwidth = 1").0.title, "x")
     }
 
+    /// `[[exclude]]` with `app = 3` must not become a rule with no condition.
+    func testAValueThatCannotBeUsedDoesNotSatisfyARule() throws {
+        let part = ConfigSchema.Section<Row>(
+            "part", required: true, fields: [.int("size", \.size, default: 10).required()])
+        let sections: [Section] = [.rows("a", \.rows, seed: Row(), row: Table(
+            rules: [.anyOfRequired(["name", "tags"]), .dependency(key: "tags", needs: "name")],
+            fields: [.string("name", \.name, default: ""), .strings("tags", \.tags, default: [])],
+            sections: [part, .rows("inner", required: true, row: Table())]))]
+        let whole = "part = { size = 1 }\ninner = []\n"
+        for (row, want) in [
+            (whole + "name = \"x\"", nil),
+            (whole + "name = 3", "a[0].name"),
+            (whole + "name = 3\ntags = []", "a[0].name"),
+            ("name = \"x\"\npart = 3\ninner = []", "a[0].part"),
+            ("name = \"x\"\npart = {}\ninner = []", "a[0].part"),
+            ("name = \"x\"\npart = { size = 1 }\ninner = 3", "a[0].inner"),
+        ] as [(String, String?)] {
+            let toml = "[[a]]\n\(row)"
+            XCTAssertEqual(try decode(sections, toml).0.rows.count, want == nil ? 1 : 0, row)
+            XCTAssertEqual(ConfigSchema.Spec(title: "t", sections: sections)
+                .validate(try Toml.parse(toml)).map(\.pathString), want.map { [$0] } ?? [], row)
+        }
+    }
+
     func testRowsInsideRows() throws {
         let sections: [Section] = [.rows("a", \.rows, seed: Row(), row: Table(
             fields: [.string("name", \.name, default: "")],

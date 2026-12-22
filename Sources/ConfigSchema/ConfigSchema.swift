@@ -56,7 +56,8 @@ public enum ConfigSchema {
     }
 
     /// A rule about which keys of one table may, or must, stand together. It
-    /// looks only at whether a key is written, never at its value.
+    /// looks only at whether a key is written, never at what it says. `decode` does
+    /// not count a key whose value it refused.
     public enum CrossFieldRule: Sendable, Equatable {
         /// At least one of these is written.
         case anyOfRequired([String])
@@ -116,8 +117,9 @@ public enum ConfigSchema {
     ///
     /// A table that lacks a required key, or breaks a rule, is reported by
     /// `validate` and not decoded: a row or a named table is dropped, and the keys
-    /// of a `[header]` section keep their seeds. So a decoded row never needs those
-    /// checks again.
+    /// of a `[header]` section keep their seeds. A required key, or one a rule needs,
+    /// has to hold a value that can be used. So a decoded row never needs those checks
+    /// again.
     public struct Table<Root> {
         let doc: String?
         let rules: [CrossFieldRule]
@@ -152,8 +154,8 @@ public enum ConfigSchema {
     /// entries.
     ///
     /// The header is the dotted path without quotes, and `""` is the scope above
-    /// the first header. Sections may share a header: their keys add up, and the
-    /// first `doc` describes the table.
+    /// the first header. Sections may share a header: their keys add up, the first
+    /// `doc` describes the table, and each is decoded or skipped on its own.
     public struct Section<Root> {
         public let header: String
         /// The keys of a plain `[header]`, empty for the other kinds.
@@ -163,12 +165,13 @@ public enum ConfigSchema {
         let required: Bool
         let read: Reader
 
-        /// `names` answers the keys the table at this header declares elsewhere,
-        /// which an open map in the same table must leave alone.
+        /// Answers whether the value could be used, as `Field.apply` does. `names`
+        /// answers the keys the table at this header declares elsewhere, which an open
+        /// map in the same table must leave alone.
         typealias Reader = (
             _ value: Toml.Value, _ root: inout Root, _ path: [Toml.PathSegment],
             _ names: () -> Set<String>, _ errors: inout [ValidationError]
-        ) -> Void
+        ) -> Bool
 
         init(
             _ header: String, _ content: SectionShape, required: Bool,
@@ -182,7 +185,8 @@ public enum ConfigSchema {
             self.read = read
         }
 
-        /// - Parameter required: the table this header sits in must hold it.
+        /// - Parameter required: the table this header sits in must hold it. Under a
+        ///   dotted header (`a.b`), its absence is reported and `[a]` is still decoded.
         public init(
             _ header: String, required: Bool = false, doc: String? = nil,
             rules: [CrossFieldRule] = [], constraints: [String] = [],
@@ -191,9 +195,11 @@ public enum ConfigSchema {
             let table = Table(doc: doc, rules: rules, constraints: constraints, fields: fields)
             self.init(header, .table(table.shape), required: required, fields: fields) {
                 value, root, path, _, errors in
-                guard let value = value.asTable else { return }
+                guard let value = value.asTable else { return false }
                 var decoded = root
-                if table.read(value, into: &decoded, at: path, &errors) { root = decoded }
+                guard table.read(value, into: &decoded, at: path, &errors) else { return false }
+                root = decoded
+                return true
             }
         }
     }

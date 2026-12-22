@@ -117,15 +117,22 @@ them:
 - A table that lacks a required key, or breaks a rule, is reported by `validate` and
   skipped by `decode`. A row or a named table is dropped, and the keys of a
   `[header]` keep their seeds (`DecodeTests.testARowThatCannotBeWholeIsDropped`,
-  `testAHeaderThatCannotBeWholeKeepsTheSeeds`).
+  `testAHeaderThatCannotBeWholeKeepsTheSeeds`). A key whose value cannot be used does
+  not count as present: `[[exclude]]` with only `app = 3` is dropped
+  (`testAValueThatCannotBeUsedDoesNotSatisfyARule`).
 - An unknown top-level table, or a key above the first header, is reported by
   `validate` and marked by the editor
   (`ValidatorTests.testUnknownTopLevelNamesAreReported`).
 
 One refusal has no report: a `parse:` closure that answers nil. The key keeps its
-seed, and if the key is required its row is dropped. Give such a key a `domain:`
-when its values can be listed
+seed, and if the key is required, or a rule needs it, its row is dropped. Give such a
+key a `domain:` when its values can be listed
 (`FieldBuildersTests.testAParseRefusalKeepsTheSeedAndIsNotReported`).
+
+`Toml.parse` leaves a `[header]` with no key under it out of its tree (swift-toml-edit
+3.0.1, measured on 2026-12-22), so neither function sees one. An empty `[nope]`, or an
+empty `[battery]` without its required keys, is an error in the emitted schema only.
+`[[header]]` and `x = {}` are in the tree.
 
 ## Moving an app from v10
 

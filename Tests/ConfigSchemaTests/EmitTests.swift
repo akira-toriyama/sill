@@ -69,6 +69,7 @@ final class EmitTests: XCTestCase {
     func testDottedHeadersNestAndSectionsShareATable() throws {
         try check([
             Section("cast.overlay", required: true, doc: "Overlay.", fields: [.schemaOnly("on")]),
+            Section("cast.overlay", required: true, fields: []),
             Section("cast", doc: "Cast.", fields: [.schemaOnly("button")]),
             Section("cast", doc: "Ignored: the table has a doc.", fields: [.schemaOnly("theme")]),
             .rows("cast.cursor.rule", row: ConfigSchema.Table<Root2>(fields: [.schemaOnly("name")])),
