@@ -52,7 +52,7 @@ public enum EntranceEffect: String, Sendable, Hashable, CaseIterable {
     case fadeIn = "fade-in"
     /// Falls into place while it fades in.
     case dropIn = "drop-in"
-    /// Grows from less than half its size while it fades in.
+    /// Grows from a small size while it fades in.
     case bloom
     /// One of the kinds above, picked by `rolled()`.
     case random

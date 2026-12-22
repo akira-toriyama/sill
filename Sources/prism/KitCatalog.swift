@@ -831,7 +831,7 @@ let x = tween.value(at: now, from: x0, to: x1)   // eased lerp, this frame
         isAtom: true),
     KitComponent(
         name: "TransitionFrame", module: "Effects",
-        kind: "Exit and entrance effects — the motion behind the config words fade / explode / drop / rise / slide / vibrate / burst and pop / cascade / fade-in / drop-in / bloom",
+        kind: "Exit and entrance effects — the motion behind the config words fade / explode / drop / rise / slide-left / slide-right / vibrate / fireworks / confetti and pop / cascade / fade-in / drop-in / bloom",
         summary: "One pure function per direction: a word, a progress and the app's tuning in, a frame (dx, dy, scale, alpha) out. The words live in Palette, so a Core validates its config without AppKit; the app keeps its distances and curves in a tuning value, its clock and its duration.",
         consumes: "Pure functions — nothing to retain. `import Effects` (and `Motion` for the curves). When the effect starts, keep `effect.rolled()`; each frame, turn `now` into a progress with `ThemedTransition.progress` and apply the resolved frame to the view.",
         keyAPI: [
