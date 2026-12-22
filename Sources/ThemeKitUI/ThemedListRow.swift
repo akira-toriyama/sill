@@ -378,6 +378,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             // still ENDS in the right orientation — the state is conveyed, the
             // travel between the two states is not.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isCollapsed)
+            .accessibilityHidden(true)     // see `headerGlyph`
     }
 
     /// A section header's KIND glyph (facet: funnel = matched / tray =
@@ -386,20 +387,27 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     /// host declaring a header glyph got silence (the design doc's §4.3 gap).
     /// Templates tint to the header's own title ink (emphasis included);
     /// nothing reserves a column — a glyphless header is untouched.
+    ///
+    /// Hidden from accessibility, like the caret: SwiftUI marks the FIRST
+    /// accessible element of a `Section` header as its heading, so an unlabelled
+    /// picture in front of the title takes the heading and VoiceOver reads no name.
     @ViewBuilder private func headerGlyph(hasSubtitle: Bool) -> some View {
         if let image = item.image {
             let side = image.isTemplate ? metrics.iconGlyph : metrics.imageBox
-            if image.isTemplate {
-                let ink: NSColor = item.isEmphasized ? palette.primary
-                    : (hasSubtitle ? palette.foreground : palette.muted)
-                Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
-                    .frame(width: side, height: side)
-                    .foregroundColor(Color(nsColor: ink))
-            } else {
-                Image(nsImage: image).renderingMode(.original).interpolation(.high)
-                    .resizable().scaledToFit()
-                    .frame(width: side, height: side)
+            Group {
+                if image.isTemplate {
+                    let ink: NSColor = item.isEmphasized ? palette.primary
+                        : (hasSubtitle ? palette.foreground : palette.muted)
+                    Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
+                        .frame(width: side, height: side)
+                        .foregroundColor(Color(nsColor: ink))
+                } else {
+                    Image(nsImage: image).renderingMode(.original).interpolation(.high)
+                        .resizable().scaledToFit()
+                        .frame(width: side, height: side)
+                }
             }
+            .accessibilityHidden(true)
         }
     }
 
