@@ -220,14 +220,12 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             Color.clear.overlay(Rectangle().fill(Color(nsColor: palette.border)).frame(height: 1))
         case let .sectionHeader(subtitle, _):
             HStack(spacing: 0) {
-                // SwiftUI marks a Section header's FIRST accessible element as the
-                // heading: an unlabelled picture there would take it from the title.
                 if isCollapsibleHeader {
-                    disclosureCaret.accessibilityHidden(true)
+                    disclosureCaret
                     Color.clear.frame(width: metrics.disclosureGap)
                 }
                 if item.image != nil {
-                    headerGlyph(hasSubtitle: subtitle != nil).accessibilityHidden(true)
+                    headerGlyph(hasSubtitle: subtitle != nil)
                     Color.clear.frame(width: metrics.gapImageToText)
                 }
                 headerContent(subtitle: subtitle)
@@ -236,6 +234,11 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             }
             .padding(.leading, metrics.leadingInset + indentWidth)
             .padding(.trailing, metrics.trailingInset)
+            // One heading, named by the title. SwiftUI's own pick is the header's
+            // first element, and a leading glyph or caret has no name.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(subtitle.map { "\(item.primary), \($0)" } ?? item.primary)
+            .accessibilityAddTraits(.isHeader)
         case .row:
             HStack(spacing: 0) {
                 Color.clear.frame(width: metrics.leadingInset + indentWidth)
