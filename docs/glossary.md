@@ -29,7 +29,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 
 **Contents**
 
-1. [Modules and layers](#1-modules-and-layers) — module, product, pure module, AppKit module, Core, layer, dependency rule, front, draw layer, atom, mechanism-only
+1. [Modules and layers](#1-modules-and-layers) — module, product, pure module, AppKit module, Core, layer, dependency rule, front, draw layer, atom, mechanism-only, glob, CG coordinates, AppKit coordinates, primary screen
 2. [The theming contract](#2-the-theming-contract) — spec, resolved palette, resolve, derive recipe, role, canonical role field, sentinel, background mode, vibrancy, systemDynamic, process default, ambient theming, prop-drilling, precedence
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
@@ -48,7 +48,7 @@ layout. The words below distinguish the units that share that version.
 
 **module** — a directory under `Sources/<Name>/` compiled as one SwiftPM target.
 Names are bare nouns with **no `Sill` prefix** (`Palette`, not `SillPalette`).
-Seventeen exist; fifteen are shipped, `TestSupport` is test-only and `prism` is an
+Twenty exist; eighteen are shipped, `TestSupport` is test-only and `prism` is an
 executable. Distinguish from **product** — the `.library(name:…)` entry a
 consumer actually writes in its `Package.swift`. The two happen to be 1:1 today,
 but they are different things to the API surface: `scripts/api-guard.sh` diffs
@@ -58,7 +58,8 @@ breaks a consumer even when every symbol in it survives. `Package.swift`,
 
 **pure module** — a module that imports nothing platform-specific, so a consumer
 that links only it links **zero AppKit**: `Palette`, `CLIKit`, `LogKit`,
-`FileWatch`, `DaemonKit`, `ConfigSchema`, `ListCore`, `GridCore`, `Motion`, `Gesture`, `PixelArt`. Distinguish from
+`FileWatch`, `DaemonKit`, `ConfigSchema`, `ListCore`, `GridCore`, `Motion`, `Glob`,
+`ScreenCoords`, `Gesture`, `PixelArt`. Distinguish from
 **AppKit module** — `PaletteKit`, `Effects`, `ThemeKit` (and the SwiftUI fronts
 `ThemeKitUI`, `MarkdownKitUI`, which are `@MainActor` and reach AppKit on the
 floors). The split is enforced by the **dependency graph, not a flag or a
@@ -90,8 +91,8 @@ widget. A module name is deliberately **not** its primary public type — module
 
 **atom** — a pure module small enough to have no internal layering, shipped under
 the one sill tag alongside the rest: `Palette`, `CLIKit`, `LogKit`,
-`FileWatch`, `ConfigSchema`, `Gesture`, `PixelArt`. The word marks intent, not size: an atom takes no
-dependency it could avoid. `Sources/CLIKit/CLIKit.swift`, *header*.
+`FileWatch`, `ConfigSchema`, `Glob`, `ScreenCoords`, `Gesture`, `PixelArt`. The
+word marks intent, not size: an atom takes no dependency it could avoid. `Sources/CLIKit/CLIKit.swift`, *header*.
 
 **mechanism-only** — the boundary sill draws for shared code: sill supplies the
 MECHANISM, the app keeps the POLICY. A rule every app applies the same way counts
@@ -110,6 +111,20 @@ list it. A *standalone* modifier may also be given alone, in place of a verb
 (perch `overlay --theme NAME`). Distinguish from **arity** — how many values a
 flag consumes, each with the label help prints (`.takes("X", "Y")`).
 [`clikit.md`](clikit.md).
+
+**glob** — a pattern in which `*` is any run of characters and `?` is exactly one.
+It matches the whole text, ignores case, and has no escape. The `!` prefix that
+excludes an app is NOT part of a glob: it belongs to the app's list of patterns.
+`Sources/Glob/Glob.swift`, *globMatch*.
+
+**CG coordinates** — global screen positions with y growing DOWN from the top-left
+corner of the primary screen: `CGEvent`, `CGWindowList` and the accessibility
+(AX) API. Distinguish from **AppKit coordinates**, with y growing UP from the
+primary screen's bottom-left corner: `NSScreen`, `NSWindow`,
+`NSEvent.mouseLocation`. The **primary screen** is the one whose AppKit frame has
+its origin at (0, 0). It is not `NSScreen.main`, which is the screen of the key
+window. Its height alone converts a position on any screen, one above or below it
+included. `Sources/ScreenCoords/ScreenCoords.swift`, *appKitRect(fromCG:primaryHeight:)*.
 
 ---
 

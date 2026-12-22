@@ -60,6 +60,8 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `ListCore` | 状態を持つ list の widget の裏にある、Foundation だけの純粋なロジック（行 · 選択 · 折りたたみ · DnD の幾何）。List/ComboBox/Menu がこれを包む | 純粋 |
 | `GridCore` | `ThemedGridView` の裏にある、Foundation だけの純粋な grid の計算（適応する列数）（#17e） | 純粋 |
 | `Motion` | easing の曲線 — 純粋な `Easing` の `f(t)→value`。アプリがフレームごとに標本を取る | 純粋 |
+| `Glob` | `globMatch(_:pattern:)` — `*` / `?` の照合。全体に一致し、大文字小文字を区別しない。`!` の除外や空のリストの意味は、アプリが決める | 純粋 |
+| `ScreenCoords` | `appKitPoint(fromCG:primaryHeight:)` · `appKitRect` · `cgPoint(fromAppKit:primaryHeight:)` · `cgRect` — CG（y が下向き）と AppKit（y が上向き）の画面座標の変換。主画面の高さは呼ぶ側が渡す | 純粋（Foundation だけ） |
 | `Gesture` | `L U R D` の 4 方向の stroke の認識（wand と同等） | 純粋 |
 | `PixelArt` | 純粋なアーケードの BONUS の得点表のデータ + セルごとの決定的な picker（chomp #12） | 純粋 |
 | `ThemeKit` | 共有のテーマ付き **AppKit widget**（`ThemedTextField`、…） — SwiftUI の bridge が包む、AppKit の*描画*層 | AppKit / `@MainActor` |
