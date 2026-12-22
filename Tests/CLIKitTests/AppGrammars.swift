@@ -1,10 +1,11 @@
-// The four daemon CLIs of the family, as CLIKit grammars — the fixture that
-// shows sill's rules can carry each app's whole command line, so an app's
+// The CLIs of the family's five daemon apps, as CLIKit grammars — the fixture
+// that shows sill's rules can carry each app's whole command line, so an app's
 // adoption cannot break on a rule sill lacks.
 //
 // A SNAPSHOT, not a mirror: each table is the app's surface as read on
 // 2026-12-15 (chord d90962b, perch 5ee1220, wand d684162, facet aa5930d, all
-// pinned to sill 9.0.0), written in this grammar. An app that later changes its
+// pinned to sill 9.0.0) or 2026-12-22 (halo 4694c08; `needsDaemon` in the
+// other four), written in this grammar. An app that later changes its
 // surface does not have to update this file; a rule change in sill that breaks
 // one of these tables does have to explain itself.
 //
@@ -38,13 +39,25 @@ enum Fixture {
         CLIKit.Verb(flag, arity, summary, modifiers: modifiers, requires: requires, run: echo)
     }
 
+    /// A verb that needs the running daemon.
+    static func client(_ flag: String, _ summary: String,
+                       modifiers: [String] = [], requires: [String] = []) -> CLIKit.Verb {
+        client(flag, .flag, summary, modifiers: modifiers, requires: requires)
+    }
+
+    static func client(_ flag: String, _ arity: CLIKit.Arity, _ summary: String,
+                       modifiers: [String] = [], requires: [String] = []) -> CLIKit.Verb {
+        CLIKit.Verb(flag, arity, summary, modifiers: modifiers, requires: requires,
+                    needsDaemon: true, run: echo)
+    }
+
     static func modifier(_ flag: String, _ summary: String) -> CLIKit.Modifier {
         CLIKit.Modifier(flag, summary)
     }
 
     static func modifier(_ flag: String, _ arity: CLIKit.Arity, _ summary: String,
-                         standalone: Bool = false) -> CLIKit.Modifier {
-        CLIKit.Modifier(flag, arity, summary, standalone: standalone ? echo : nil)
+                         needsDaemon: Bool = false, standalone: Bool = false) -> CLIKit.Modifier {
+        CLIKit.Modifier(flag, arity, summary, needsDaemon: needsDaemon, standalone: standalone ? echo : nil)
     }
 
     // MARK: chord — config · daemon · query
@@ -66,22 +79,22 @@ enum Fixture {
                 modifier("--include-dropped", "also list dropped bindings"),
             ]),
             CLIKit.Domain("daemon", "lifecycle (needs a running daemon)", verbs: [
-                verb("--reload", "reload config", modifiers: ["--dry-run"]),
-                verb("--show", "print the last status line"),
-                verb("--quit", "stop the daemon"),
-                verb("--pause", "suspend all bindings"),
-                verb("--resume", "re-enable bindings"),
-                verb("--toggle", "flip paused and resumed"),
+                client("--reload", "reload config", modifiers: ["--dry-run"]),
+                client("--show", "print the last status line"),
+                client("--quit", "stop the daemon"),
+                client("--pause", "suspend all bindings"),
+                client("--resume", "re-enable bindings"),
+                client("--toggle", "flip paused and resumed"),
                 verb("--watch", "live per-event trace"),
                 verb("--resign", "re-sign Chord.app and restart"),
             ], modifiers: [
                 modifier("--dry-run", "preview what --reload would change"),
             ]),
             CLIKit.Domain("query", "live daemon state as JSON (needs a running daemon)", verbs: [
-                verb("--status", "paused / ax-granted / uptime"),
-                verb("--vars", "current state-variable values"),
-                verb("--loaded-bindings", "binding / fallback / alias counts"),
-                verb("--recent-fires", "recently fired bindings", modifiers: ["--limit"]),
+                client("--status", "paused / ax-granted / uptime"),
+                client("--vars", "current state-variable values"),
+                client("--loaded-bindings", "binding / fallback / alias counts"),
+                client("--recent-fires", "recently fired bindings", modifiers: ["--limit"]),
             ], modifiers: [
                 modifier("--limit", .takes("N"), "cap to the N most recent"),
             ]),
@@ -99,14 +112,15 @@ enum Fixture {
         bare: "run as agent (waits for the hotkey)",
         domains: [
             CLIKit.Domain("overlay", "hint / mode entry (needs a running daemon)",
-                          verbs: perchModes.map { verb($0, "enter \($0.dropFirst(2)) mode", modifiers: ["--theme"]) },
+                          verbs: perchModes.map { client($0, "enter \($0.dropFirst(2)) mode", modifiers: ["--theme"]) },
                           modifiers: [
-                            modifier("--theme", .takes("NAME"), "live theme override ('' clears it)", standalone: true),
+                            modifier("--theme", .takes("NAME"), "live theme override ('' clears it)",
+                                     needsDaemon: true, standalone: true),
                           ]),
             CLIKit.Domain("daemon", "lifecycle (needs a running daemon)", verbs: [
-                verb("--reload", "re-read config.toml"),
-                verb("--show", "print hotkey, alphabet, last event"),
-                verb("--quit", "stop the daemon"),
+                client("--reload", "re-read config.toml"),
+                client("--show", "print hotkey, alphabet, last event"),
+                client("--quit", "stop the daemon"),
             ]),
             CLIKit.Domain("config", "settings (no daemon required)", verbs: [
                 verb("--validate", "validate config.toml against the schema"),
@@ -129,9 +143,9 @@ enum Fixture {
         bare: "run as agent (CGEventTap loop)",
         domains: [
             CLIKit.Domain("daemon", "lifecycle (needs a running daemon)", verbs: [
-                verb("--reload", "re-read config.toml"),
-                verb("--show", "rule count, trigger, last gestures"),
-                verb("--quit", "stop the daemon"),
+                client("--reload", "re-read config.toml"),
+                client("--show", "rule count, trigger, last gestures"),
+                client("--quit", "stop the daemon"),
                 verb("--resign", "re-sign Wand.app and restart"),
             ]),
             CLIKit.Domain("cast", "stroke recognition", verbs: [
@@ -139,7 +153,7 @@ enum Fixture {
                 verb("--record", "draw a gesture, get a rule"),
             ]),
             CLIKit.Domain("tome", "menu rows", verbs: [
-                verb("--open", "pop the tome menu at a screen point",
+                client("--open", "pop the tome menu at a screen point",
                      modifiers: ["--selection", "--title"], requires: ["--items", "--at"]),
                 verb("--validate", "validate a standalone items file", requires: ["--items"]),
             ], modifiers: [
@@ -165,10 +179,10 @@ enum Fixture {
         bare: "run the server",
         domains: [
             CLIKit.Domain("view", "panels (tree | grid | rail)", verbs: [
-                verb("--open", .takes("NAME"), "open NAME (idempotent)",
+                client("--open", .takes("NAME"), "open NAME (idempotent)",
                      modifiers: ["--edge", "--loading", "--pos-x", "--pos-y", "--width", "--height"]),
-                verb("--hide", .takes("NAME"), "close NAME"),
-                verb("--toggle", .takes("NAME"), "toggle NAME"),
+                client("--hide", .takes("NAME"), "close NAME"),
+                client("--toggle", .takes("NAME"), "toggle NAME"),
             ], modifiers: [
                 modifier("--edge", .takes("SIDE"), "rail: dock against top|bottom|left|right"),
                 modifier("--loading", .takes("MS"), "tree: loading skeleton, cleared after MS"),
@@ -178,60 +192,60 @@ enum Fixture {
                 modifier("--height", .takes("N"), "tree: height"),
             ]),
             CLIKit.Domain("daemon", "server controls", verbs: [
-                verb("--theme", .takes("NAME"), "session theme"),
-                verb("--reload", "re-read config.toml"),
-                verb("--quit", "stop the server"),
+                client("--theme", .takes("NAME"), "session theme"),
+                client("--reload", "re-read config.toml"),
+                client("--quit", "stop the server"),
                 verb("--resign", "re-sign Facet.app and restart"),
                 verb("--rescue", "move stranded windows back on-screen"),
             ]),
             CLIKit.Domain("workspace", "the active workspace", verbs: [
-                verb("--focus", .takes("TARGET"), "switch (N | NAME | next | prev | recent)"),
-                verb("--layout", .takes("NAME"), "set the layout"),
-                verb("--retile", "re-apply the layout"),
-                verb("--balance", "reset master ratio / count"),
-                verb("--rotate", .takes("DEGREES"), "rotate the bsp tree"),
-                verb("--mirror", .takes("AXIS"), "flip the bsp tree"),
-                verb("--add", "append a workspace"),
-                verb("--remove", .takes("TARGET"), "remove a workspace (current | N)"),
-                verb("--rename", .takes("NAME"), "rename the active workspace"),
-                verb("--move", .takes("N"), "move it to position N"),
+                client("--focus", .takes("TARGET"), "switch (N | NAME | next | prev | recent)"),
+                client("--layout", .takes("NAME"), "set the layout"),
+                client("--retile", "re-apply the layout"),
+                client("--balance", "reset master ratio / count"),
+                client("--rotate", .takes("DEGREES"), "rotate the bsp tree"),
+                client("--mirror", .takes("AXIS"), "flip the bsp tree"),
+                client("--add", "append a workspace"),
+                client("--remove", .takes("TARGET"), "remove a workspace (current | N)"),
+                client("--rename", .takes("NAME"), "rename the active workspace"),
+                client("--move", .takes("N"), "move it to position N"),
             ]),
             CLIKit.Domain("section", "a section by index or label", verbs: [
-                verb("--focus", .takes("TARGET"), "focus the section"),
-                verb("--rename", .takes("N", "LABEL"), "rename the Nth section"),
-                verb("--match", .takes("N", "PREDICATE"), "retarget an isolate desktop"),
+                client("--focus", .takes("TARGET"), "focus the section"),
+                client("--rename", .takes("N", "LABEL"), "rename the Nth section"),
+                client("--match", .takes("N", "PREDICATE"), "retarget an isolate desktop"),
             ]),
             CLIKit.Domain("window", "the focused window", verbs: [
-                verb("--move-to", .takes("N"), "move it to workspace N", modifiers: ["--follow"]),
-                verb("--mark", .takes("NAME"), "mark it"),
-                verb("--focus-mark", .takes("NAME"), "focus the marked window"),
-                verb("--unmark", .takes("NAME"), "remove a mark"),
-                verb("--tag", .takes("NAME"), "add a tag"),
-                verb("--untag", .takes("NAME"), "remove a tag"),
-                verb("--toggle-tag", .takes("NAME"), "add or remove a tag"),
-                verb("--retag", .takes("OLD", "NEW"), "replace a tag"),
-                verb("--toggle-float", "flip its float flag"),
-                verb("--toggle-sticky", "pin it across workspaces"),
-                verb("--focus", .takes("DIR"), "focus the neighbour"),
-                verb("--move", .takes("DIR"), "swap with the neighbour"),
-                verb("--toggle-orientation", "bsp: rotate the parent split"),
-                verb("--cycle-stack", .takes("DIR"), "rotate the stack"),
-                verb("--grow-master", "widen the master area"),
-                verb("--shrink-master", "narrow the master area"),
-                verb("--inc-master", "one more window in master"),
-                verb("--dec-master", "one fewer window in master"),
+                client("--move-to", .takes("N"), "move it to workspace N", modifiers: ["--follow"]),
+                client("--mark", .takes("NAME"), "mark it"),
+                client("--focus-mark", .takes("NAME"), "focus the marked window"),
+                client("--unmark", .takes("NAME"), "remove a mark"),
+                client("--tag", .takes("NAME"), "add a tag"),
+                client("--untag", .takes("NAME"), "remove a tag"),
+                client("--toggle-tag", .takes("NAME"), "add or remove a tag"),
+                client("--retag", .takes("OLD", "NEW"), "replace a tag"),
+                client("--toggle-float", "flip its float flag"),
+                client("--toggle-sticky", "pin it across workspaces"),
+                client("--focus", .takes("DIR"), "focus the neighbour"),
+                client("--move", .takes("DIR"), "swap with the neighbour"),
+                client("--toggle-orientation", "bsp: rotate the parent split"),
+                client("--cycle-stack", .takes("DIR"), "rotate the stack"),
+                client("--grow-master", "widen the master area"),
+                client("--shrink-master", "narrow the master area"),
+                client("--inc-master", "one more window in master"),
+                client("--dec-master", "one fewer window in master"),
             ], modifiers: [
                 modifier("--follow", "switch there too"),
             ]),
             CLIKit.Domain("scratchpad", "named hidden shelves", verbs: [
-                verb("--stash", .takes("NAME"), "park the focused window"),
-                verb("--toggle", .takes("NAME"), "summon or re-park"),
-                verb("--release", .takes("NAME"), "drop it off the shelf"),
+                client("--stash", .takes("NAME"), "park the focused window"),
+                client("--toggle", .takes("NAME"), "summon or re-park"),
+                client("--release", .takes("NAME"), "drop it off the shelf"),
             ]),
             CLIKit.Domain("query", "read-only state", verbs: [
-                verb("--status", "the server's view of the world"),
-                verb("--windows", "every window as JSON", modifiers: ["--filter"]),
-                verb("--tags", "the tag vocabulary as JSON"),
+                client("--status", "the server's view of the world"),
+                client("--windows", "every window as JSON", modifiers: ["--filter"]),
+                client("--tags", "the tag vocabulary as JSON"),
             ], modifiers: [
                 modifier("--filter", .takes("EXPR"), "post-filter with a facet filter expression"),
             ]),
@@ -244,5 +258,17 @@ enum Fixture {
                     3: "also: query when the status file is missing",
                     4: "query data present but malformed"])
 
-    static let apps: [CLIKit.Grammar] = [chord, perch, wand, facet]
+    // MARK: halo — config (config-driven: no command needs the daemon)
+
+    static let halo = CLIKit.Grammar(
+        tool: "halo", version: "1.0.0",
+        summary: "active-window border for macOS",
+        bare: "run as agent (config-driven; no runtime CLI)",
+        domains: [
+            CLIKit.Domain("config", "config.toml (never starts the agent)", verbs: [
+                verb("--emit-schema", "print the config.toml JSON Schema"),
+            ]),
+        ])
+
+    static let apps: [CLIKit.Grammar] = [chord, perch, wand, facet, halo]
 }

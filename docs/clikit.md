@@ -1,14 +1,14 @@
 # CLIKit — the family's one command-line grammar
 
 `CLIKit` is the pure module (Foundation only) that owns the command line of the
-daemon apps: chord, perch, wand and facet. An app declares its command line once,
-as a `CLIKit.Grammar`, and CLIKit derives from that one table how argv resolves,
-which handler runs, what help prints, and how the process exits.
+daemon apps: chord, perch, wand, facet and halo. An app declares its command line
+once, as a `CLIKit.Grammar`, and CLIKit derives from that one table how argv
+resolves, which handler runs, what help prints, and how the process exits.
 
 The rules themselves, and the order in which they are checked, are written once
 in the header of [`Sources/CLIKit/CLIKit.swift`](../Sources/CLIKit/CLIKit.swift).
 This page is the guide: how to declare a grammar, what help looks like, and how
-to move an app from the v9 API.
+to move an app to a new major.
 
 ## The shape
 
@@ -31,11 +31,13 @@ enum PerchCLI {
         bare: "run as agent (waits for the hotkey)",
         domains: [
             CLIKit.Domain("overlay", "hint / mode entry (needs a running daemon)", verbs: [
-                CLIKit.Verb("--activate", "show the hint overlay now", modifiers: ["--theme"], run: activate),
-                CLIKit.Verb("--grid", "coordinate grid", modifiers: ["--theme"], run: grid),
+                CLIKit.Verb("--activate", "show the hint overlay now", modifiers: ["--theme"],
+                            needsDaemon: true, run: activate),
+                CLIKit.Verb("--grid", "coordinate grid", modifiers: ["--theme"],
+                            needsDaemon: true, run: grid),
             ], modifiers: [
                 CLIKit.Modifier("--theme", .takes("NAME"), "live theme override ('' clears it)",
-                                standalone: applyTheme),
+                                needsDaemon: true, standalone: applyTheme),
             ]),
             CLIKit.Domain("config", "settings (no daemon required)", verbs: [
                 CLIKit.Verb("--doctor", "health check", modifiers: ["--json"], run: doctor),
@@ -68,6 +70,11 @@ enum PerchCLI {
   or `requires:` (needed). A modifier no verb lists is a grammar error.
 - A **standalone** modifier (`standalone: handler`) may also be given alone, in
   place of a verb, and then runs that handler — perch's `overlay --theme NAME`.
+- **`needsDaemon: true`** declares that the command exits 3 when no daemon runs.
+  It goes on a verb, and on a standalone modifier for when it is given alone.
+  The handler makes the check, with DaemonKit's `requireRunning`, `send` or
+  `showStatus` ([daemon-link.md](daemon-link.md)), once it has judged its values.
+  The declaration is what lists 3 in help ([Exit codes](#exit-codes)).
 - An **arity** names its values: `.flag`, `.takes("NAME")`, `.takes("X", "Y")`,
   `.takes("PATTERN", optional: "APP")`. The labels are what help prints, so a
   flag's arity and its help cannot disagree.
@@ -154,14 +161,22 @@ CONFIG
 |---|---|---|
 | 0 | success | floor |
 | 2 | usage error — `resolve` failed | floor; `dispatch` returns it |
-| 3 | daemon precondition: no daemon running | floor; the app's handlers return it |
+| 3 | daemon precondition: no daemon running | floor, in a tool with a `needsDaemon` command; the app's handlers return it |
 | 1, 4, … | the app's own (a failed check, malformed data …) | the app, through `Grammar.exitCodes` |
 
-Every help lists the floor (`HelpTests.testTheExitCodeFloorIsAlwaysListed`). An
-app that gives a floor code in `exitCodes` adds a second line under the floor's
-wording instead of replacing it — wand's `3: "also: cast --record while a daemon
-is running"`. The constants are `CLIKit.ExitCode.ok`, `.usage`,
-`.daemonNotRunning`.
+Every help lists 0 and 2. The whole help and each domain's list 3 when any command
+of the tool declares `needsDaemon`, so halo, which has none, does not list it
+(`HelpTests.testTheExitCodeFloor`). An app that gives a listed floor code in
+`exitCodes` adds a second line under the floor's wording instead of replacing it —
+wand's `3: "also: cast --record while a daemon is running"`. The constants are
+`CLIKit.ExitCode.ok`, `.usage`, `.daemonNotRunning`.
+
+In a debug build, `dispatch` stops with an assertion when a command exits 3, does
+not declare `needsDaemon`, and the app gives 3 no text in `exitCodes`: help would
+not list a code the tool returns
+(`DispatchTests.testAnExit3TheTableDoesNotDeclareIsReported`). An app test that
+dispatches each daemon verb with no daemon running therefore finds a missing
+declaration.
 
 ## Outcome and the one exit site
 
@@ -192,8 +207,25 @@ The vocabulary (domain, verb and modifier names, summaries), what a value means
 (parse an integer, canonicalise a view name, clamp or refuse), any rule that
 depends on a value (facet: `--edge` only with `--view rail`), the wire strings a
 verb posts to the daemon, and each handler's own output. Talking to the daemon
-(liveness, posting a command, reading its status file) is not in CLIKit; it is
-planned as a separate product (projects t-wwjv).
+(liveness, posting a command, reading its status file) is `DaemonKit`'s
+([daemon-link.md](daemon-link.md)).
+
+## Moving an app to v11
+
+v11 lists exit 3 from a declaration.
+
+1. Add `needsDaemon: true` to each command that exits 3 when no daemon runs.
+   Without it, the app's help does not list 3.
+
+   | app | commands |
+   |---|---|
+   | chord | `daemon --reload`, `--show`, `--quit`, `--pause`, `--resume`, `--toggle`; every `query` verb |
+   | perch | every `overlay` verb and its `--theme`; every `daemon` verb |
+   | wand | `daemon --reload`, `--show`, `--quit`; `tome --open` |
+   | halo | none; delete the `exitCodes` text that says halo never exits 3 |
+
+   wand gives 3 a text of its own, so the assertion in `dispatch` does not find a
+   missing declaration there: check `wand --help` for `daemon precondition`.
 
 ## Moving an app to v10
 
@@ -248,6 +280,7 @@ Per app, from the survey (projects t-eyts):
   `facet query` needs a verb. `Tests/CLIKitTests/AppGrammars.swift` shows one
   provisional placement; facet's adoption task chooses the spelling.
 
-`Tests/CLIKitTests/AppGrammars.swift` holds all four command lines as grammars
-(a snapshot of 2026-12-15), and `ResolveTests.testEveryVerbOfEveryAppResolves`
-resolves every verb and modifier of each: no app needs a rule CLIKit lacks.
+`Tests/CLIKitTests/AppGrammars.swift` holds the five apps' command lines as
+grammars (a snapshot; its header has the dates), and
+`ResolveTests.testEveryVerbOfEveryAppResolves` resolves every verb and modifier
+of each: no app needs a rule CLIKit lacks.

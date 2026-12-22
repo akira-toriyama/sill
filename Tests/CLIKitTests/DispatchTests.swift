@@ -60,13 +60,31 @@ final class DispatchTests: XCTestCase {
     func testAHandlersOutcomeIsReturnedAsIs() {
         let g = CLIKit.Grammar(tool: "t", version: "0", summary: "s", bare: "b", domains: [
             CLIKit.Domain("d", "d", verbs: [
-                CLIKit.Verb("--fail", "fail") { _ in .fail(3, "t: no daemon running") },
+                CLIKit.Verb("--fail", "fail", needsDaemon: true) { _ in .fail(3, "t: no daemon running") },
                 CLIKit.Verb("--printed", "printed") { _ in .code(1) },
             ]),
         ])
         XCTAssertEqual(dispatch(["d", "--fail"], g),
                        CLIKit.Outcome(exitCode: 3, stdout: "", stderr: "t: no daemon running\n"))
         XCTAssertEqual(dispatch(["d", "--printed"], g), CLIKit.Outcome(exitCode: 1))
+    }
+
+    /// `dispatch` asserts that this is nil: an exit 3 help does not list means
+    /// the table lacks a `needsDaemon`.
+    func testAnExit3TheTableDoesNotDeclareIsReported() {
+        let refused = CLIKit.Outcome.fail(3, "no daemon running")
+        func report(_ g: CLIKit.Grammar, _ domain: String, _ verb: String,
+                    _ outcome: CLIKit.Outcome? = nil) -> String? {
+            g.undeclaredDaemonExit(outcome ?? refused, of: CLIKit.Invocation(domain: domain, verb: verb, flags: [:]))
+        }
+        XCTAssertEqual(report(Fixture.chord, "config", "--show"),
+                       "`chord config --show` exited 3 but does not declare `needsDaemon: true`, "
+                         + "which is what lists exit 3 in help")
+        XCTAssertNil(report(Fixture.chord, "config", "--show", .code(1)))
+        XCTAssertNil(report(Fixture.chord, "daemon", "--show"))
+        XCTAssertNil(report(Fixture.perch, "overlay", "--theme"))
+        // wand gives 3 a second meaning in `exitCodes`, so help lists it.
+        XCTAssertNil(report(Fixture.wand, "cast", "--record"))
     }
 
     // MARK: usage errors — one line on stderr, exit 2, pointing at the help that answers it

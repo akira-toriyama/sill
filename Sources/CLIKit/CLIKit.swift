@@ -1,6 +1,6 @@
 // CLIKit — the family's one command-line grammar.
 //
-// The daemon CLIs (chord · perch · wand · facet) share one shape:
+// The daemon CLIs (chord · perch · wand · facet · halo) share one shape:
 //
 //     <tool>                                    run the daemon (bare)
 //     <tool> <domain> --<verb> [VALUE …] [--<modifier> [VALUE …] …]
@@ -62,9 +62,10 @@
 // the wire strings a verb posts to the daemon, and every handler's own output.
 // CLIKit never exits except in `finish`, and never prints except there.
 //
-// EXIT CODES: 0 success, 2 usage, 3 daemon precondition — the family floor,
-// always present in help. An app adds its own codes (1, 4, …) or a note to a
-// floor code through `Grammar.exitCodes`.
+// EXIT CODES: 0 success, 2 usage, 3 daemon precondition — the family floor.
+// Help always lists 0 and 2, and lists 3 when a verb declares `needsDaemon`:
+// a tool whose commands never need the daemon (halo) never exits 3. An app adds
+// its own codes (1, 4, …) or a note to a floor code through `Grammar.exitCodes`.
 //
 // Foundation only, Sendable, zero AppKit, zero Palette — a pure atom shipped
 // under the one sill tag. The handlers are `@MainActor` because the apps' are
@@ -113,13 +114,14 @@ public extension CLIKit {
         }
     }
 
-    /// The exit-code floor the family shares. Every help lists these three;
-    /// an app adds its own codes on top (`Grammar.exitCodes`).
+    /// The exit-code floor the family shares: every app gives these codes
+    /// these meanings, and adds its own on top (`Grammar.exitCodes`).
     enum ExitCode {
         public static let ok: Int32 = 0
         /// A usage error — `resolve` failed. The reason is on stderr.
         public static let usage: Int32 = 2
-        /// The command needs a running daemon and none is running.
+        /// The command needs a running daemon and none is running. The verb
+        /// declares it (`Verb.needsDaemon`), and help then lists it.
         public static let daemonNotRunning: Int32 = 3
     }
 }

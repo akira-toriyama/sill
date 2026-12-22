@@ -41,7 +41,8 @@ public extension CLIKit {
     /// Resolve `argv` and act on it: nil for a bare argv (the app runs its
     /// daemon), help or the version as an `ok`, a usage error as exit 2 with
     /// `<tool>: <reason>` on stderr, otherwise whatever the handler returns.
-    /// Never exits, so a test can call it with any argv.
+    /// Never exits, so a test can call it with any argv. In a debug build it
+    /// stops on an exit 3 that help does not list (`needsDaemon` missing).
     @MainActor
     static func dispatch(_ argv: [String], _ grammar: Grammar) -> Outcome? {
         switch resolve(argv, grammar) {
@@ -52,7 +53,10 @@ public extension CLIKit {
         case .success(.version):
             return .ok("\(grammar.tool) \(grammar.version)")
         case let .success(.run(invocation)):
-            return grammar.handler(for: invocation)(invocation)
+            let outcome = grammar.handler(for: invocation)(invocation)
+            let undeclared = grammar.undeclaredDaemonExit(outcome, of: invocation)
+            assert(undeclared == nil, undeclared ?? "")
+            return outcome
         case let .failure(error):
             return .fail(ExitCode.usage, "\(grammar.tool): " + error.message(in: grammar))
         }
@@ -74,6 +78,19 @@ public extension CLIKit {
 }
 
 extension CLIKit.Grammar {
+    /// Why help is wrong about `outcome`: it is an exit 3 from a command that
+    /// does not declare `needsDaemon`, and `exitCodes` gives 3 no meaning of
+    /// the app's own (wand: `cast --record` refuses while a daemon runs). nil
+    /// when the table and the handler agree.
+    func undeclaredDaemonExit(_ outcome: CLIKit.Outcome, of invocation: CLIKit.Invocation) -> String? {
+        let code = CLIKit.ExitCode.daemonNotRunning
+        guard outcome.exitCode == code, exitCodes[code] == nil, let d = domain(named: invocation.domain),
+              !(d.verb(invocation.verb)?.needsDaemon ?? d.modifier(invocation.verb)?.needsDaemon ?? false)
+        else { return nil }
+        return "`\(tool) \(d.name) \(invocation.verb)` exited \(code) but does not declare `needsDaemon: true`, "
+            + "which is what lists exit \(code) in help"
+    }
+
     /// The handler a resolved invocation names. `resolve` only ever returns
     /// invocations of this grammar, so a miss is a programming error.
     func handler(for invocation: CLIKit.Invocation) -> CLIKit.Handler {
