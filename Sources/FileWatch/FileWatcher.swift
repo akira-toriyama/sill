@@ -37,6 +37,14 @@
 //     fixed time after the FIRST event, which can land in the middle of a
 //     save; a leading edge would hand the app a truncated file on an in-place
 //     save. Neither is offered.
+//   * An empty file is held back. `cat src > config.toml` truncates the file
+//     and writes it later, once `cat` runs; 1.4 s passed between the two on a
+//     fresh capsule VM, longer than the debounce. So when the events have settled
+//     and the file is empty, and the app has not been told that yet,
+//     `onChange` waits up to `emptyGrace` for the content. A file emptied on
+//     purpose is delivered when the grace ends. The app's config loader cannot
+//     do this in FileWatch's place: an empty file is a valid config (every key
+//     at its default), and the loader sees the same empty file in both cases.
 //   * A change made between `open` and the kernel registering the source
 //     raises no event, so it is looked for: when the registration lands, the
 //     file's `stat` is compared with the one taken at `open`.
@@ -52,6 +60,8 @@
 // `dispatchMain`). All four family consumers reload on the main actor.
 //
 // Known limits, none of which the four copies handled either:
+//   * A save that leaves the file empty for longer than `emptyGrace` is
+//     delivered twice, the first time with the empty file.
 //   * A symlink in a PARENT component (`~/.config/<app>` -> a dotfiles
 //     directory) is followed when the watch is armed, but retargeting that
 //     directory link is not noticed until the next event on the file.
@@ -65,7 +75,9 @@ public final class FileWatcher {
     /// The watched path. A relative path given to `init` is resolved against
     /// the current directory once, at init.
     public nonisolated let path: String
-    /// How long the events must stay quiet before `onChange` runs.
+    /// How long the events must stay quiet before `onChange` runs. A file that
+    /// has just become empty is held back longer, for up to 3 seconds, in case
+    /// a save has truncated it and not written it yet.
     public nonisolated let debounce: Duration
     /// `true` between `start()` and `stop()`.
     public private(set) var isRunning = false
@@ -85,9 +97,19 @@ public final class FileWatcher {
     private var nextSerial = 0
     /// A change was seen and `onChange` has not run for it yet.
     private var pending = false
+    /// The file's size when the app last had reason to read it: at `start()`
+    /// and at each `onChange`. nil while the file is missing.
+    private var knownSize: Int64?
+    /// When the wait for an empty file's content ends; nil when not waiting.
+    private var graceEnd: DispatchTime?
     /// Bumped on every (re)scheduled delivery and on `stop()`; a timer that
     /// fires with an older value is stale and does nothing.
     private var deliveryToken = 0
+
+    /// How long an empty file is held back. Twice the 1.4 s measured between
+    /// the truncate and the write of one save, rounded up. Every event during
+    /// the wait keeps the same end, so a file that stays empty is delivered.
+    static let emptyGrace: DispatchTimeInterval = .seconds(3)
 
     /// - Parameters:
     ///   - path: the file to watch. It may be missing, and so may its parent
@@ -95,7 +117,7 @@ public final class FileWatcher {
     ///   - debounce: the quiet time before `onChange` runs. Must not be negative.
     ///   - trace: optional; receives one line per state transition (the file
     ///     appeared / was removed / was replaced, a path that could not be
-    ///     opened). Route it to the app's `Log`.
+    ///     opened, an empty file held back). Route it to the app's `Log`.
     ///   - onChange: runs on the main actor after a change has settled.
     public init(path: String,
                 debounce: Duration = .milliseconds(150),
@@ -125,6 +147,7 @@ public final class FileWatcher {
         guard !isRunning else { return }
         isRunning = true
         _ = resync()
+        knownSize = fileNode?.size
         if fileNode != nil {
             trace?("watching \(path)")
         } else {
@@ -144,6 +167,8 @@ public final class FileWatcher {
         anchors = [:]
         fileNode = nil
         pending = false
+        knownSize = nil
+        graceEnd = nil
         deliveryToken &+= 1
     }
 
@@ -175,15 +200,29 @@ public final class FileWatcher {
 
     private func markChanged() {
         pending = true
+        scheduleDelivery(at: .now() + delay)
+    }
+
+    private func scheduleDelivery(at deadline: DispatchTime) {
         deliveryToken &+= 1
         let token = deliveryToken
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: deadline) { [weak self] in
             MainActor.assumeIsolated { self?.deliveryDue(token) }
         }
     }
 
     private func deliveryDue(_ token: Int) {
         guard isRunning, pending, token == deliveryToken else { return }
+        let size = Node(path: path)?.size
+        if size == 0, knownSize != 0 {
+            if graceEnd == nil {
+                graceEnd = .now() + Self.emptyGrace
+                trace?("\(path) is empty; waiting for its content")
+            }
+            if let end = graceEnd, .now() < end { return scheduleDelivery(at: end) }
+        }
+        graceEnd = nil
+        knownSize = size
         pending = false
         onChange()
     }

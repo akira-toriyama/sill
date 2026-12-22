@@ -189,6 +189,83 @@ final class FileWatcherTests: XCTestCase {
         XCTAssertEqual(rec.last, "a = 22\n")
     }
 
+    // MARK: a file that is empty for a while
+
+    func testAnInPlaceSaveThatWritesLateDeliversOnceWithTheContent() throws {
+        // `cat src > config.toml`: the shell truncates the file, then starts
+        // `cat`. 1.4 s passed between the two on a fresh capsule VM.
+        let dir = try makeDirectory(); defer { try? FileManager.default.removeItem(atPath: dir) }
+        let path = dir + "/config.toml"
+        create(path, "a = 1\n")
+        let rec = Recorder()
+        let w = watcher(path, rec)
+        w.start(); defer { w.stop() }
+        spin(0.05)
+
+        let handle = try XCTUnwrap(FileHandle(forWritingAtPath: path))
+        try handle.truncate(atOffset: 0)
+        spin(1.5)
+        try handle.write(contentsOf: Data("a = 2\n".utf8))
+        try handle.close()
+        expectDeliveries(1, rec)
+        XCTAssertEqual(rec.contents, ["a = 2\n"], "the empty file must not be read")
+    }
+
+    func testANewFileThatIsWrittenLateDeliversOnceWithTheContent() throws {
+        // The same command when config.toml does not exist yet.
+        let dir = try makeDirectory(); defer { try? FileManager.default.removeItem(atPath: dir) }
+        let path = dir + "/config.toml"
+        let rec = Recorder()
+        let w = watcher(path, rec)
+        w.start(); defer { w.stop() }
+        spin(0.05)
+
+        create(path, "")
+        spin(0.3)
+        try writeInPlace(path, "a = 1\n")
+        expectDeliveries(1, rec)
+        XCTAssertEqual(rec.contents, ["a = 1\n"], "the empty file must not be read")
+    }
+
+    func testAFileEmptiedOnPurposeDeliversOnceAfterTheGrace() throws {
+        let dir = try makeDirectory(); defer { try? FileManager.default.removeItem(atPath: dir) }
+        let path = dir + "/config.toml"
+        create(path, "a = 1\n")
+        let rec = Recorder()
+        let w = watcher(path, rec)
+        w.start(); defer { w.stop() }
+        spin(0.05)
+
+        XCTAssertEqual(truncate(path, 0), 0)
+        spin(1.5)
+        XCTAssertEqual(rec.count, 0, "still inside the 3 s grace")
+        // An event on the empty file does not extend the grace: it ends about
+        // 1.5 s from here, and would end 3 s from here if it were extended.
+        XCTAssertEqual(utimes(path, nil), 0)
+        expectDeliveries(1, rec, timeout: 2.2)
+        XCTAssertEqual(rec.last, "")
+
+        // The app has read the file as empty, so there is nothing to wait for.
+        XCTAssertEqual(utimes(path, nil), 0)
+        expectDeliveries(2, rec, timeout: 1)
+    }
+
+    func testRemovingTheFileEndsTheGrace() throws {
+        let dir = try makeDirectory(); defer { try? FileManager.default.removeItem(atPath: dir) }
+        let path = dir + "/config.toml"
+        create(path, "a = 1\n")
+        let rec = Recorder()
+        let w = watcher(path, rec)
+        w.start(); defer { w.stop() }
+        spin(0.05)
+
+        XCTAssertEqual(truncate(path, 0), 0)
+        spin(0.3)
+        remove(path)
+        expectDeliveries(1, rec, timeout: 1)
+        XCTAssertNil(rec.last, "the app reloads and finds no file")
+    }
+
     // MARK: missing files and directories
 
     func testAMissingFileIsPickedUpWhenCreated() throws {
