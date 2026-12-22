@@ -6,7 +6,7 @@ public struct MarkdownStyle: Sendable {
     public var baseFontSize: CGFloat
     public var headingScales: [CGFloat]   // h1..h6 multipliers of baseFontSize
     public var bodyLineSpacing: CGFloat
-    public var listIndent: CGFloat
+    public var listIndent: CGFloat         // one step in, for each list around the text
     public var codeBlockIndent: CGFloat
     public var blockquoteIndent: CGFloat
     public var codeBlockParagraphSpacing: CGFloat

@@ -78,6 +78,80 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertTrue(s.contains("☐  todo"))
     }
 
+    // MARK: - Nested lists
+
+    func testNestedListsStepInWithDepthAndWrapUnderTheirText() {
+        let step = MarkdownStyle.default.listIndent
+        let long = String(repeating: "word ", count: 20)
+        for (one, two, three) in [("- ", "  - ", "    - "), ("1. ", "   1. ", "      1. ")] {
+            let starts = lineStarts(render("\(one)\(long)\n\(two)\(long)\n\(three)\(long)"))
+            for (depth, paragraph) in starts.enumerated() {
+                XCTAssertEqual(paragraph.first, step * CGFloat(depth), "marker at depth \(depth + 1)")
+                XCTAssertGreaterThan(paragraph.count, 1, "the sample must wrap")
+                XCTAssertEqual(Set(paragraph.dropFirst()), [step * CGFloat(depth + 1)],
+                               "wrapped lines at depth \(depth + 1)")
+            }
+            XCTAssertEqual(starts.count, 3)
+        }
+    }
+
+    func testAnItemAfterANestedListStepsBackOut() {
+        let step = MarkdownStyle.default.listIndent
+        let starts = lineStarts(render("- a\n  - b\n    - c\n  - d\n- e\n\nafter"))
+        XCTAssertEqual(starts, [[0], [step], [step * 2], [step], [0], [0]])
+    }
+
+    func testLaterParagraphsOfAnItemStartUnderItsText() {
+        let step = MarkdownStyle.default.listIndent
+        let starts = lineStarts(render("- a\n\n  second\n\n  - b  \n    hard break\n\n    # heading"))
+        XCTAssertEqual(starts, [[0], [step], [step], [step * 2], [step * 2]])
+    }
+
+    func testTwoMarkersOnOneLineWrapUnderTheInnerText() {
+        let step = MarkdownStyle.default.listIndent
+        let starts = lineStarts(render("- - " + String(repeating: "word ", count: 20)))
+        XCTAssertEqual(starts.count, 1)
+        XCTAssertEqual(Set(starts[0].dropFirst()), [step * 2])
+    }
+
+    func testBoxesInAListItemStepInWithItsText() {
+        let step = MarkdownStyle.default.listIndent
+        for box in ["```\ncode\n```", "> quote", "| A |\n|---|\n| 1 |"] {
+            let outside = lineStarts(render(box))[0][0]
+            for depth in 1...2 {
+                let pad = String(repeating: "  ", count: depth)
+                let markers = (0..<depth).map { String(repeating: "  ", count: $0) + "- item\n\n" }
+                let source = markers.joined()
+                    + box.split(separator: "\n").map { pad + $0 }.joined(separator: "\n")
+                XCTAssertEqual(lineStarts(render(source))[depth][0], outside + step * CGFloat(depth),
+                               accuracy: 0.01, "\(box.debugDescription) at depth \(depth)")
+            }
+        }
+    }
+
+    func testListsInABlockquoteStepInToo() {
+        let step = MarkdownStyle.default.listIndent
+        let starts = lineStarts(render("> text\n>\n> - a\n>   - b\n>     - c"))
+        let text = starts[0][0]
+        XCTAssertEqual(starts.prefix(4).map { $0[0] - text }, [0, 0, step, step * 2])
+    }
+
+    func testANestedOrderedListKeepsItsOwnNumbers() {
+        XCTAssertEqual(render("3. a\n   1. b\n   2. c\n4. d\n   1. e").string,
+                       "3.  a\n1.  b\n2.  c\n4.  d\n1.  e")
+    }
+
+    /// The x at which each line's first glyph is drawn, one array for each paragraph.
+    private func lineStarts(_ a: NSAttributedString) -> [[CGFloat]] {
+        var out: [[CGFloat]] = []
+        eachLine(of: a) { layoutManager, glyphs, rect in
+            let first = layoutManager.characterIndexForGlyph(at: glyphs.location)
+            if first == 0 || (a.string as NSString).character(at: first - 1) == 0x0A { out.append([]) }
+            out[out.count - 1].append(rect.minX + layoutManager.location(forGlyphAt: glyphs.location).x)
+        }
+        return out
+    }
+
     // MARK: - Block separator (the one block-join policy)
 
     func testSiblingBlocksJoinedByOneBodyAttributedNewlineWithNoTrailer() {
@@ -160,6 +234,16 @@ final class MarkdownRendererTests: XCTestCase {
     /// Lay the string out in the real TextKit 1 stack and return, per character
     /// index, the height of the line fragment it lands in.
     private func fragmentHeights(_ a: NSAttributedString) -> [CGFloat] {
+        var out = [CGFloat](repeating: 0, count: a.length)
+        eachLine(of: a) { layoutManager, glyphs, rect in
+            let chars = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            for i in chars.location ..< min(NSMaxRange(chars), a.length) { out[i] = rect.height }
+        }
+        return out
+    }
+
+    private func eachLine(of a: NSAttributedString,
+                          _ body: (NSLayoutManager, _ glyphs: NSRange, _ rect: NSRect) -> Void) {
         let storage = NSTextStorage(attributedString: a)
         let lm = InlineCodePillLayoutManager()
         storage.addLayoutManager(lm)
@@ -169,16 +253,13 @@ final class MarkdownRendererTests: XCTestCase {
         lm.addTextContainer(container)
         lm.ensureLayout(for: container)
 
-        var out = [CGFloat](repeating: 0, count: a.length)
         var glyph = 0
         while glyph < lm.numberOfGlyphs {
             var glyphRange = NSRange()
             let rect = lm.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &glyphRange)
-            let chars = lm.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
-            for i in chars.location ..< min(NSMaxRange(chars), a.length) { out[i] = rect.height }
+            body(lm, glyphRange, rect)
             glyph = NSMaxRange(glyphRange)
         }
-        return out
     }
 
     // MARK: - GFM table (floor-3 NSTextTable path)
