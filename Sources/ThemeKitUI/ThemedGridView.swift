@@ -50,7 +50,7 @@ public struct GridPreview<ID: Hashable> {
 public struct ThemedGridView<Data, ID, Cell>: View
 where Data: RandomAccessCollection, ID: Hashable, Cell: View {
 
-    private let data: Data
+    private var data: Data
     private let idKey: KeyPath<Data.Element, ID>
     private let layout: GridLayout
     private let axis: Axis
@@ -73,9 +73,10 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     // Drag/reorder (t-n3be) — the live lift + the per-cell frames the pure
     // resolver consumes (the list's DragInfo/geomMap twin). `isKeyboard` marks
     // a Space-lifted drag (t-mej6 G3): its target comes from the aim list, not
-    // the pointer.
+    // the pointer, and `location` is not used.
     private struct DragInfo { var source: ID; var target: GridDropTarget<ID>?; var location: CGPoint; var tilt: CGFloat = 0; var isKeyboard: Bool = false }
     @State private var dragState: DragInfo?
+    @State private var dragInputs = GridDragInputs<Data, ID>()   // what the pointer drag reads (see `current`)
     @State private var cellFrames: [AnyHashable: CGRect] = [:]
     // Keyboard-drag aim (t-mej6 G3): the validated candidate list a lift walks,
     // and the current aim (the list's dragAim/dragAimIndex twin — the grid
@@ -240,17 +241,19 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     }
 
     public var body: some View {
+        let _ = dragInputs.latest = .init(data: data, dragMode: dragMode,
+                                          dropValidate: dropValidate, onDrop: onDropHandler)
         GeometryReader { geo in
             gridContainer(geo)
             .focusable(keyboardFocusable)
             .focused($isFocused)
             .onKeyPress(.return) {
-                if keyboardDragging { commitKeyboardDrag(); return .handled }
+                if keyboardDragging { commitDrag(); return .handled }
                 if let c = cursor { onActivate?(c); return .handled }
                 return .ignored
             }
             .onKeyPress(.space) {
-                if keyboardDragging { commitKeyboardDrag(); return .handled }
+                if keyboardDragging { commitDrag(); return .handled }
                 if dragMode != nil, cursor != nil { liftKeyboard(); return .handled }
                 return .ignored
             }
@@ -258,12 +261,12 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
                 // Only a live keyboard lift owns Esc — otherwise it stays the
                 // host's (an overlay grid dismisses on it).
                 guard keyboardDragging else { return .ignored }
-                cancelKeyboardDrag(); return .handled
+                cancelDrag(); return .handled
             }
             .onMoveCommand { move($0) }
             .onAppear { recomputeLayout(geo.size) }
             .onChange(of: geo.size) { recomputeLayout(geo.size) }
-            .onChange(of: ids) { _, newIds in
+            .onChange(of: ids) { oldIds, newIds in
                 let present = Set(newIds)
                 // Reap ids that no longer exist WHOEVER owns the storage. Handing
                 // in a binding says "I want to observe the selection", not "I will
@@ -272,9 +275,7 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
                 selection.wrappedValue = reconcileGridSelection(selection.wrappedValue, existing: present)
                 if let c = cursor, !present.contains(c) { cursor = nil }
                 if let h = hovered, !present.contains(h) { hovered = nil }
-                if let ds = dragState, !present.contains(ds.source) {
-                    dragState = nil; dragAim = []; dragAimIndex = 0
-                }
+                reconcileDrag(from: oldIds)
                 recomputeLayout(geo.size)      // fit sizing tracks the count
             }
         }
@@ -408,27 +409,99 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
                                      mode: mode, validate: dropValidate)
     }
 
+    /// This grid with the inputs of its LAST render — what the pointer drag must
+    /// resolve and commit against. SwiftUI keeps delivering a `DragGesture` to a
+    /// cell that has left the grid, and that cell's closures still hold the view
+    /// value they were built with: there, `self.data` is the data as it was before
+    /// the change (`ThemedGridDragLivenessTests`).
+    private var current: Self {
+        guard let inputs = dragInputs.latest else { return self }
+        var grid = self
+        grid.data = inputs.data
+        grid.dragMode = inputs.dragMode
+        grid.dropValidate = inputs.dropValidate
+        grid.onDropHandler = inputs.onDrop
+        return grid
+    }
+
+    /// Whether the cell `id` is in the grid and may be a drag source.
+    private func canLift(_ id: ID) -> Bool { dragMode != nil && ids.contains(id) }
+
     private func cellDragGesture(_ id: ID) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedGridContentSpace))
-            .onChanged { value in
-                if dragState == nil {
-                    dragState = DragInfo(source: id, target: nil, location: value.location)
-                }
-                var ds = dragState!
-                // Lean into the sideways motion (the list ghost's card tilt),
-                // smoothed against the previous frame.
-                let dx = value.location.x - ds.location.x
-                ds.tilt = max(-7, min(7, ds.tilt * 0.6 + dx * 0.8))
-                ds.location = value.location
-                ds.target = pointerDropTarget(at: value.location, source: ds.source, frames: orderedFrames)
-                dragState = ds
-            }
-            .onEnded { _ in
-                if let ds = dragState, let target = ds.target {
-                    onDropHandler?(GridDragContext(sourceID: ds.source), target)
-                }
-                dragState = nil
-            }
+            .onChanged { current.pointerDragMoved(id, to: $0.location) }
+            .onEnded { _ in current.pointerDragEnded(id) }
+    }
+
+    private func pointerDragMoved(_ id: ID, to location: CGPoint) {
+        guard canLift(id) else {
+            // The gesture outlives its cell, so a cancelled lift must not start again.
+            if dragState?.source == id { cancelDrag() }
+            return
+        }
+        // A lift this gesture did not start is over: a keyboard lift, or a pointer
+        // lift whose mouse-up never arrived. Continuing it would commit ITS source.
+        if keyboardDragging || dragState?.source != id {
+            cancelDrag()
+            dragState = DragInfo(source: id, target: nil, location: location)
+        }
+        var ds = dragState!
+        // Lean into the sideways motion (the list ghost's card tilt),
+        // smoothed against the previous frame.
+        let dx = location.x - ds.location.x
+        ds.tilt = max(-7, min(7, ds.tilt * 0.6 + dx * 0.8))
+        ds.location = location
+        ds.target = pointerDropTarget(at: location, source: ds.source, frames: orderedFrames)
+        dragState = ds
+    }
+
+    private func pointerDragEnded(_ id: ID) {
+        guard !keyboardDragging, dragState?.source == id else { return }
+        if canLift(id) { commitDrag() } else { cancelDrag() }
+    }
+
+    /// Hold a live lift to the cells that are left after `ids` changed: a lift whose
+    /// source is gone ends, and one whose target is gone stops aiming there.
+    private func reconcileDrag(from oldIDs: [ID]) {
+        guard var ds = dragState else { return }
+        guard canLift(ds.source) else { cancelDrag(); return }
+        let offered = dragCandidates(for: ds.source)
+        let kept = ds.target.flatMap { moved($0, from: oldIDs) }
+            .flatMap { offered.firstIndex(of: $0) }
+        if ds.isKeyboard {
+            dragAim = offered
+            dragAimIndex = kept ?? max(0, min(dragAimIndex, offered.count - 1))
+            ds.target = offered.isEmpty ? nil : offered[dragAimIndex]
+        } else {
+            ds.target = kept.map { offered[$0] }     // nil until the next move resolves one
+        }
+        dragState = ds
+    }
+
+    /// `target` in the current `ids`, nil when the cell it names is gone. A slot is
+    /// an index, so it follows the cell it was in front of; the end slot stays last.
+    private func moved(_ target: GridDropTarget<ID>, from oldIDs: [ID]) -> GridDropTarget<ID>? {
+        guard case .at(let index) = target.placement else { return target }
+        guard oldIDs.indices.contains(index) else {
+            return GridDropTarget(placement: .at(index: ids.count))
+        }
+        return ids.firstIndex(of: oldIDs[index]).map { GridDropTarget(placement: .at(index: $0)) }
+    }
+
+    private func dragCandidates(for source: ID) -> [GridDropTarget<ID>] {
+        guard let mode = dragMode else { return [] }
+        return gridDragCandidates(source: source, ids: ids, mode: mode, validate: dropValidate)
+    }
+
+    private func commitDrag() {
+        if let ds = dragState, let target = ds.target {
+            onDropHandler?(GridDragContext(sourceID: ds.source), target)
+        }
+        cancelDrag()
+    }
+
+    private func cancelDrag() {
+        dragState = nil; dragAim = []; dragAimIndex = 0
     }
 
     // MARK: drag ghost — the lifted cell itself follows the pointer (in-bounds
@@ -452,7 +525,7 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     }
 
     private func ghostCentre(for src: ID, in size: CGSize) -> CGPoint? {
-        if let ds = dragState { return ds.location }
+        if let ds = dragState { return ds.isKeyboard ? keyboardGhostCentre(ds) : ds.location }
         guard previewState != nil else { return nil }
         let f = cellFrames[AnyHashable(src)] ?? .zero
         guard !f.isEmpty else { return CGPoint(x: size.width / 2, y: size.height / 2) }
@@ -581,15 +654,10 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     private var keyboardDragging: Bool { dragState?.isKeyboard == true }
 
     private func liftKeyboard() {
-        guard let mode = dragMode, let h = cursor else { return }
-        let aim = gridDragCandidates(source: h, ids: ids, mode: mode,
-                                     validate: dropValidate)
-        dragAim = aim
+        guard let h = cursor, canLift(h) else { return }
+        dragAim = dragCandidates(for: h)
         dragAimIndex = 0
-        var info = DragInfo(source: h, target: aim.first, location: .zero, isKeyboard: true)
-        info.location = aim.first.flatMap(targetAnchor)
-            ?? (cellFrames[AnyHashable(h)].map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero)
-        dragState = info
+        dragState = DragInfo(source: h, target: dragAim.first, location: .zero, isKeyboard: true)
     }
 
     private func aimKeyboard(dx: Int, dy: Int) {
@@ -598,18 +666,14 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
         dragAimIndex = gridAimIndex(from: Swift.min(dragAimIndex, dragAim.count - 1),
                                     dx: dx, dy: dy, points: points)
         dragState?.target = dragAim[dragAimIndex]
-        dragState?.location = points[dragAimIndex]
     }
 
-    private func commitKeyboardDrag() {
-        if let ds = dragState, let target = ds.target {
-            onDropHandler?(GridDragContext(sourceID: ds.source), target)
-        }
-        cancelKeyboardDrag()
-    }
-
-    private func cancelKeyboardDrag() {
-        dragState = nil; dragAim = []; dragAimIndex = 0
+    /// A keyboard lift has no pointer: its ghost parks on the target, or on the
+    /// lifted cell while there is none. Read from the frames on every render, since
+    /// a change of `ids` moves the target's cell under a lift that stays aimed at it.
+    private func keyboardGhostCentre(_ ds: DragInfo) -> CGPoint {
+        ds.target.flatMap(targetAnchor)
+            ?? targetAnchor(GridDropTarget(placement: .onto(id: ds.source))) ?? .zero
     }
 
     /// Where a candidate target sits in content space (ghost park + aim
