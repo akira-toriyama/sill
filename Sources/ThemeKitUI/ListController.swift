@@ -143,7 +143,9 @@ public final class ListController<ID: Hashable & Sendable> {
                 textW = max(textW, measure(sub, font: palette.uiFont(.caption)))
             }
             let trailing = isHeader ? 0 : trailingClusterWidth(item, palette: palette, m: m)
-            let rowW = textX + textW + (trailing > 0 ? trailing + m.budgetMargin : 0) + m.trailingInset
+            // The row keeps `budgetMargin` after its title even with nothing trailing.
+            let margin = isHeader ? 0 : m.budgetMargin
+            let rowW = textX + textW + margin + trailing + m.trailingInset
             w = max(w, rowW)
         }
         return min(maxWidth, ceil(w))
