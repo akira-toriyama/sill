@@ -120,6 +120,8 @@ them:
   `testAHeaderThatCannotBeWholeKeepsTheSeeds`). A key whose value cannot be used does
   not count as present: `[[exclude]]` with only `app = 3` is dropped
   (`testAValueThatCannotBeUsedDoesNotSatisfyARule`).
+  A list does count, like `[]`, when every element in it was dropped
+  (`FieldBuildersTests.testListsDropOnlyTheBadElement`).
 - An unknown top-level table, or a key above the first header, is reported by
   `validate` and marked by the editor
   (`ValidatorTests.testUnknownTopLevelNamesAreReported`).
