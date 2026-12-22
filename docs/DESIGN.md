@@ -514,7 +514,8 @@ master switch:
   drawn SwiftUI-native (#17d) on a `TimelineView` clock + a `Canvas` two-stop
   bloom, resting on the steady hue under reduce-motion. The clock ticks only while
   the rim moves: an effect that neither cycles its colour nor breathes redraws
-  during a flash and stands still between flashes.
+  during a flash and stands still between flashes. `glowsWithoutEffect` gives the
+  static stroke the same bloom.
 - **`ResolvedPalette.animated(forTheme:at:enabled:)`** (PaletteKit) — grafts the
   live accent trio onto an otherwise-steady palette each frame, so a widget's
   *whole* appearance cycles, not just its border. `prism` drives every widget

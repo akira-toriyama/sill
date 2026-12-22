@@ -1,5 +1,6 @@
-// What `AnimatedBorderView` does while nothing on it moves: the clock of an
-// effect that rests between flashes, and Reduce Motion.
+// What `AnimatedBorderView` does while nothing on it moves: the glow of the
+// static `primary` stroke (`glowsWithoutEffect`) and the clock of an effect that
+// rests between flashes.
 //
 // The redraw counts come from the stroked `Shape` itself: the view asks it for
 // its path once per draw, so a shape that counts those calls counts the draws.
@@ -23,6 +24,49 @@ final class AnimatedBorderRestTests: XCTestCase {
 
     private let theme = resolve(Theme.dracula.spec)
     private let side: CGFloat = 120
+    /// How far inside the frame the line runs, leaving room for the glow.
+    private let pad: CGFloat = 24
+
+    /// A square `inset` points inside the frame.
+    private struct InsetSquare: Shape {
+        let inset: CGFloat
+        func path(in rect: CGRect) -> Path { Path(rect.insetBy(dx: inset, dy: inset)) }
+    }
+
+    // MARK: - The glow of the static stroke
+
+    /// The strongest alpha (0…255) strictly outside the line, 3 pt or more away.
+    private func alphaOutsideTheLine(effect: EffectSpec? = nil, effectsEnabled: Bool = true,
+                                     glow: AnimatedBorderGlow = .bloom,
+                                     glowsWithoutEffect: Bool?) -> UInt8 {
+        var v = AnimatedBorderView(palette: theme, effect: effect, effectsEnabled: effectsEnabled,
+                                   in: InsetSquare(inset: pad), lineWidth: 3, breathTo: 3, glow: glow)
+        if let glowsWithoutEffect { v.glowsWithoutEffect = glowsWithoutEffect }
+        let r = rasterizeHosted(v, width: side, height: side)
+        guard r.w > 0 else { XCTFail("the hosted view produced no bitmap"); return 0 }
+        let edge = Int((pad - 3) * CGFloat(r.w) / side)
+        var strongest: UInt8 = 0
+        for y in 0 ..< r.h {
+            for x in 0 ..< r.w where min(x, y, r.w - 1 - x, r.h - 1 - y) < edge {
+                strongest = max(strongest, r.px[(y * r.w + x) * 4 + 3])
+            }
+        }
+        return strongest
+    }
+
+    func testTheStaticStrokeIsFlatByDefault() {
+        XCTAssertEqual(alphaOutsideTheLine(glowsWithoutEffect: nil), 0)
+        XCTAssertEqual(alphaOutsideTheLine(effect: .neon, effectsEnabled: false,
+                                           glowsWithoutEffect: nil), 0)
+    }
+
+    func testTheStaticStrokeGlowsWhenAsked() {
+        XCTAssertGreaterThan(alphaOutsideTheLine(glowsWithoutEffect: true), 20)
+        XCTAssertGreaterThan(alphaOutsideTheLine(effect: .neon, effectsEnabled: false,
+                                                 glowsWithoutEffect: true), 20)
+        XCTAssertEqual(alphaOutsideTheLine(glow: .none, glowsWithoutEffect: true), 0,
+                       "`glow: .none` stays flat")
+    }
 
     // MARK: - Reduce Motion
 

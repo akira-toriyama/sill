@@ -37,9 +37,9 @@ import AppKit
 import PaletteKit
 import Effects
 
-/// Glow under the live effect rim. `.none` = a flat stroke; `.bloom` = the
-/// two-stop neon-tube halo scaled by the breathing width (the static `primary`
-/// border never glows, whichever is set).
+/// Glow under the effect rim. `.none` = a flat stroke; `.bloom` = the two-stop
+/// neon-tube halo scaled by the breathing width. The static `primary` border
+/// stays flat under `.bloom` unless `glowsWithoutEffect` is set.
 public enum AnimatedBorderGlow: Sendable { case none, bloom }
 
 /// A themed surface border: a `Shape` stroked in `palette.primary` (static) or
@@ -65,7 +65,8 @@ public struct AnimatedBorderView<S: Shape>: View {
     public var breathTo: CGFloat?
     /// Seconds for one full colour cycle (wand uses 4).
     public var cycleSeconds: Double
-    /// Glow style for the LIVE rim. The static stroke never glows.
+    /// Glow style for the effect rim. The static `primary` stroke takes it only
+    /// with `glowsWithoutEffect`.
     public var glow: AnimatedBorderGlow
     /// Bump this to roll a focus / workspace-switch blink burst (facet). The burst
     /// is rolled INTERNALLY from the effect's flash palette on the view's OWN clock,
@@ -91,6 +92,13 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// A `var` outside the init — the API differ reads a changed init label set
     /// as a removal (the `GridPreview` rule), so the knob rides on a default.
     public var cyclesColors: Bool = true
+    /// Whether `glow` also lights the static `primary` stroke — the one drawn
+    /// with no effect, or with `effectsEnabled` off. `false` (the default) keeps
+    /// that stroke flat; `true` is halo's `effect = "off"` with `glow = true`.
+    /// The glow is drawn inside the view's own frame, so a host that wants it
+    /// outside the line insets the line with `shape`, not with the frame.
+    /// A `var` outside the init for the same reason as `cyclesColors`.
+    public var glowsWithoutEffect: Bool = false
 
     public init(palette: ResolvedPalette? = nil,
                 effect: EffectSpec? = nil,
@@ -255,11 +263,11 @@ public struct AnimatedBorderView<S: Shape>: View {
         let color = swiftUIColor(frame.color)
         let w = CGFloat(frame.width)
 
-        // The static `primary` stroke (`.off`) never glows; the live rim glows
-        // when `.bloom`. Two-stop neon tube + a crisp centerline, both the stroke
+        // The effect rim glows when `.bloom`; the static `primary` stroke (`.off`)
+        // only when the host asked for that too. Two-stop neon tube + a crisp centerline, both the stroke
         // colour, scaled by the breathing width (the retired AppKit
         // AnimatedCardBorder look, rebuilt in Canvas).
-        guard glow == .bloom, frame.color != .off else {
+        guard glow == .bloom, frame.color != .off || glowsWithoutEffect else {
             ctx.stroke(path, with: .color(color), lineWidth: w)
             return
         }
