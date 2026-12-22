@@ -2,7 +2,7 @@
 //
 // OUTSIDE `canImport(XCTest)` on purpose, unlike ColorAssertions.swift: this is
 // the half of a render test that a CommandLineTools `swift build` compiles and
-// a throwaway executable target can run (CLAUDE.md, "Build / test"). So it
+// a throwaway executable target can run (CLAUDE.md, "ビルドとテスト"). So it
 // cannot call XCTFail. A view that yields no bitmap comes back as an empty
 // raster, and the test's own shim asserts on that.
 
