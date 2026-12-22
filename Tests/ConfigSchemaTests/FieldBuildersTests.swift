@@ -191,9 +191,11 @@ final class FieldBuildersTests: XCTestCase {
         XCTAssertEqual(decode("[plain]\nwidth = inf").ring.width, 30)
         XCTAssertEqual(decode("[plain]\nwidth = -inf").ring.width, 0.5)
         XCTAssertEqual(try errors("[plain]\nwidth = inf").count, 1)
+        var narrow: Float = 7
+        ConfigSchema.Field<Float>.number("f", \.self, default: 7).apply(&narrow, .double(1e300))
+        XCTAssertEqual(narrow, 7, "1e300 is infinite as a Float, and there is no bound")
     }
 
-    /// The one correction `validate` cannot see, pinned so the header stays true.
     func testAParseRefusalKeepsTheSeedAndIsNotReported() throws {
         var seed = Settings()
         seed.tintOpt = HexColor(0x123456)

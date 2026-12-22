@@ -11,7 +11,7 @@
 //     only the element is dropped.
 //   • Nothing is logged. `Spec.validate` reports the same corrections from the
 //     same field, and an app that logs those errors would say everything twice.
-//     The one correction it cannot see is a `parse` refusal.
+//     It cannot see a `parse` refusal, a top-level key, or a number `V` cannot hold.
 //   • Names match their domain with case and surrounding spaces ignored, and
 //     the domain's own spelling is what gets written. `validate` and taplo
 //     compare exactly, so `"Neon"` works and is still reported.
@@ -124,7 +124,7 @@ public extension ConfigSchema.Field {
 
     /// Needed beside the overload above, not a convenience: with an Optional
     /// property, `V` there would itself be Optional and a refusal would write
-    /// nil over the seed.
+    /// nil over the seed. Passing `default:` for such a property still can.
     static func string<V>(
         _ key: String, _ path: WritableKeyPath<Root, V?>,
         domain: [String]? = nil, enumDocs: [String?]? = nil, doc: String? = nil,
@@ -231,7 +231,7 @@ private func readNumber<V: BinaryFloatingPoint>(
 ) -> V? {
     guard let d = value.asDouble else { return nil }
     let clamped = clamp(d, lo, hi)
-    return clamped.isFinite ? V(clamped) : nil
+    return V(clamped).isFinite ? V(clamped) : nil
 }
 
 private func readName(_ raw: String, _ domain: [String]?) -> String? {
