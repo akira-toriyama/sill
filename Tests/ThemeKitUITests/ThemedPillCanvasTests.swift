@@ -58,17 +58,22 @@ final class ThemedPillCanvasTests: XCTestCase {
         }
     }
 
+    /// The semibold font of a theme's kind, made without `PillLook` or `uiFont`.
+    private func semibold(_ kind: FontKind, _ size: CGFloat) throws -> NSFont {
+        let system = NSFont.systemFont(ofSize: size, weight: .semibold)
+        switch kind {
+        case .mono:           return .monospacedSystemFont(ofSize: size, weight: .semibold)
+        case .system, .menu:  return system
+        case .rounded:
+            return try XCTUnwrap(NSFont(descriptor: XCTUnwrap(system.fontDescriptor.withDesign(.rounded)), size: size))
+        }
+    }
+
     /// The expected size is computed as perch's `OverlayCanvas.pillRect` does it.
-    func testPerchsStyleGivesPerchsSize() {
+    func testPerchsStyleGivesPerchsSize() throws {
         for (i, palette) in themes.enumerated() {
             for size in [8, 15, 20.5, 32] as [CGFloat] {
-                let font: NSFont
-                switch palette.font {
-                case .mono:           font = .monospacedSystemFont(ofSize: size, weight: .semibold)
-                case .system, .menu:  font = .systemFont(ofSize: size, weight: .semibold)
-                // `ThemedPillView` draws a rounded label in the regular weight, perch in semibold.
-                case .rounded:        font = palette.uiFont(size)
-                }
+                let font = try semibold(palette.font, size)
                 for label in ["A", "GH", "WM"] {
                     let text = (label as NSString).size(withAttributes: [.font: font]).width
                     XCTAssertEqual(
@@ -323,6 +328,23 @@ final class ThemedPillCanvasTests: XCTestCase {
             // Past the border, which reaches half a point out.
             let above = r.at(Int(frame.midX), Int(frame.minY) - 3), below = r.at(Int(frame.midX), Int(frame.maxY) + 2)
             XCTAssertLessThan(below.r, above.r, "\(name): the shadow is darker below the pill")
+        }
+    }
+
+    func testTheLabelAndTheBadgeAreSemiboldInEveryFont() throws {
+        func ink(_ font: Font) throws -> Int {
+            let r = try raster(Text(verbatim: "WM").font(font).foregroundColor(.white), CGSize(width: 60, height: 30))
+            return stride(from: 0, to: r.px.count, by: 4).reduce(0) { $0 + Int(r.px[$1]) - 102 }
+        }
+        for palette in themes {
+            let look = PillLook(palette: palette, style: PillStyle(fontSize: 15), accent: nil, surfaceAlpha: nil)
+            for (name, font, size) in [("label", look.labelFont, CGFloat(15)),
+                                       ("badge", look.badgeFont, palette.uiFont(.caption).pointSize)] {
+                let drawn = try ink(font), semibold = try ink(Font(semibold(palette.font, size) as CTFont))
+                XCTAssertEqual(drawn, semibold, "\(name) in \(palette.font)")
+                XCTAssertGreaterThan(semibold, try ink(Font(palette.uiFont(size) as CTFont)),
+                                     "\(palette.font): the two weights must differ, or the line above says nothing")
+            }
         }
     }
 
