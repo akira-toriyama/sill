@@ -511,6 +511,9 @@ public final class ThemedMenu: NSObject {
         rehostFilterField()
         clearContentHighlight()
         moveContentHighlight(1)
+        // The list scrolls only when the highlight changes, and the first match may be
+        // the row that was lit before, scrolled out of view as rows above it go.
+        controller.listID += 1
         reframe()
     }
 

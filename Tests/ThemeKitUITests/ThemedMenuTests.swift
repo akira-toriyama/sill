@@ -841,6 +841,25 @@ final class ThemedMenuTests: XCTestCase {
         m.dismiss(animated: false)
     }
 
+    /// The lit row is already the first match, so the highlight does not change.
+    func testTypingScrollsTheFirstMatchIntoView() throws {
+        let (m, _) = filterMenu((0..<60).map { .init("row \($0)\($0 < 20 ? "" : " q")") })
+        let list = try XCTUnwrap(m._controller.hostView)
+        func rowIsAt(_ place: (CGRect) -> Bool) -> Bool {       // SwiftUI lays out on a later turn
+            for _ in 0..<100 {
+                if let row = m._controller.rowRects["row 20 q"], place(row) { return true }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+            return false
+        }
+        for _ in 0...20 { XCTAssertNil(m._handleKey(keyDown(125, chars: "\u{F701}"))) }
+        XCTAssertTrue(rowIsAt { $0.minY > 0 && $0.maxY <= list.bounds.height }, "the arrows scroll down to it")
+        type("q", into: m)
+        XCTAssertEqual(m.menuProbe.highlightedID, "row 20 q")
+        XCTAssertTrue(rowIsAt { $0.minY == 0 }, "it is the first row now")
+        m.dismiss(animated: false)
+    }
+
     func testNewItemsAreFilteredByTheTextAlreadyTyped() {
         let (m, _) = filterMenu()
         type("lo", into: m)

@@ -19,6 +19,8 @@ public final class ListController<ID: Hashable & Sendable> {
     public var query: String = ""
     public var noOptionsText: String = "No options"
     public var style = ThemedListStyle()
+    /// The identity of the hosted list. A new value rebuilds it, scrolled to the top.
+    var listID = 0
     /// When set, an empty `items` offers ONE synthetic actionable row (the combo's
     /// "create ‹query›"). Returns the row's label, or nil to keep the empty state inert.
     public var emptyActionRow: ((String) -> String?)?
