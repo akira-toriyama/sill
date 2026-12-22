@@ -6,7 +6,7 @@
 // (b) RESAMPLED into evenly-spaced chevrons that point along the local tangent.
 // A `TimelineView` clock walks a highlight through the marks so the resampler's
 // uniform spacing + tangent orientation read at a glance — the same primitives
-// wand lays its trail glyphs (pixel / ascii / arrow / paws / chomp) with.
+// wand lays its trail glyphs (pixel / ascii / arrow / paws) with.
 //
 // Drawn in a SwiftUI `Canvas` straight off the PURE functions (the load-bearing
 // API), exactly as the Motion bench plots off the pure easings.

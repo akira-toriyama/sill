@@ -1,8 +1,11 @@
 // prism — ThemeKitUI backdrop bench. Renders the SwiftUI-native
 // `ThemedBackdropView` (#17c) live in every theme: fill modes (auto / scrim /
-// solid / clear), an arbitrary `Shape` (Capsule pill), the `.themedBackdrop`
-// modifier, and a scrim over a vivid pattern so the "dimmed but NOT blurred"
-// translucency reads. No blur — the AppKit floors stay at 2.
+// solid / clear), an arbitrary `Shape` (Capsule pill, uneven corners), the
+// `.themedBackdrop` modifier, and a scrim over a vivid pattern so the "dimmed but
+// NOT blurred" translucency reads. The `auto` cells blur what is behind prism's
+// window in a theme that carries a material (`system`) and are opaque in the
+// others. A blur over other windows needs a shell of its own: the WindowShell
+// bench's "blurred backdrop" trigger.
 
 import SwiftUI
 import AppKit
@@ -14,7 +17,7 @@ struct MockBackdrop: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("ThemeKitUI · backdrop — themed surface for panels/pills/cards (solid or alpha scrim, any Shape; no blur)")
+            Text("ThemeKitUI · backdrop — themed surface for panels/pills/cards (solid, alpha scrim, or the theme's behind-window material; any Shape)")
                 .font(sysFont(9, weight: .semibold, design: .monospaced))
                 .foregroundColor(Color(nsColor: p.muted))
 
@@ -48,6 +51,13 @@ struct MockBackdrop: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .themedBackdrop(p, in: RoundedRectangle(cornerRadius: 14, style: .continuous),
                                         bordered: true)
+                }
+                cell("auto · uneven corners") {
+                    ThemedBackdropView(palette: p,
+                                       in: UnevenRoundedRectangle(topLeadingRadius: 28,
+                                                                  bottomTrailingRadius: 28),
+                                       bordered: true)
+                        .overlay { label("any Shape") }
                 }
                 cell("clear · border only") {
                     ThemedBackdropView(palette: p, fill: .clear, bordered: true)

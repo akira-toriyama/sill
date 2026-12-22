@@ -1,23 +1,22 @@
-// Sprite — the AppKit blitter + canonical arcade sprites for the chomp
-// (Pac-Man) look. The pure pixel mechanism lives in `PixelArt` (`PixelSprite`,
-// `pacManCells`, `ScaleTier`); this is its draw side, next to the line-pets and
-// the ink-splatter decal — same two-tier shape as the rest of Effects:
+// Sprite — the AppKit blitter + canonical arcade sprites for the line-pets
+// (Pac-Man and Blinky). The pure pixel mechanism lives in `PixelArt`
+// (`PixelSprite`, `pacManCells`); this is its draw side, next to the line-pets
+// and the ink-splatter decal — same two-tier shape as the rest of Effects:
 //
-//   * pure tier — the INTRINSIC arcade colours + the canonical sprite grids
-//     (cherry / ghost), authored as `PixelSprite` data. `Sendable`, no AppKit,
-//     XCTest-able (dimensions assert against the documented grid).
+//   * pure tier — the INTRINSIC arcade colours + the canonical ghost grids,
+//     authored as `PixelSprite` data. `Sendable`, no AppKit, XCTest-able
+//     (dimensions assert against the documented grid).
 //   * AppKit tier — `drawPixelSprite` / `drawPacMan` fill cell rects with
 //     ANTIALIAS OFF for hard pixel edges (the spec's "sprites are not
 //     anti-aliased"). Gated by `#if canImport(AppKit)`.
 //
-// COLOUR is intrinsic, NOT theme-driven: chomp is a self-contained arcade look
-// (always yellow / blue / red / black), reconciled to `ThemeSpec.chomp`'s role
-// hues where one exists (pac-yellow = primary, ghost-red = error, pupil-blue =
-// secondary) and baked otherwise (white, cherry, brown). This is deliberate —
-// it mirrors how `drawChompPet` / `drawGhostPet` already bake their hues.
+// COLOUR is intrinsic, NOT theme-driven: a pet is always arcade yellow / red /
+// blue / white, whatever the theme. The hues are reconciled to
+// `ThemeSpec.chomp`'s roles where one exists (pac-yellow = primary, ghost-red =
+// error, pupil-blue = secondary) and baked otherwise (white).
 //
-// CLOCK is injected (`now: Double`) by the caller everywhere it animates; Ph1
-// sprites are static (a fixed mouth phase), so nothing here reads a clock yet.
+// CLOCK is injected (`now: Double`) by the caller everywhere it animates;
+// nothing here reads a clock.
 
 import Foundation
 import Palette    // HexColor (also re-exported by Effects)
@@ -29,7 +28,7 @@ import AppKit
 
 // MARK: - Intrinsic arcade colours (pure, 0xRRGGBB)
 
-/// The baked colours for the canonical chomp sprites. Pure constants so XCTest
+/// The baked colours for the canonical pet sprites. Pure constants so XCTest
 /// can lock them. Where a chomp role colour exists in `ThemeSpec.chomp` the
 /// value MATCHES it (so the arcade look stays coherent with the theme); the
 /// rest are baked arcade hues with no Palette home.
@@ -40,19 +39,11 @@ public enum SpriteColor {
     public static let ghostRed:  UInt32 = 0xFF0000
     /// Ghost eye white — baked.
     public static let eyeWhite:  UInt32 = 0xFFFFFF
-    /// Ghost pupil — `= ThemeSpec.chomp.secondary` (the wall blue).
+    /// Ghost pupil — `= ThemeSpec.chomp.secondary` (arcade blue).
     public static let pupilBlue: UInt32 = 0x2121FF
-    /// Cherry body — baked (arcade cherry red).
-    public static let cherryRed: UInt32 = 0xFF0000
-    /// Cherry stem — baked saddle brown.
-    public static let stemBrown: UInt32 = 0x8B5A2B
-    /// Cherry leaf — baked green.
-    public static let leafGreen: UInt32 = 0x3AA655
-    /// Specular highlight — baked white.
-    public static let highlight: UInt32 = 0xFFFFFF
 }
 
-// MARK: - Ghost gaze (directional eyes, #12 Ph3)
+// MARK: - Ghost gaze (directional eyes)
 
 /// Which way a Blinky ghost's eyes look — the four cardinals of its travel. The
 /// UPRIGHT directional ghost (the line-pet no longer rotates with the lap tangent)
@@ -78,44 +69,19 @@ public enum GhostFeet: Sendable, Hashable, CaseIterable { case a, b }
 
 // MARK: - Canonical sprites (pure PixelSprite grids)
 
-/// The authored arcade decals for the chomp look. Pure grids — the draw side
-/// scales (`ScaleTier`) + blits them. The Pac-Man FACE is geometry
+/// The authored grids for the ghost line-pet. The Pac-Man FACE is geometry
 /// (`pacManCells` / `drawPacMan`, so the mouth can open by phase), so only the
-/// cherry + ghost are literal sprites here. Recognisable retro art, NOT a
-/// pixel-perfect trace of wand's PNGs (the spec grants interpretation latitude).
+/// ghost is a literal sprite. Recognisable retro art, NOT a pixel-perfect trace.
 public enum CanonicalSprite {
 
-    /// 12×13 cherry: a pair of red orbs (white specular), brown stems meeting at
-    /// a green leaf.
-    public static let cherry = PixelSprite(rows: [
-        ".......s....",
-        "....gggs....",
-        "...gg..s....",
-        "......s.s...",
-        ".....s...s..",
-        "....s....s..",
-        "...s.....s..",
-        "..rrr...rrr.",
-        ".rrrrr.rrrrr",
-        ".rwrrr.rwrrr",
-        ".rrrrr.rrrrr",
-        ".rrrrr.rrrrr",
-        "..rrr...rrr.",
-    ], palette: [
-        "r": SpriteColor.cherryRed,
-        "w": SpriteColor.highlight,
-        "s": SpriteColor.stemBrown,
-        "g": SpriteColor.leafGreen,
-    ])
-
     /// 14×14 ghost (Blinky pose A): red dome, two 4-wide white eyes with blue
-    /// pupils looking RIGHT (the Ph2 travel direction = +x), a waddling skirt.
-    /// Built via `ghostSprite` so this literal and the Ph3 directional builder
+    /// pupils looking RIGHT (the direction of travel, +x), a waddling skirt.
+    /// Built via `ghostSprite` so this literal and the directional builder
     /// share ONE grid (no drift).
     public static let ghost = ghostSprite(feet: .a, look: .right)
 
     /// 14×14 ghost — skirt pose B (feet phase-shifted), the other half of the
-    /// 2-frame waddle (`Motion.frameStep` alternates them in Ph2).
+    /// 2-frame waddle (`Motion.frameStep` alternates them).
     public static let ghostAlt = ghostSprite(feet: .b, look: .right)
 
     /// The two RIGHT-looking skirt poses in waddle order — `Motion.frameStep`
@@ -130,7 +96,7 @@ public enum CanonicalSprite {
     /// pass takes 1/1.5 s; `frameStep` swaps the pose `1.5 · 2` = 3 times/sec.
     public static let waddleHz: Double = 1.5
 
-    /// The 2-pose waddle for a ghost whose EYES face `look` (#12 Ph3). Same leg
+    /// The 2-pose waddle for a ghost whose EYES face `look`. Same leg
     /// shuffle as `waddleFrames`, now look-aware — `Motion.frameStep` drives it.
     /// The upright directional line-pet picks `look` from its travel tangent via
     /// `GhostLook.facing`. The four pairs are CACHED statics (like `waddleFrames`)
@@ -138,7 +104,7 @@ public enum CanonicalSprite {
     public static func ghostFrames(look: GhostLook) -> [PixelSprite] {
         switch look {
         case .up:    return upWaddle
-        case .right: return waddleFrames     // the Ph2 right-look pair, already cached
+        case .right: return waddleFrames     // the right-look pair, already cached
         case .down:  return downWaddle
         case .left:  return leftWaddle
         }

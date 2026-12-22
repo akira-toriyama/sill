@@ -24,6 +24,35 @@ public extension NSColor {
     convenience init(_ c: HexColor) {
         self.init(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.alpha)
     }
+
+    /// Parse a config-edge color token whose names mean the macOS system
+    /// colors, or `nil` if it isn't recognized. `red` and `systemRed` are both
+    /// `NSColor.systemRed`, which follows the light / dark appearance;
+    /// `accent` / `system` is the user's accent color. Case-insensitive.
+    ///
+    /// Anything else goes to `parseColorToken`, so the hex grammar lives there
+    /// alone. A name that only it knows (`cyan`, `magenta`) is a fixed sRGB
+    /// value. A static func, not an init: an init could not return the
+    /// system's own dynamic color object.
+    static func parseToken(_ raw: String) -> NSColor? {
+        switch raw.trimmingCharacters(in: .whitespaces).lowercased() {
+        case "blue", "systemblue":     return .systemBlue
+        case "red", "systemred":       return .systemRed
+        case "green", "systemgreen":   return .systemGreen
+        case "orange", "systemorange": return .systemOrange
+        case "purple", "systempurple": return .systemPurple
+        case "pink", "systempink":     return .systemPink
+        case "yellow", "systemyellow": return .systemYellow
+        case "teal", "systemteal":     return .systemTeal
+        case "indigo", "systemindigo": return .systemIndigo
+        case "brown", "systembrown":   return .systemBrown
+        case "gray", "grey", "systemgray", "systemgrey": return .systemGray
+        case "white":                  return .white
+        case "black":                  return .black
+        case "accent", "system":       return .controlAccentColor
+        default:                       return parseColorToken(raw).map { NSColor($0) }
+        }
+    }
 }
 
 /// A fully-resolved theme: every field is a concrete `NSColor` (or nil
@@ -477,7 +506,7 @@ public func resolve(
             backgroundAlpha: spec.backgroundAlpha.map { CGFloat($0) },
             // Vibrancy needs a material; a concrete systemDynamic fill
             // does not (no NSVisualEffectView). Don't start emitting a
-            // material for fixed/systemDynamic — the call site owns it.
+            // material for fixed/systemDynamic: a caller passes `material:`.
             // Default `.menu` — the native CONTEXT-MENU material, so the
             // `system` theme reads as a real macOS menu (matches its
             // `font: .menu`): crisp + legible, light by day / dark by

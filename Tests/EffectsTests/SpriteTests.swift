@@ -1,4 +1,4 @@
-// Sprite tests — the canonical chomp arcade sprites + the AppKit blitter.
+// Sprite tests — the canonical pet sprites + the AppKit blitter.
 //
 // The sprite GRIDS are pure data, so the dimension checks (every row the
 // documented width, the documented row count) are the backstop `swift build`
@@ -17,13 +17,6 @@ import PixelArt
 final class SpriteTests: XCTestCase {
 
     // MARK: - Canonical sprite dimensions (the ragged-row backstop)
-
-    func testCherryDimensions() {
-        let c = CanonicalSprite.cherry
-        XCTAssertEqual(c.height, 13)
-        XCTAssertEqual(c.width, 12)
-        XCTAssertTrue(c.rows.allSatisfy { $0.count == 12 }, "ragged cherry row: \(c.rows)")
-    }
 
     func testGhostDimensions() {
         for ghost in [CanonicalSprite.ghost, CanonicalSprite.ghostAlt] {
@@ -60,7 +53,7 @@ final class SpriteTests: XCTestCase {
         XCTAssertEqual(SpriteColor.pupilBlue, ThemeSpec.chomp.secondary?.rgb)
     }
 
-    // MARK: - Waddle animation data (#12 Ph2)
+    // MARK: - Waddle animation data
 
     func testWaddleFramesAreTheTwoPoses() {
         XCTAssertEqual(CanonicalSprite.waddleFrames, [CanonicalSprite.ghost, CanonicalSprite.ghostAlt])
@@ -72,7 +65,7 @@ final class SpriteTests: XCTestCase {
         XCTAssertLessThan(CanonicalSprite.waddleHz, chompMouthHz)
     }
 
-    // MARK: - Directional-eye upright ghost (#12 Ph3)
+    // MARK: - Directional-eye upright ghost
 
     func testGhostLookFacingSnapsToCardinals() {
         // y-up convention (drawLinePets passes a NON-flipped rect, "top" = maxY):
@@ -133,9 +126,8 @@ final class SpriteTests: XCTestCase {
     }
 
     func testCanonicalGhostIsRightLookPoseA() {
-        // The Ph2 right-looking ghost/ghostAlt are now the builder's outputs, so
-        // there is ONE source of truth for the grid (no drift between the literals
-        // and the Ph3 directional builder).
+        // The right-looking ghost/ghostAlt are the builder's outputs, so there is
+        // ONE source of truth for the grid.
         XCTAssertEqual(CanonicalSprite.ghost, CanonicalSprite.ghostSprite(feet: .a, look: .right))
         XCTAssertEqual(CanonicalSprite.ghostAlt, CanonicalSprite.ghostSprite(feet: .b, look: .right))
     }
@@ -143,7 +135,7 @@ final class SpriteTests: XCTestCase {
     // MARK: - AppKit draw (smoke — real visual proof is the prism live capture)
 
     func testUnifiedPixelLinePetsDrawRuns() {
-        // The #12 Ph2 unified line-pets: drawLinePets now blits the PIXEL chomp +
+        // drawLinePets blits the PIXEL chomp +
         // ghost (mouth-flap via frameStep, ghost waddle via ghost⇄ghostAlt, y-flip
         // for the dome-up orientation). Smoke only — real proof is the prism live
         // capture; this just exercises the frameStep + flip-transform path at a
@@ -158,54 +150,14 @@ final class SpriteTests: XCTestCase {
         img.unlockFocus()
     }
 
-    func testDrawChompPathRuns() {
-        // The #12 Ph3 PathPet: drawChompPath walks a pac (valid, with a leading
-        // head-dot) / an upright panicking ghost (invalid) along an ARBITRARY
-        // polyline. Smoke only — real proof is the prism live capture; this
-        // exercises the pathPetCursors wrap, the head-dot gate, and the panic buzz
-        // at a few clock values (incl. past one loop) so a crash/regression CIs red.
-        let img = NSImage(size: NSSize(width: 180, height: 120))
-        img.lockFocus()
-        let path = [CGPoint(x: 10, y: 10), CGPoint(x: 90, y: 70), CGPoint(x: 170, y: 20)]
-        for now in [0.0, 0.3, 1.7] {   // start, mid, past one loop
-            drawChompPath(path, now: now, valid: true, scale: 1.5, faceLag: 20)
-            drawChompPath(path, now: now, valid: false, scale: 1.5)
-        }
-        img.unlockFocus()
-    }
-
     func testDrawRunsIntoAContext() {
         let img = NSImage(size: NSSize(width: 120, height: 120))
         img.lockFocus()
         drawPixelSprite(CanonicalSprite.ghost, cell: 4, at: .zero)
-        drawPixelSprite(CanonicalSprite.cherry, cell: 4, at: NSPoint(x: 60, y: 0),
+        drawPixelSprite(CanonicalSprite.ghostAlt, cell: 4, at: NSPoint(x: 60, y: 0),
                         color: SpriteColor.pacYellow)   // single-tint override path
         drawPacMan(diameterCells: 13, mouthHalfRad: mouthHalfRad(phase: 0.5),
                    cell: 3, at: NSPoint(x: 0, y: 60))
-        img.unlockFocus()
-    }
-
-    func testDrawChompCorridorRuns() {
-        // The #12 Ph4 composite: drawChompCorridor strokes 2-stroke neon walls +
-        // interior fillets + a pellet row (cherry/icon/dot bands via positionHash01)
-        // along an ORTHOGONAL maze, then reuses drawChompPath for the walking pac /
-        // panicking ghost. Smoke only — real proof is the prism live capture; this
-        // exercises the wall/fillet/pellet/pet path at a few clocks (valid + mismatch,
-        // with and without a bonus icon) so a crash/regression reddens CI.
-        let img = NSImage(size: NSSize(width: 200, height: 160))
-        img.lockFocus()
-        let maze = [CGPoint(x: 20, y: 20), CGPoint(x: 180, y: 20),
-                    CGPoint(x: 180, y: 80), CGPoint(x: 20, y: 80),
-                    CGPoint(x: 20, y: 140), CGPoint(x: 180, y: 140)]
-        let icon = NSImage(size: NSSize(width: 12, height: 12))
-        for now in [0.0, 0.4, 2.3] {   // start, mid, past one loop
-            drawChompCorridor(maze, now: now, valid: true, tier: .s, icon: icon)
-            drawChompCorridor(maze, now: now, valid: false, tier: .m)   // mismatch, no icon
-        }
-        // Degenerate paths are a no-op (must not crash): empty, single, 2-point.
-        drawChompCorridor([], now: 0)
-        drawChompCorridor([CGPoint(x: 5, y: 5)], now: 0)
-        drawChompCorridor([CGPoint(x: 0, y: 0), CGPoint(x: 50, y: 0)], now: 0)
         img.unlockFocus()
     }
 }

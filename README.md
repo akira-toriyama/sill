@@ -13,15 +13,15 @@ import Effects      // dynamic, color-only — EffectSpec, animated themes
 | module | what | layer |
 |---|---|---|
 | `Palette` | `HexColor` · `FontKind` · `BackgroundMode` · `ThemeSpec` · presets · `paletteFor` · `parseColorToken` | pure (any `*Core`) |
-| `PaletteKit` | `resolve` + derive recipe · `pal` · `ink`/`onPrimary` · `uiFont` · `NSColor(hex:)` | AppKit / `@MainActor` |
+| `PaletteKit` | `resolve` + derive recipe · `pal` · `ink`/`onPrimary` · `uiFont` · `NSColor(hex:)` · `NSColor.parseToken` | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · `borderEffectFor` · `blendThrough` · `animatedPalette` | dynamic atom (color-only) |
 
 A consumer that depends on **only `Palette`** links zero AppKit.
 
 The table is the theming core; sill also ships CLI / config / logging
 helpers + the shared widget kit (`CLIKit`, `ConfigSchema`, `LogKit`,
-`FileWatch`, `DaemonKit`, `ThemeKit`) plus the `prism` dev bench. The full
-module set and target wiring is authoritative in [Package.swift](Package.swift)
+`FileWatch`, `DaemonKit`, `Glob`, `ScreenCoords`, `ThemeKit`) plus the
+`prism` dev bench. The full module set and target wiring is authoritative in [Package.swift](Package.swift)
 — this list is orientation, not a contract. See [docs/DESIGN.md](docs/DESIGN.md)
 for the full design, decisions, and per-app migration plan.
 

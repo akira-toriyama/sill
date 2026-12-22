@@ -226,6 +226,11 @@ public extension SchemaDescriptor {
             guard let d = numeric(value) else {
                 errors.append(typeError(path: here, key: field.key, expected: "number")); return
             }
+            // TOML's `nan` compares false to both bounds, and an `inf` with no bound
+            // on its side passes them, so the range check alone reports neither.
+            guard d.isFinite else {
+                errors.append(typeError(path: here, key: field.key, expected: "finite number")); return
+            }
             checkRange(field, d, path: here, into: &errors)
 
         case .boolean:
@@ -377,7 +382,8 @@ public extension SchemaDescriptor {
     private func joined(_ path: [String]) -> String { ValidationError.render(path) }
 
     /// Trim a whole-valued Double to an integer string for messages (`20` not `20.0`).
+    /// `exactly` because the value is the user's: `Int(1e300)` traps.
     private func trim(_ d: Double) -> String {
-        d == d.rounded() ? String(Int(d)) : String(d)
+        Int(exactly: d).map(String.init) ?? String(d)
     }
 }

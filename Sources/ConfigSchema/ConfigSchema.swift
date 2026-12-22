@@ -56,7 +56,7 @@ public enum ConfigSchema {
     }
 
     /// A schema `default` (shown by the editor; purely descriptive — the
-    /// real default lives in the app's `effective*` accessor).
+    /// real default is the value the app seeds `Root` with before `decode`).
     public enum DefaultValue: Sendable, Equatable {
         case string(String)
         case int(Int)
@@ -67,9 +67,12 @@ public enum ConfigSchema {
 
     /// One config key: how to DECODE it (`apply`) and how to DESCRIBE it
     /// (everything else). `apply` reads the already-parsed `Toml.Value`
-    /// (only when the key is present) and writes the typed field — the
-    /// app supplies the closure (so type coercions like Int→CGFloat stay
-    /// in the app and this module needs no CoreGraphics).
+    /// (only when the key is present) and writes the typed field.
+    ///
+    /// Build one with a typed builder (`.bool`, `.int`, `.number`, `.string`,
+    /// `.strings`, `.enumeration`, `.enumerations`, `.schemaOnly` —
+    /// FieldBuilders.swift). The initializer is for a conversion that belongs
+    /// to one app, and there nothing keeps `kind` and `apply` in agreement.
     ///
     /// Not `Sendable`: the `apply` closure captures a `WritableKeyPath`
     /// (not `Sendable`), and a spec is a deeply-immutable value built &

@@ -44,6 +44,8 @@ let package = Package(
         .library(name: "LogKit", targets: ["LogKit"]),
         .library(name: "FileWatch", targets: ["FileWatch"]),
         .library(name: "DaemonKit", targets: ["DaemonKit"]),
+        .library(name: "Glob", targets: ["Glob"]),
+        .library(name: "ScreenCoords", targets: ["ScreenCoords"]),
         .library(name: "Gesture", targets: ["Gesture"]),
         .library(name: "ListCore", targets: ["ListCore"]),
         .library(name: "GridCore", targets: ["GridCore"]),
@@ -143,6 +145,15 @@ let package = Package(
         // its exit 3 are written once.
         .target(name: "DaemonKit", dependencies: ["CLIKit"]),
 
+        // Pure `*` / `?` match for the family's filters on bundle ids, window
+        // titles and input sources. Standard library only.
+        .target(name: "Glob"),
+
+        // Pure conversion between CG (y down) and AppKit (y up) global screen
+        // coordinates, for points and rects. Foundation only: the caller passes
+        // the primary screen's height, so a `*Core` can link it.
+        .target(name: "ScreenCoords"),
+
         // Pure, Sendable, AppKit-free GESTURE RECOGNITION — wand's mouse-
         // stroke recogniser, generalised. Turns timestamped points into a
         // coalesced 4-way direction string (`"DL"`); the app owns the action
@@ -167,19 +178,18 @@ let package = Package(
         // gate). The future `GridDnD.swift` (macOS-26 milestone) lands here.
         .target(name: "GridCore"),
 
-        // Pure, Sendable, AppKit-free PIXEL-SPRITE atom — wand's chomp
-        // (Pac-Man-style) arcade decals reinterpreted as resolution-independent
-        // integer pixel grids: a `PixelSprite` (rows + palette), the
-        // circle-minus-mouth `pacManCells` wedge, a stable `positionHash01`
-        // jitter, and a `ScaleTier` size knob. A pure atom alongside Palette /
-        // Gesture / CLIKit: zero AppKit, zero Palette (sprite-internal detail
-        // colours are INTRINSIC, baked on the Effects draw side). atan2 comes
-        // from Foundation. Mechanism only — no theming, no clock.
+        // Pure, Sendable, AppKit-free PIXEL-SPRITE atom — the arcade line-pets
+        // as resolution-independent integer pixel grids: a `PixelSprite` (rows +
+        // palette) and the circle-minus-mouth `pacManCells` wedge. A pure atom
+        // alongside Palette / Gesture / CLIKit: zero AppKit, zero Palette
+        // (sprite-internal detail colours are INTRINSIC, baked on the Effects
+        // draw side). atan2 comes from Foundation. Mechanism only — no theming,
+        // no clock.
         .target(name: "PixelArt"),
 
         // Dynamic atom: Sendable EffectSpec + (macOS) AppKit animator.
         // Declared before PaletteKit, which now depends on it. Depends on
-        // Motion since #12 Ph2: the pixel line-pets (chomp mouth-flap / ghost
+        // Motion because the pixel line-pets (chomp mouth-flap / ghost
         // waddle) step their sprites with `Motion.frameStep`. Acyclic — Motion
         // is a pure leaf (it depends on nothing); halo, which links Effects
         // alone, just transitively gains that zero-AppKit math atom.
@@ -230,10 +240,10 @@ let package = Package(
         // directly: `AnimatedBorderView` names `EffectSpec` in its own surface, and
         // ThemeKit only reaches Effects transitively (never re-exports it).
         // `Motion` + `PixelArt` are declared for the #17a effect bridges
-        // (Particle/InkSplatter/PixelSprite/LinePets/PathPet/ChompCorridor): they
-        // name `ThemedTransition.frameStep` (Motion) and `PixelSprite`/`ScaleTier`/
-        // `pixelSize(cell:)` (PixelArt) directly (Trail geometry + the canonical
-        // sprites/blitters already arrive via Effects).
+        // (Particle/InkSplatter/PixelSprite/LinePets): they name
+        // `ThemedTransition.frameStep` (Motion) and `PixelSprite`/
+        // `pixelSize(cell:)` (PixelArt) directly (the canonical sprites/blitters
+        // already arrive via Effects).
         .target(name: "ThemeKitUI",
                 dependencies: ["ThemeKit", "PaletteKit", "Palette", "Effects", "Motion", "PixelArt", "GridCore"]),
 
@@ -273,12 +283,14 @@ let package = Package(
         .testTarget(name: "EffectsTests", dependencies: ["Effects", "Palette", "PixelArt"]),
         .testTarget(name: "MotionTests", dependencies: ["Motion"]),
         .testTarget(name: "ConfigSchemaTests",
-                    dependencies: ["ConfigSchema",
+                    dependencies: ["ConfigSchema", "Palette",
                                    .product(name: "Toml", package: "swift-toml-edit")]),
         .testTarget(name: "CLIKitTests", dependencies: ["CLIKit"]),
         .testTarget(name: "LogKitTests", dependencies: ["LogKit"]),
         .testTarget(name: "FileWatchTests", dependencies: ["FileWatch"]),
         .testTarget(name: "DaemonKitTests", dependencies: ["DaemonKit", "CLIKit"]),
+        .testTarget(name: "GlobTests", dependencies: ["Glob"]),
+        .testTarget(name: "ScreenCoordsTests", dependencies: ["ScreenCoords"]),
         .testTarget(name: "GestureTests", dependencies: ["Gesture"]),
         .testTarget(name: "ListCoreTests", dependencies: ["ListCore"]),
         .testTarget(name: "GridCoreTests", dependencies: ["GridCore"]),

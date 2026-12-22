@@ -173,15 +173,14 @@ public struct EffectSpec: Sendable, Hashable {   // pure
 
 ### Q4-A — chomp & the "sibling" family
 
-chomp is **cross-app** (Tommy: facet tree, halo border, wand trail all
-adopt `theme = chomp`) and the start of a **family** of playful animated
+chomp is **cross-app** (facet, halo, perch and wand all accept
+`theme = chomp`) and the start of a **family** of playful animated
 themes. So:
 
 ```
 theme = chomp  →  shared:  ThemeSpec.chomp   (arcade palette, in catalog)
                           + EffectSpec.chomp  (animated maze border)
                →  per-app: signature MOTION   (each app draws its own)
-                          wand  → Pac-Man cursor trail
                           facet → tree flourish
                           halo  → border-ring motion
 ```
@@ -297,9 +296,10 @@ the common alpha case only.
 1. **PerchCore links `Palette` only** → contrast/derive VALUE logic lives in
    pure Palette (`bestForeground` + `lightFillLuminanceThreshold`) so perch's
    reimplementation can't drift from PaletteKit's NSColor path.
-2. The `bgMode` gate redesign must decide **material ownership** without
-   starting to make facet honor `pal.vibrancyMaterial` (the call-site
-   `.sidebar` must keep winning) — else facet's panel material regresses.
+2. **The palette owns the material.** `resolve` emits `.menu` for a `.vibrancy`
+   theme and nil for the others, unless the caller passes `material:`. A consumer
+   draws `pal.vibrancyMaterial`, through `ThemedBackdropView`, and picks no
+   material at the draw site.
 3. `ink()` is **alpha-over only**; perch's base+delta and facet's
    blend-toward-white stay app-local (no sill helper yet).
 
@@ -622,9 +622,8 @@ round, app-side.
   `pillBgAlpha` → `backgroundAlpha`; perch `system` fork folds into
   `.fixed` + `primary = 0` (Q6).
 - **wand**: `CastThemePalette` / `TomeThemePalette` (String) → `ThemeSpec`
-  (deriving hex from the shared spec via `parseColorToken`); chomp/splatoon
-  stay wand-local **motion** over the shared `ThemeSpec.chomp` +
-  `EffectSpec.chomp` (no `ThemeMotion` — removed Phase A); `.menu` font +
+  (deriving hex from the shared spec via `parseColorToken`); splatoon stays
+  wand-local **motion** (no `ThemeMotion` — removed Phase A); `.menu` font +
   the `tertiary` field cover the native launcher tiers.
 - **halo**: `BorderEffect` → `Effects.EffectSpec` / `borderEffectFor` /
   `blendThrough` (its 5 effects already match sill's hex).
@@ -649,7 +648,7 @@ Each step keeps all apps green; any step can stop. Convention cleanup
   `ThemeSpec` (NOT `Palette`) to avoid the `Palette.Palette` collision.
   Resolved type is `ResolvedPalette`. Rename freely if preferred.
 - **chomp visual tuning**: the arcade palette + EffectSpec hex are a first
-  pass; tune against the real wand chomp once the motion lands.
+  pass.
 
 v2 (Phase T) residual risks — carried, not blocking:
 
@@ -663,10 +662,6 @@ v2 (Phase T) residual risks — carried, not blocking:
   implemented + smoke-verified, but a concrete `resolve()`-path consumer
   (facet/glance, once migrated) should be confirmed; also unify with the
   existing `bgOverride:` param so the two mechanisms don't overlap.
-- **system-preset material is doubly-specified** (resolve emits
-  `.underWindowBackground`; facet's PanelHost hardcodes `.sidebar`). The
-  backgroundMode work kept the call-site owner — do **not** start making
-  facet honor `pal.vibrancyMaterial` or the panel material regresses.
 - **derive primitives**: `ink()` is alpha-over only; perch's base+delta and
   facet's blend-toward-white are different operations, still app-local.
 
