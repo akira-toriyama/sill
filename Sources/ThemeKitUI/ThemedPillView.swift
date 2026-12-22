@@ -275,9 +275,10 @@ struct TagShape: SwiftUI.Shape {
                           width: max(0, rect.width - notch), height: rect.height)
         p.addRoundedRect(in: body, cornerSize: CGSize(width: radius, height: radius))
         var tri = Path()
-        tri.move(to: CGPoint(x: body.minX, y: rect.midY - 4))
+        // The body's direction: against it, the point cuts a hole in a pill under it.
+        tri.move(to: CGPoint(x: body.minX, y: rect.midY + 4))
         tri.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
-        tri.addLine(to: CGPoint(x: body.minX, y: rect.midY + 4))
+        tri.addLine(to: CGPoint(x: body.minX, y: rect.midY - 4))
         tri.closeSubpath()
         p.addPath(tri)
         return p

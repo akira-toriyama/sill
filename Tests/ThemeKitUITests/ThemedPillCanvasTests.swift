@@ -80,8 +80,10 @@ final class ThemedPillCanvasTests: XCTestCase {
         let pills = [Pill(label: "GH", position: CGPoint(x: 50, y: 50), anchor: .center),
                      Pill(label: "GH", position: CGPoint(x: 60, y: 50), anchor: .center)]
         for shape in shapes where shape != .underline {
+            // Just inside the second pill's left end, where a tag has its point.
+            let end = ThemedPillCanvasView.frame(of: pills[1], shape: shape, palette: dracula).minX + 4
             XCTAssertTrue(ThemedPillCanvasView.outline(of: pills, shape: shape, palette: dracula)
-                .cgPath.contains(CGPoint(x: 55, y: 50)), "\(shape)")
+                .cgPath.contains(CGPoint(x: end, y: 50)), "\(shape)")
         }
     }
 
