@@ -144,10 +144,10 @@ private struct Visitor: MarkupVisitor {
     /// (measured 2026-08-03, system 13 + `bodyLineSpacing` 4).
     ///
     /// This is the block SEPARATOR only. The other bare `"\n"`s in this file are a
-    /// different operation and must NOT be routed through here: the code-block /
-    /// blockquote / table-cell terminators are unconditional, and the cell's own
-    /// paragraph style is stamped over them afterwards — they are deliberately
-    /// unattributed.
+    /// different operation and must NOT be routed through here: the code-block and
+    /// table-cell terminators are unconditional, and the cell's own paragraph style
+    /// is stamped over them afterwards — they are deliberately unattributed. A
+    /// blockquote sets the height of its own terminator.
     fileprivate func appendBlockSeparator(to out: NSMutableAttributedString,
                                           after index: Int, of count: Int) {
         guard index < count - 1 else { return }
