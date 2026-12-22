@@ -28,6 +28,7 @@ struct MarkdownRenderer {
         var tableOuterBorder: NSColor
         var blockquoteBar: NSColor
         var headingUnderline: NSColor
+        var codeBlockCornerRadius: CGFloat
         var codeBlockIndent: CGFloat
         var blockquoteIndent: CGFloat
         var listIndent: CGFloat
@@ -53,6 +54,7 @@ struct MarkdownRenderer {
             tableOuterBorder = palette.ink(.wash, of: .foreground)
             blockquoteBar = palette.ink(.strong, of: .foreground)
             headingUnderline = palette.ink(.subtle, of: .foreground)
+            codeBlockCornerRadius = markdown.pillCornerRadius
             codeBlockIndent = markdown.codeBlockIndent
             blockquoteIndent = markdown.blockquoteIndent
             listIndent = markdown.listIndent
@@ -119,6 +121,11 @@ private struct Visitor: MarkupVisitor {
         table.setWidth(indent, type: .absoluteValueType, for: .margin, edge: .minX)
     }
 
+    /// The boxes (code block, blockquote or table) around a character, outermost first.
+    private func boxes(in s: NSAttributedString, at index: Int) -> [NSTextBlock] {
+        (s.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks ?? []
+    }
+
     fileprivate func bodyAttrs() -> [NSAttributedString.Key: Any] {
         [.font: bodyFont, .foregroundColor: style.foreground, .paragraphStyle: bodyParagraph()]
     }
@@ -137,10 +144,10 @@ private struct Visitor: MarkupVisitor {
     /// (measured 2026-08-03, system 13 + `bodyLineSpacing` 4).
     ///
     /// This is the block SEPARATOR only. The other bare `"\n"`s in this file are a
-    /// different operation and must NOT be routed through here: the code-block /
-    /// blockquote / table-cell terminators are unconditional, and the cell's own
-    /// paragraph style is stamped over them afterwards — they are deliberately
-    /// unattributed.
+    /// different operation and must NOT be routed through here: the code-block and
+    /// table-cell terminators are unconditional, and the cell's own paragraph style
+    /// is stamped over them afterwards — they are deliberately unattributed. A
+    /// blockquote sets the height of its own terminator.
     fileprivate func appendBlockSeparator(to out: NSMutableAttributedString,
                                           after index: Int, of count: Int) {
         guard index < count - 1 else { return }
@@ -271,13 +278,14 @@ private struct Visitor: MarkupVisitor {
         table.hidesEmptyCells = false
         moveIn(table)
 
-        let block = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1,
-                                     startingColumn: 0, columnSpan: 1)
+        let block = CodeBlockBox(table: table, startingRow: 0, rowSpan: 1,
+                                 startingColumn: 0, columnSpan: 1)
+        block.cornerRadius = style.codeBlockCornerRadius
         block.backgroundColor = style.codeBlockBackground
         block.setWidth(12, type: .absoluteValueType, for: .padding)
+        block.setWidth(style.codeBlockIndent, type: .absoluteValueType, for: .padding, edge: .minX)
+        block.setWidth(style.codeBlockIndent, type: .absoluteValueType, for: .padding, edge: .maxX)
         block.setWidth(0, type: .absoluteValueType, for: .border)
-        block.setWidth(6, type: .absoluteValueType, for: .margin, edge: .minX)
-        block.setWidth(6, type: .absoluteValueType, for: .margin, edge: .maxX)
 
         let codeP = NSMutableParagraphStyle()
         codeP.lineSpacing = 2
@@ -344,24 +352,33 @@ private struct Visitor: MarkupVisitor {
 
         let block = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1,
                                      startingColumn: 0, columnSpan: 1)
+        let bar: CGFloat = 4
         block.setWidth(0, type: .absoluteValueType, for: .border)
-        block.setWidth(4, type: .absoluteValueType, for: .border, edge: .minX)
+        block.setWidth(bar, type: .absoluteValueType, for: .border, edge: .minX)
         block.setBorderColor(style.blockquoteBar, for: .minX)
-        block.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
+        block.setWidth(max(0, style.blockquoteIndent - bar), type: .absoluteValueType,
+                       for: .padding, edge: .minX)
         block.setWidth(4, type: .absoluteValueType, for: .padding, edge: .maxX)
         block.setWidth(2, type: .absoluteValueType, for: .padding, edge: .minY)
         block.setWidth(2, type: .absoluteValueType, for: .padding, edge: .maxY)
 
-        inner.append(NSAttributedString(string: "\n"))   // close the cell paragraph
+        let closing = NSMutableParagraphStyle()
+        closing.lineSpacing = style.bodyLineSpacing
+        if inner.length > 0, !boxes(in: inner, at: inner.length - 1).isEmpty {
+            // A box at the end has closed its own paragraph, but AppKit stops the bar at the
+            // last line of text, short of the bottom of that box. The newline then stands on
+            // a line of its own, too low to be seen, which takes the bar past the box.
+            closing.lineSpacing = 0
+            closing.maximumLineHeight = 1
+        }
+        inner.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: closing]))
         let r = NSRange(location: 0, length: inner.length)
         inner.enumerateAttribute(.paragraphStyle, in: r) { value, range, _ in
-            let p = NSMutableParagraphStyle()
-            p.lineSpacing = style.bodyLineSpacing
-            p.textBlocks = [block]
-            if let content = value as? NSParagraphStyle {   // the lists inside keep their steps
-                p.firstLineHeadIndent = content.firstLineHeadIndent
-                p.headIndent = content.headIndent
-            }
+            // Go around the paragraph, which keeps its own style and the boxes it is in:
+            // `textBlocks` runs from the outermost to the innermost.
+            let content = value as? NSParagraphStyle ?? .default
+            let p = content.mutableCopy() as! NSMutableParagraphStyle
+            p.textBlocks.insert(block, at: 0)
             inner.addAttribute(.paragraphStyle, value: p, range: range)
         }
         inner.addAttribute(.foregroundColor, value: style.tertiary, range: r)
@@ -426,7 +443,10 @@ private struct Visitor: MarkupVisitor {
             p.headIndent = max(p.headIndent, first.headIndent)
         }
 
-        let out = NSMutableAttributedString(string: prefix, attributes: [
+        // For the same reason, a box needs a paragraph of its own: on the marker's line it
+        // would lose its first paragraph, and the box with it.
+        let startsWithBox = content.length > 0 && !boxes(in: content, at: 0).isEmpty
+        let out = NSMutableAttributedString(string: startsWithBox ? prefix + "\n" : prefix, attributes: [
             .font: bodyFont, .foregroundColor: style.foreground, .paragraphStyle: p])
         out.append(content)
         return out
@@ -536,5 +556,16 @@ private struct Visitor: MarkupVisitor {
             out.append(NSAttributedString(string: text, attributes: [.font: monoFont, .foregroundColor: color]))
         }
         return out
+    }
+}
+
+/// The box of a code block: a rounded fill, where AppKit fills a square one.
+private final class CodeBlockBox: NSTextTableBlock {
+    var cornerRadius: CGFloat = 0
+
+    override func drawBackground(withFrame frameRect: NSRect, in controlView: NSView?,
+                                 characterRange charRange: NSRange, layoutManager: NSLayoutManager) {
+        backgroundColor?.setFill()
+        NSBezierPath(roundedRect: frameRect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
     }
 }

@@ -7,33 +7,19 @@ swift のアプリ family（**facet · wand · perch · halo · glance**。chord
 ## ビルドとテスト（最初に読む）
 
 ```sh
-swift build              # 速いコンパイルの確認 — CommandLineTools で動く
-scripts/test.sh          # XCTest の suite 全体 — インストール済みの Xcode が要る
-scripts/appkit-floor.sh  # AppKit の床 3 個のポリシー — CLT で動く、数秒
-scripts/api-guard.sh     # 公開しているものの削除は major と判定されなければならない — CLT で動く、約 2 分
+swift build              # コンパイルの確認
+swift test               # テストの suite 全体
+scripts/appkit-floor.sh  # AppKit の床 3 個のポリシー — 数秒
+scripts/api-guard.sh     # 公開しているものの削除は major と判定されなければならない — 約 2 分
 ```
 
-下の 2 つは純粋な関門で、どこでも動く。上の 2 つには toolchain が要る。
-**Xcode がまったく無い機械**（`ls /Applications/Xcode*.app` が空）では、`scripts/test.sh` と `swift test` は
-どちらも失敗し、手元のテストの関門は無い。CLT には XCTest も swift-testing も入っておらず、swift-testing を
-package の依存に足しても解決しない（生成される runner が、toolchain にしか無い `_TestingInterop` を link する。
-2026-07-26 に測定）。その状態では、書いたテストが初めて実行されるのは CI である。テストが通ったかのように
-ほのめかさず、そう伝える。`swift build` と 2 つのスクリプトの関門は、それでも使える。さらに、assert して 0 以外で
-終わる一時的な `.executableTarget` を使えば、純粋な値のロジックより広い範囲を試せる。`ImageRenderer` と、
-`NSHostingView` + `cacheDisplay` は、どちらも XCTest なしで動くので、widget のテストの描画の assertion も
-そこで実行できる（2026-08-02 に測定、#164）。**その target は、テストのファイルから機械的に導き出す** — XCTest の
-配管はスクリプトで取り除き、決して手で写さない。そして、**導き出した写しの側でコンパイルエラーを直してはならない**。
-直すと、エラーは元のファイルに残り、1 往復遅れて CI が捕まえる（#164 で実際に起きた）。`swift build` はテストの
-target をコンパイル**しない**ので、build が緑でも、テストがコンパイルできるかどうかは何も分からない。
+**`swift build` と `swift test` は、commit のたびに、その前に実行する。** `swift build` はテストの target をコンパイル
+**しない**ので、build が緑でも、テストがコンパイルできるかどうかは何も分からない。CI
+（`.github/workflows/build.yml`）も同じテストを実行する。
 
-**今はどちらも手元の関門である — commit のたびに、その前に実行する。** `swift build` は、CLT での素早いコンパイルの
-基準。`scripts/test.sh` は XCTest の suite 全体を実行する。そのとき、`DEVELOPER_DIR` をインストール済みの Xcode
-（自動で検出する）に向け、隔離した `.build-xcode/` に build するので、Swift 6.3 のテストの成果物が、`swift build` の
-使う CLT の `.build/` を壊すことはない。CI（`.github/workflows/build.yml`）も同じテストを実行する。
-
-> 素の `swift test` は、CLT だけの shell では今も失敗する（XCTest を link できない）。`scripts/test.sh` か、
-> `DEVELOPER_DIR=…/Xcode.app/Contents/Developer swift test` を使う。
-> Xcode がまったくインストールされていなければ、テストは CI だけになる。
+どの toolchain で動くか、CI の CommandLineTools だけの build を手元で再現するコマンド、`swift test` が
+`no such module 'XCTest'` で落ちたときの直し方は、hub の
+[docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
 **`swift test` が捕まえるのはロジックで、SwiftUI の描画ではない** — XCTest は純粋な層とロジックの層を動かすが、
 widget が実際に描かれることは証明しない（例: #17f の GFM の表。parser のテストは通ったのに、本体の行は空白で
@@ -51,7 +37,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 |---|---|---|
 | `Palette` | `ThemeSpec` · preset · `HexColor`/`FontKind` — 純粋、Sendable | 純粋（どの `*Core` からも使える） |
 | `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · フォント | AppKit / `@MainActor` |
-| `Effects` | `EffectSpec` · アニメーションするテーマ — 色だけの動的な atom | AppKit（animator） |
+| `Effects` | `EffectSpec` · アニメーションするテーマ · 粒子 · 退場と登場の動き（`resolveExit` / `resolveEntrance`。語彙は `Palette` の `ExitEffect` / `EntranceEffect`、数値はアプリが渡す） | AppKit（animator） |
 | `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、その JSON Schema も出力する。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視し、log は出さない（報告は `Spec.validate`） | 純粋 |
 | `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`（[docs/clikit.md](docs/clikit.md)） | 純粋 |
 | `LogKit` | `Log(app:)` — family の `/tmp/<app>.log` + `<APP>_DEBUG` の 2 段階の logger。追記用の handle は 1 プロセスに 1 つ | 純粋 |

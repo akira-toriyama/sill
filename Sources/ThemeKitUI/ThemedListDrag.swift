@@ -121,8 +121,8 @@ struct StandaloneRowInteraction: ViewModifier {
 /// wrapped subtree inside `_ConditionalContent`, so the very first drag tick
 /// (`dragState` set → the container call-site's kind flips nil → `.grab`)
 /// re-identifies everything under it — including the row holding the live
-/// `DragGesture`, whose `.onEnded` (the only pointer-path `dragState = nil`)
-/// then never fires: the lift stays grabbed forever (t-1y9q regression).
+/// `DragGesture`, whose `.onEnded` then never fires: the lift stays grabbed
+/// forever (t-1y9q regression).
 /// `RowPointerIdentityTests` pins this at the mechanism level.
 struct RowPointer: ViewModifier {
     let kind: ListPointerAffordance?
@@ -138,6 +138,25 @@ struct OptionalHelp: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if let text { content.help(text) } else { content }
     }
+}
+
+/// A `ThemedListView`'s inputs as of its last render, for the pointer drag
+/// (`ThemedListView.current`). A reference, because the closures that read it
+/// belong to rows SwiftUI may already have removed. It holds the inputs and not
+/// the view: the view's `@State` storage owns this object, so that would be a
+/// retain cycle.
+@MainActor
+final class ListDragInputs<ID: Hashable & Sendable> {
+    struct Values {
+        var items: [ListItem<ID>]
+        var collapsed: Binding<Set<ID>>
+        var style: ThemedListStyle
+        var liftValidate: (ID) -> Bool
+        var chunkProvider: ((ID) -> [ID])?
+        var dropValidate: (DragContext<ID>, DropTarget<ID>) -> Bool
+        var onDrop: (DragContext<ID>, DropTarget<ID>) -> Void
+    }
+    var latest: Values?
 }
 
 /// Attach a drag gesture only when the row is a live drag source (so non-draggable rows

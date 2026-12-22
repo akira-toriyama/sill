@@ -85,6 +85,17 @@ final class SelectableTextTests: XCTestCase {
         XCTAssertFalse(hosted.window.performKeyEquivalent(with: commandF()))
     }
 
+    // MARK: - Links
+
+    /// The view's `linkTextAttributes` win over the colors in the text.
+    func testLinksAreDrawnInTheThemesPrimary() throws {
+        let textView = try host(MarkdownView(palette: palette, source: "[a](https://example.com)")).textView
+        let attributes = try XCTUnwrap(textView.linkTextAttributes)
+        XCTAssertEqual(attributes[.foregroundColor] as? NSColor, palette.primary)
+        XCTAssertNotNil(attributes[.underlineStyle])
+        XCTAssertNotNil(attributes[.cursor])
+    }
+
     // MARK: - Decorations stay inside the view
 
     /// AppKit draws the pill, the code block, the quote bar and the table rules past the

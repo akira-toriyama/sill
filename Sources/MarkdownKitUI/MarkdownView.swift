@@ -7,7 +7,7 @@ import PaletteKit
 /// `NSTextTable` rules, and selection/find work natively. Re-themes by reassigning
 /// `palette`. Content-sized — wrap in a `ScrollView` for a clamped/scrolling popover,
 /// which is also where ⌘F shows its find bar. The text starts 5pt inside the view's
-/// sides: the pills and the blocks are drawn into that margin.
+/// sides: the pills are drawn into that margin.
 public struct MarkdownView: View {
     @Environment(\.sillPalette) private var ambientPalette
     private let explicitPalette: ResolvedPalette?

@@ -7,16 +7,16 @@ public struct MarkdownStyle: Sendable {
     public var headingScales: [CGFloat]   // h1..h6 multipliers of baseFontSize
     public var bodyLineSpacing: CGFloat
     public var listIndent: CGFloat         // one step in, for each list around the text
-    public var codeBlockIndent: CGFloat
-    public var blockquoteIndent: CGFloat
+    public var codeBlockIndent: CGFloat    // the code, from each side of its box
+    public var blockquoteIndent: CGFloat   // the quoted text, from the outer edge of the bar
     public var codeBlockParagraphSpacing: CGFloat
-    public var pillCornerRadius: CGFloat   // inline-code rounded-pill radius
+    public var pillCornerRadius: CGFloat   // the inline-code pill and the code block's box
 
     public init(baseFontSize: CGFloat = 13,
                 headingScales: [CGFloat] = [1.75, 1.45, 1.25, 1.12, 1.05, 1.0],
                 bodyLineSpacing: CGFloat = 4,
                 listIndent: CGFloat = 18,
-                codeBlockIndent: CGFloat = 10,
+                codeBlockIndent: CGFloat = 12,
                 blockquoteIndent: CGFloat = 16,
                 codeBlockParagraphSpacing: CGFloat = 6,
                 pillCornerRadius: CGFloat = 4) {

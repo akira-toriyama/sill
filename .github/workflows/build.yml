@@ -36,9 +36,8 @@ jobs:
       # macro plugins Xcode carries; the comment on the SwiftDraw pin in
       # Package.swift says why the CommandLineTools build matters here. sill
       # is LIBRARY-ONLY (no .app) so — unlike facet — there is no ./package.sh
-      # step. XCTest also runs LOCALLY now via
-      # `scripts/test.sh` (an installed Xcode over the CLT-default shell); CI is
-      # the canonical required gate.
+      # step. Which toolchain runs where, on a Mac and in CI:
+      # akira-toriyama/.github docs/swift-toolchain.md.
       - uses: akira-toriyama/.github/actions/swift-build@v2
 
   # appkit-floor — the 3-floor AppKit policy, machine-enforced.

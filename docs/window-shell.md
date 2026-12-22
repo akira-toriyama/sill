@@ -1,14 +1,52 @@
-# Window shell — the overlay shape
+# Window shell — closing it, and the overlay shape
 
 The window shell is floor 2 of the AppKit policy (CLAUDE.md, "AppKit 使用可ポリシー";
 [glossary §6](glossary.md#6-the-appkit-floors)): a `.nonactivatingPanel` that floats
 without stealing focus. AppKit owns the shell only; what it shows is SwiftUI through
 `NSHostingView`. The factory and its helpers are `Sources/ThemeKit/WindowShell.swift`.
 
-This page covers one shape of that shell, the **overlay**: a window that only shows.
-It floats at a level above other windows, every click falls through it to whatever is
-beneath, it never takes key, it never activates its app, and it stays up while its app
-is inactive.
+## Closing a shell
+
+`ShellDismissMonitor` watches the ways a user dismisses a shell and calls one
+`dismiss` closure for all of them. It never closes the panel: the host does, usually
+with `ShellFade().fadeOut(panel)`.
+
+| the user | knob | default |
+|---|---|---|
+| presses Esc while this app gets the keys | `start(onEscape:)` | on |
+| clicks another window of this app, with the left or right button | `start(onOutsideClick:)` | on |
+| clicks another app, the desktop, the Dock or the menu bar, with any button | `onOtherAppClick` | off |
+| presses ⌘W while the shell is key | `onCommandW` | off |
+| presses the title bar's close button | `onCloseButton` | off |
+
+The last three are properties, read by `start`. A popover that never steals focus wants
+all five (glance's shape):
+
+```swift
+let monitor = ShellDismissMonitor()
+monitor.onOtherAppClick = true
+monitor.onCommandW = true
+monitor.onCloseButton = true
+monitor.start(panel: panel) { monitor.stop(); ShellFade().fadeOut(panel) }
+```
+
+- A shell that is not key gets no keys, so Esc and ⌘W work only after a click in it.
+  A click in another app is the way out that always works.
+- With `onCloseButton` off, AppKit closes the panel and the host is not told.
+- With `onCloseButton` on, the panel must come from `makeWindowShell`. If its delegate
+  implements `windowShouldClose`, AppKit asks the delegate and not the shell.
+- `ShellFade.fadeOut` orders the panel out on a timer, so it also ends while the display
+  sleeps. An animation's completion handler is called only once the display wakes.
+
+Tests: `WindowShellTests` (the keys, the close button, the fade). Live check: prism,
+WindowShell bench, the two `popover ·` triggers. Each row of the table and the fade
+with the display asleep were seen there in a macOS 26 VM on 2026-12-22.
+
+## The overlay shape
+
+An **overlay** is a shell that only shows. It floats at a level above other windows,
+every click falls through it to whatever is beneath, it never takes key, it never
+activates its app, and it stays up while its app is inactive.
 
 | piece | module | what |
 |---|---|---|
@@ -20,7 +58,7 @@ is inactive.
 Code: `Sources/ThemeKit/WindowShellOverlay.swift`, `Sources/ThemeKitUI/OverlayShell.swift`.
 Live check: prism, WindowShell bench, the three `overlay ·` triggers.
 
-## The overlay's properties
+### Its properties
 
 The middle column is what sill sets and why. The right three columns are facet's
 hand-built overlays on 2026-12-15, the baseline its move to `OverlayShell` must

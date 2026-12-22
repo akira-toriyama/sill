@@ -68,11 +68,11 @@ public struct ListPreview<ID: Hashable & Sendable> {
 package enum ListPointerAffordance { case link, grab }
 
 public struct ThemedListView<ID: Hashable & Sendable>: View {
-    let items: [ListItem<ID>]
+    var items: [ListItem<ID>]
     @Binding var selection: Set<ID>
     @Binding var collapsed: Set<ID>          // collapsed-section set: id ∈ set ⇒ that header is collapsed
     @Binding var highlight: ID?
-    let style: ThemedListStyle
+    var style: ThemedListStyle
     @Environment(\.sillPalette) private var ambientPalette
     private let explicitPalette: ResolvedPalette?
     /// Explicit argument > ambient `.sillTheme(_:)` > the process default.
@@ -233,8 +233,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     // Drag/reorder (M2c) — the live lift + the per-row geometry the pure resolvers consume.
     private struct DragInfo { var source: ID; var chunkIDs: [ID]; var target: ListCore.DropTarget<ID>?; var location: CGPoint; var isKeyboard: Bool = false; var tilt: CGFloat = 0 }
     @State private var dragState: DragInfo?
+    @State private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
     @State private var geomMap: [AnyHashable: RowGeom] = [:]
-    /// Content-space width — the sideways drag-abort boundary (see `dragGesture`).
+    /// Content-space width — the sideways drag-abort boundary (see `pointerDragMoved`).
     @State private var contentWidth: CGFloat = 0
     @State private var dragAim: [ListCore.DropTarget<ID>] = []   // ordered keyboard-drag targets
     @State private var dragAimIndex = 0
@@ -446,6 +447,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     public var body: some View {
         // Re-bind every render so the monitor always calls the CURRENT closure.
         let _ = secondaryClick.bind(secondaryClickAction)
+        let _ = dragInputs.latest = .init(items: items, collapsed: $collapsed, style: style,
+                                          liftValidate: liftValidate, chunkProvider: chunkProvider,
+                                          dropValidate: dropValidate, onDrop: onDrop)
         let parity = zebraParity
         let opaque = surfaceIsOpaque
         let dividers = dividerMap
@@ -548,6 +552,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                     .stroke(Color(nsColor: palette.primary), lineWidth: 2)
             }
         }
+        .onChange(of: items.map(\.id)) { reconcileDrag() }
         .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen
         .onAppear {
             secondaryClick.bind(secondaryClickAction)
@@ -666,44 +671,107 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return liftValidate(item.id)
     }
 
+    /// This list with the inputs of its LAST render — what the pointer drag must
+    /// resolve and commit against. macOS 26 keeps delivering a `DragGesture` to a
+    /// row that has left the list or was rebuilt in another section, and that
+    /// row's closures still hold the view value they were built with: there,
+    /// `self.items` is the list as it was before the change
+    /// (`ThemedListDragLivenessTests`).
+    private var current: Self {
+        guard let inputs = dragInputs.latest else { return self }
+        var list = self
+        list.items = inputs.items
+        list._collapsed = inputs.collapsed
+        list.style = inputs.style
+        list.liftValidate = inputs.liftValidate
+        list.chunkProvider = inputs.chunkProvider
+        list.dropValidate = inputs.dropValidate
+        list.onDrop = inputs.onDrop
+        return list
+    }
+
+    /// Whether the row `id` is in the list and may still be a drag source.
+    private func canLift(_ id: ID) -> Bool {
+        items.first { $0.id == id }.map(isDragSource) ?? false
+    }
+
     private func dragGesture(_ item: ListItem<ID>) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedListContentSpace))
-            .onChanged { value in
-                guard isDragSource(item) else { return }
-                if dragState == nil {
-                    dragState = DragInfo(source: item.id, chunkIDs: chunkIDs(for: item.id),
-                                         target: nil, location: value.location)
-                }
-                var ds = dragState!
-                // Lean into the sideways motion, the way a held card does. Smoothed
-                // against the previous frame so a jittery pointer doesn't flutter it.
-                let dx = value.location.x - ds.location.x
-                ds.tilt = max(-7, min(7, ds.tilt * 0.6 + dx * 0.8))
-                ds.location = value.location
-                // The SIDEWAYS abort zone: a pointer dragged more than the
-                // escape margin past the list's left/right edge resolves no
-                // target (release does nothing) — the vertical twin lives in
-                // `resolveDropTarget`. Flicking a lift off the list is the
-                // one way to abandon a mouse drag, so the affordances must
-                // disappear out there rather than promise the clamped edge.
-                if value.location.x < -dropEscapeMargin
-                    || value.location.x > contentWidth + dropEscapeMargin {
-                    ds.target = nil
-                    dragState = ds
-                    return
-                }
-                let geomArr = visible.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) }
-                ds.target = pointerDropTarget(atDocY: value.location.y, source: ds.source,
-                                              chunkIDs: ds.chunkIDs, geom: geomArr)
-                dragState = ds
-            }
-            .onEnded { _ in
-                if let ds = dragState, let target = ds.target {
-                    let members = ds.chunkIDs.isEmpty ? [ds.source] : ds.chunkIDs
-                    onDrop(ListCore.DragContext(sourceID: ds.source, memberIDs: members), target)
-                }
-                dragState = nil
-            }
+            .onChanged { current.pointerDragMoved(item.id, to: $0.location) }
+            .onEnded { _ in current.pointerDragEnded(item.id) }
+    }
+
+    private func pointerDragMoved(_ id: ID, to location: CGPoint) {
+        guard canLift(id) else {
+            // The gesture outlives its row, so a cancelled lift must not start again.
+            if dragState?.source == id { cancelDrag() }
+            return
+        }
+        // A lift this gesture did not start is over: a keyboard lift, or a pointer
+        // lift whose mouse-up never arrived. Continuing it would commit ITS source.
+        if keyboardDragging || dragState?.source != id {
+            cancelDrag()
+            dragState = DragInfo(source: id, chunkIDs: chunkIDs(for: id), target: nil, location: location)
+        }
+        var ds = dragState!
+        // Lean into the sideways motion, the way a held card does. Smoothed
+        // against the previous frame so a jittery pointer doesn't flutter it.
+        let dx = location.x - ds.location.x
+        ds.tilt = max(-7, min(7, ds.tilt * 0.6 + dx * 0.8))
+        ds.location = location
+        // The SIDEWAYS abort zone: a pointer dragged more than the
+        // escape margin past the list's left/right edge resolves no
+        // target (release does nothing) — the vertical twin lives in
+        // `resolveDropTarget`. Flicking a lift off the list is the
+        // one way to abandon a mouse drag, so the affordances must
+        // disappear out there rather than promise the clamped edge.
+        if location.x < -dropEscapeMargin || location.x > contentWidth + dropEscapeMargin {
+            ds.target = nil
+        } else {
+            let geomArr = visible.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) }
+            ds.target = pointerDropTarget(atDocY: location.y, source: ds.source,
+                                          chunkIDs: ds.chunkIDs, geom: geomArr)
+        }
+        dragState = ds
+    }
+
+    private func pointerDragEnded(_ id: ID) {
+        guard !keyboardDragging, dragState?.source == id else { return }
+        if canLift(id) { commitDrag() } else { cancelDrag() }
+    }
+
+    /// Hold a live lift to the rows that are left after `items` changed: a lift
+    /// whose source is gone ends, and one whose target is gone stops aiming there.
+    private func reconcileDrag() {
+        guard var ds = dragState else { return }
+        guard canLift(ds.source) else { cancelDrag(); return }
+        ds.chunkIDs = chunkIDs(for: ds.source)
+        if ds.isKeyboard {
+            dragAim = kbDragAim(from: ds.source, chunkIDs: ds.chunkIDs)
+            dragAimIndex = dragAim.firstIndex { $0 == ds.target }
+                ?? max(0, min(dragAimIndex, dragAim.count - 1))
+            ds.target = dragAim.isEmpty ? nil : dragAim[dragAimIndex]
+        } else if let target = ds.target, !isOffered(target, to: ds) {
+            ds.target = nil                    // the next move resolves a new one
+        }
+        dragState = ds
+    }
+
+    private func isOffered(_ target: ListCore.DropTarget<ID>, to ds: DragInfo) -> Bool {
+        let anchor: ID?
+        switch target.placement {
+        case .onto(let id): anchor = id
+        case .between(let beforeID): anchor = beforeID
+        }
+        if let anchor, !visible.contains(where: { $0.id == anchor }) { return false }
+        guard !isInsideChunk(target.placement, source: ds.source, rows: visible.map(\.asRow),
+                             chunkIDs: ds.chunkIDs) else { return false }
+        return dropValidate(dragContext(ds), target)
+    }
+
+    private func dragContext(_ ds: DragInfo) -> ListCore.DragContext<ID> {
+        ListCore.DragContext(sourceID: ds.source,
+                             memberIDs: ds.chunkIDs.isEmpty ? [ds.source] : ds.chunkIDs)
     }
 
     // MARK: drop affordance — computed PER ROW (each row draws relative to itself; no
@@ -859,9 +927,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     private func commitDrag() {
-        guard let ds = dragState, let target = ds.target else { cancelDrag(); return }
-        let members = ds.chunkIDs.isEmpty ? [ds.source] : ds.chunkIDs
-        onDrop(ListCore.DragContext(sourceID: ds.source, memberIDs: members), target)
+        if let ds = dragState, let target = ds.target { onDrop(dragContext(ds), target) }
         cancelDrag()
     }
 

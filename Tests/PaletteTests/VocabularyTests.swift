@@ -131,6 +131,30 @@ final class VocabularyTests: XCTestCase {
              "random", "off"])
     }
 
+    /// The tokens that perch's and wand's configs already accept. The API
+    /// guard cannot see a raw value change.
+    func testTransitionTokens() {
+        XCTAssertEqual(ExitEffect.allCases.map(\.rawValue),
+                       ["off", "fade", "explode", "drop", "rise", "slide-left", "slide-right",
+                        "vibrate", "fireworks", "confetti", "random"])
+        XCTAssertEqual(EntranceEffect.allCases.map(\.rawValue),
+                       ["off", "pop", "cascade", "fade-in", "drop-in", "bloom", "random"])
+    }
+
+    /// `random` rolls to a kind that moves; every other kind is left alone.
+    func testRolledTransition() {
+        for _ in 0..<200 {
+            XCTAssertFalse([.off, .random].contains(ExitEffect.random.rolled()))
+            XCTAssertFalse([.off, .random].contains(EntranceEffect.random.rolled()))
+        }
+        for effect in ExitEffect.allCases where effect != .random {
+            XCTAssertEqual(effect.rolled(), effect)
+        }
+        for effect in EntranceEffect.allCases where effect != .random {
+            XCTAssertEqual(effect.rolled(), effect)
+        }
+    }
+
     func testCanonicalLinePetNamesMatchEnum() {
         XCTAssertEqual(canonicalLinePetNames, LinePet.allCases.map(\.rawValue))
         XCTAssertEqual(Set(canonicalLinePetNames), ["chomp", "ghost"])

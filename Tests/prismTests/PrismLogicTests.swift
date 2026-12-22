@@ -49,7 +49,7 @@ final class CopyRefTests: XCTestCase {
         // Pin the atom set itself — a widget mistakenly flagged isAtom: true would
         // silently skip the defaultType check above.
         XCTAssertEqual(Set(kitCatalog.filter { $0.isAtom }.map { $0.name }),
-                       ["WindowShell", "ThemedTransition", "TrailGeometry"])
+                       ["WindowShell", "ThemedTransition", "TransitionFrame", "TrailGeometry"])
     }
 }
 
