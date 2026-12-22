@@ -713,4 +713,226 @@ final class ThemedMenuTests: XCTestCase {
         XCTAssertNil(m._handleKey(keyDown(53)), "Esc swallowed")
         XCTAssertFalse(m.menuProbe.isOpen, "Esc on a horizontal root with no open child dismisses it")
     }
+
+    // MARK: - Type to filter
+
+    private func filterItems(_ fired: @escaping (String) -> Void = { _ in }) -> [ThemedMenu.MenuItem] {
+        [.header("Layout"),
+         .init("Tile") { fired("Tile") }, .init("Stack") { fired("Stack") }, .init("Float") { fired("Float") },
+         .header("Window"),
+         .init("Close") { fired("Close") }, .init("Rename") { fired("Rename") }]
+    }
+
+    private func filterMenu(_ items: [ThemedMenu.MenuItem]? = nil) -> (ThemedMenu, NSView) {
+        let (m, anchor) = anchoredMenu(items ?? filterItems()) { $0.filtersByTyping = true }
+        m.present(from: anchor)
+        return (m, anchor)
+    }
+
+    private func type(_ text: String, into m: ThemedMenu) {
+        for ch in text { XCTAssertNil(m._handleKey(keyDown(0, chars: String(ch))), "\(ch) is swallowed") }
+    }
+
+    func testFilteringIsOptIn() {
+        let (m, anchor) = anchoredMenu(filterItems())
+        m.present(from: anchor)
+        let letter = keyDown(0, chars: "l")
+        XCTAssertTrue(m._handleKey(letter) === letter)
+        XCTAssertEqual(m.menuProbe.filterText, "")
+        XCTAssertEqual(m.menuProbe.rowCount, 7)
+        m.dismiss(animated: false)
+    }
+
+    func testTypingNarrowsTheRowsAndLightsTheFirstMatch() {
+        let (m, _) = filterMenu()
+        XCTAssertNil(m.menuProbe.highlightedID, "opening lights nothing by itself")
+        type("lo", into: m)
+        XCTAssertEqual(m.menuProbe.filterText, "lo")
+        XCTAssertEqual(m.menuProbe.rowTitles, ["Layout", "Float", "Window", "Close"])
+        XCTAssertEqual(m.menuProbe.highlightedID, "Float", "the first match, not its header")
+        type("s", into: m)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["Window", "Close"], "a group without a match leaves with its header")
+        XCTAssertEqual(m.menuProbe.highlightedID, "Close")
+        m.dismiss(animated: false)
+    }
+
+    func testBackspaceWidensTheFilterAndIsInertWhenEmpty() {
+        let (m, _) = filterMenu()
+        type("clo", into: m)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["Window", "Close"])
+        for left in ["cl", "c", ""] {
+            XCTAssertNil(m._handleKey(keyDown(51, chars: "\u{7F}")))
+            XCTAssertEqual(m.menuProbe.filterText, left)
+        }
+        XCTAssertEqual(m.menuProbe.rowCount, 7, "an empty filter shows every row")
+        XCTAssertEqual(m.menuProbe.highlightedID, "Tile")
+        XCTAssertNil(m._handleKey(keyDown(51, chars: "\u{7F}")), "swallowed with nothing to delete")
+        XCTAssertTrue(m.menuProbe.isOpen)
+        m.dismiss(animated: false)
+    }
+
+    func testReturnRunsTheFirstMatch() {
+        var fired: [String] = []
+        let (m, _) = filterMenu(filterItems { fired.append($0) })
+        type("ren", into: m)
+        XCTAssertNil(m._handleKey(keyDown(36, chars: "\r")))
+        XCTAssertEqual(fired, ["Rename"])
+        XCTAssertFalse(m.menuProbe.isOpen)
+    }
+
+    func testNoMatchShowsAnInertRowAndReturnKeepsTheMenuOpen() {
+        var fired: [String] = []
+        let (m, _) = filterMenu(filterItems { fired.append($0) })
+        type("xyz", into: m)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["No match"])
+        XCTAssertNil(m.menuProbe.highlightedID)
+        XCTAssertNil(m._handleKey(keyDown(36, chars: "\r")))
+        XCTAssertNil(m._handleKey(keyDown(125, chars: "\u{F701}")))
+        XCTAssertNil(m.menuProbe.highlightedID, "↓ finds nothing to light")
+        XCTAssertEqual(fired, [])
+        XCTAssertTrue(m.menuProbe.isOpen)
+        m.dismiss(animated: false)
+    }
+
+    func testEscClosesAtOnceWhateverTheFilterHolds() {
+        let (m, _) = filterMenu()
+        type("lo", into: m)
+        XCTAssertNil(m._handleKey(keyDown(53, chars: "\u{1B}")))
+        XCTAssertFalse(m.menuProbe.isOpen)
+    }
+
+    func testEveryKeyStaysInAFilteringMenu() {
+        let (m, _) = filterMenu()
+        let command = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                       windowNumber: 0, context: nil, characters: "w",
+                                       charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
+        XCTAssertNil(m._handleKey(command), "a ⌘-chord")
+        XCTAssertNil(m._handleKey(keyDown(48, chars: "\t")), "Tab")
+        XCTAssertNil(m._handleKey(keyDown(123, chars: "\u{F702}")), "←")
+        XCTAssertNil(m._handleKey(keyDown(124, chars: "\u{F703}")), "→")
+        XCTAssertEqual(m.menuProbe.filterText, "")
+        XCTAssertTrue(m.menuProbe.isOpen)
+        m.dismiss(animated: false)
+    }
+
+    func testSpaceTypesAndArrowsMoveWhileFiltering() {
+        let (m, _) = filterMenu([.init("New Window"), .init("New Tab"), .init("Newsfeed")])
+        type("new ", into: m)
+        XCTAssertEqual(m.menuProbe.filterText, "new ")
+        XCTAssertEqual(m.menuProbe.rowCount, 3, "a trailing space does not narrow")
+        XCTAssertNil(m._handleKey(keyDown(125, chars: "\u{F701}")))
+        XCTAssertEqual(m.menuProbe.highlightedID, "New Tab")
+        type("w", into: m)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["New Window"])
+        m.dismiss(animated: false)
+    }
+
+    func testReopeningStartsWithAnEmptyFilter() {
+        let (m, anchor) = filterMenu()
+        type("lo", into: m)
+        m.present(from: anchor)
+        XCTAssertEqual(m.menuProbe.filterText, "", "presented again while open")
+        type("lo", into: m)
+        m.dismiss(animated: false)
+        m.present(from: anchor)
+        XCTAssertEqual(m.menuProbe.filterText, "")
+        XCTAssertEqual(m.menuProbe.rowCount, 7)
+        XCTAssertNil(m.menuProbe.highlightedID)
+        m.dismiss(animated: false)
+    }
+
+    /// The lit row is already the first match, so the highlight does not change.
+    func testTypingScrollsTheFirstMatchIntoView() throws {
+        let (m, _) = filterMenu((0..<60).map { .init("row \($0)\($0 < 20 ? "" : " q")") })
+        let list = try XCTUnwrap(m._controller.hostView)
+        func rowIsAt(_ place: (CGRect) -> Bool) -> Bool {       // SwiftUI lays out on a later turn
+            for _ in 0..<100 {
+                if let row = m._controller.rowRects["row 20 q"], place(row) { return true }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+            return false
+        }
+        for _ in 0...20 { XCTAssertNil(m._handleKey(keyDown(125, chars: "\u{F701}"))) }
+        XCTAssertTrue(rowIsAt { $0.minY > 0 && $0.maxY <= list.bounds.height }, "the arrows scroll down to it")
+        type("q", into: m)
+        XCTAssertEqual(m.menuProbe.highlightedID, "row 20 q")
+        XCTAssertTrue(rowIsAt { $0.minY == 0 }, "it is the first row now")
+        m.dismiss(animated: false)
+    }
+
+    func testNewItemsAreFilteredByTheTextAlreadyTyped() {
+        let (m, _) = filterMenu()
+        type("lo", into: m)
+        m.items = [.init("Slow"), .init("Fast")]
+        XCTAssertEqual(m.menuProbe.rowTitles, ["Slow"])
+        m.dismiss(animated: false)
+    }
+
+    func testTypingClosesAnOpenSubmenu() {
+        let (m, _) = filterMenu([.init("Alpha"), .init(id: "more", title: "More", submenu: [.init("Mode")])])
+        m._openSubmenu("more")
+        XCTAssertTrue(m.menuProbe.childOpen)
+        type("m", into: m)
+        XCTAssertFalse(m.menuProbe.childOpen)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["More"], "the filter is the root's")
+        XCTAssertNil(m._handleKey(keyDown(124, chars: "\u{F703}")))
+        XCTAssertTrue(m.menuProbe.childOpen, "→ still opens a matched folder")
+        m.dismiss(animated: false)
+    }
+
+    func testFilteringKeepsTheTopEdgeAndTheWidth() throws {
+        guard let vf = NSScreen.main?.visibleFrame else { throw XCTSkip("no screen") }
+        // Once with room below, once flipped above: the shrinking menu must not flip back.
+        for y in [vf.midY, vf.minY + 2] {
+            let (m, anchor) = anchoredMenuAt(CGPoint(x: vf.midX, y: y), filterItems())
+            m.filtersByTyping = true
+            m.present(from: anchor)
+            let opened = m.menuProbe
+            type("ren", into: m)
+            let narrowed = m.menuProbe
+            XCTAssertLessThan(narrowed.menuFrame.height, opened.menuFrame.height)
+            XCTAssertEqual(narrowed.menuFrame.maxY, opened.menuFrame.maxY)
+            XCTAssertEqual(narrowed.menuFrame.width, opened.menuFrame.width)
+            XCTAssertEqual(narrowed.menuFrame.minX, opened.menuFrame.minX)
+            XCTAssertEqual(narrowed.resolvedCorner, opened.resolvedCorner)
+            m.dismiss(animated: false)
+        }
+    }
+
+    func testTheWidthFitsTheFilterBoxAndTheNoMatchRow() {
+        let (m, _) = filterMenu([.init("A")])
+        let narrow = m.menuProbe.menuFrame.width
+        m.noMatchText = "Nothing here matches that"
+        let forNoMatch = m.menuProbe.menuFrame.width
+        XCTAssertGreaterThan(forNoMatch, narrow)
+        m.filterPlaceholder = "Type the name of a layout or a window"
+        XCTAssertGreaterThan(m.menuProbe.menuFrame.width, forNoMatch)
+        m.dismiss(animated: false)
+    }
+
+    func testAHorizontalMenuDoesNotFilter() {
+        let (m, anchor) = anchoredMenu(horizontalItems()) { $0.presentation = .toolbar; $0.filtersByTyping = true }
+        m.present(from: anchor)
+        let letter = keyDown(0, chars: "a")
+        XCTAssertTrue(m._handleKey(letter) === letter)
+        XCTAssertEqual(m.menuProbe.filterText, "")
+        m.dismiss(animated: false)
+    }
+
+    // MARK: - Window level
+
+    func testLevelReachesTheMenuAndItsSubmenu() {
+        let (m, anchor) = anchoredMenu(cascadeItems())
+        m.present(from: anchor)
+        XCTAssertEqual(m.menuProbe.panelLevel, .popUpMenu, "the default")
+        let raised = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
+        m._openSubmenu("more")
+        m.level = raised
+        XCTAssertEqual(m.menuProbe.panelLevel, raised)
+        XCTAssertEqual(m._child?.menuProbe.panelLevel, raised, "an open submenu follows")
+        m._closeChild()
+        m._openSubmenu("more")
+        XCTAssertEqual(m._child?.menuProbe.panelLevel, raised, "and so does the next one")
+        m.dismiss(animated: false)
+    }
 }

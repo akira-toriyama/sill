@@ -35,5 +35,6 @@ public struct HostedThemedList<ID: Hashable & Sendable>: View {
             emptyActionRow: controller.emptyActionRow,
             query: controller.query,
             noOptionsText: controller.noOptionsText)
+            .id(controller.listID)
     }
 }

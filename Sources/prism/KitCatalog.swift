@@ -747,6 +747,8 @@ ThemedBackdropView(
                  "density: Density (ThemeKitUI) — .compact (26pt) or .comfortable (30pt)",
                  "highlightsFirstOnOpen: Bool — pre-light first enabled row on open (default false)",
                  "surfaceColor: NSColor? — override opaque menu surface (defaults to palette.background)",
+                 "filtersByTyping: Bool — a filter box above the rows of a vertical root; typing narrows them and lights the first match, Backspace edits, Esc closes, every key stays in the menu (default false; ThemedMenuTriggerView(…).filtersByTyping()). filterPlaceholder / noMatchText set its two texts",
+                 "level: NSWindow.Level — the window level of the menu and its submenus (default .popUpMenu); raise it when the host window sits at .popUpMenu itself",
                  "presentation: .vertical (default) / .toolbar (icon-only bar) / .labeledToolbar (icon+label bar) — a horizontal root composes the real ThemedToolBar; a folder bar-item opens its vertical submenu BELOW it; children stay vertical (menu bar)",
              ],
         variants: [
