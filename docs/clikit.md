@@ -224,10 +224,11 @@ error.
    | chord | `daemon --reload`, `--show`, `--quit`, `--pause`, `--resume`, `--toggle`; every `query` verb |
    | perch | every `overlay` verb and its `--theme`; every `daemon` verb |
    | wand | `daemon --reload`, `--show`, `--quit`; `tome --open` |
+   | facet | every verb of `view`, `workspace`, `section`, `window`, `scratchpad` and `query`; `daemon --theme`, `--reload`, `--quit` |
    | halo | none; delete the `exitCodes` text that says halo never exits 3 |
 
-   wand gives 3 a text of its own, so the assertion in `dispatch` does not find a
-   missing declaration there: check `wand --help` for `daemon precondition`.
+   wand and facet give 3 a text of their own, so the assertion in `dispatch` does not
+   find a missing declaration there: check their `--help` for `daemon precondition`.
 2. Update each test that expects `needs a domain before it` for a flag no domain
    knows. The line is `unknown flag '--foo'`, and the error is
    `UsageError.unknownFlag`, whose `domain` is optional and nil there.
