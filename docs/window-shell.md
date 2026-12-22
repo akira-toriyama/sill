@@ -76,6 +76,35 @@ frame, so the tree panel, whose height follows its rows, keeps its lap time and 
 pets keep their place on the lap through a resize. The same formula for the AppKit
 `drawLinePets` is `linePetSpeed(around:lapSeconds:)` (Effects).
 
+## The blurred background
+
+A shell's window is clear, so its content draws the background.
+`ThemedBackdropView` (ThemeKitUI) is that background, and the palette decides what
+it shows:
+
+| palette | background |
+|---|---|
+| no `vibrancyMaterial` (every theme but `system`) | the theme's `background`: opaque, or translucent at `backgroundAlpha` |
+| a `vibrancyMaterial`, `background` nil (`system`, with `.menu`) | the material: what is behind the window, blurred; tinted when `backgroundAlpha` is set |
+| a `vibrancyMaterial` and a `background` | the `background`; the material shows under it when `backgroundAlpha` is below 1 |
+
+```swift
+TreeContent()
+    .themedBackdrop(palette, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+```
+
+The blur is cut to the shape, any `Shape`, and the cut follows a resize
+(`ThemedBackdropMaterialTests`). The window's shadow follows the same outline (seen
+in prism, macOS 26 VM, 2026-12-22). An app that
+wants a material its theme does not carry puts it in the palette:
+`palette.with(background: .some(nil), vibrancyMaterial: .some(.hudWindow))`. The other
+fills (`.solid`, `.scrim`, `.clear`) never blur.
+
+The blur is an `NSVisualEffectView`, which belongs to floor 2 like the window it
+fills. Code: `Sources/ThemeKitUI/BackdropMaterial.swift`. Live check: prism, the
+Backdrop bench, and the WindowShell bench's "blurred backdrop" trigger, in `system`
+and in any other theme.
+
 ## The parent: a borderless shell the user resizes
 
 facet's tree panel, which the pets ride, is a window shell too: `makeWindowShell` with

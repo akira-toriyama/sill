@@ -51,7 +51,7 @@ public extension ThemedTransition.Easing {
 
     /// Ease-out cubic `1 - (1-t)³` — THE family default for moving things:
     /// snappy start, soft landing. The single most duplicated curve (perch
-    /// match/translate, facet rail/commit-zoom, wand badge/chomp/HUD).
+    /// match/translate, facet rail/commit-zoom, wand badge/HUD).
     static let easeOutCubic = Self { let i = 1 - $0; return 1 - i * i * i }
 
     /// Ease-out quintic `1 - (1-t)⁵` — a sharper, snappier "キレ" landing than

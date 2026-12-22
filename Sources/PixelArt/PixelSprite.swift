@@ -1,7 +1,7 @@
 /// A pixel-art sprite as ASCII rows + a per-character colour map. Each row is a
 /// string of palette keys; a key NOT present in `palette` is TRANSPARENT (the
 /// sentinel — conventionally `"."`). Pure + `Sendable`: the grid is rigid
-/// integer geometry, the draw side scales it (`ScaleTier`) and tints it.
+/// integer geometry, the draw side scales it and tints it.
 ///
 /// `rows[0]` is the TOP row; `cells()` flattens to opaque `(col, row, colour)`
 /// in row-major order (top first, left to right) so the output is deterministic

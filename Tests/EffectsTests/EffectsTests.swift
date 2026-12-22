@@ -162,7 +162,7 @@ final class EffectsTests: XCTestCase {
     }
 
     func testAnimatedFlashEffect() {
-        // chomp at phase 0 = flash[0] = pellet yellow 0xFFEA00.
+        // chomp at phase 0 = flash[0] = arcade yellow 0xFFEA00.
         let f = animatedPalette(theme: "chomp", at: 0.0)
         XCTAssertNotNil(f)
         let s = f!.primary.usingColorSpace(.sRGB)!
