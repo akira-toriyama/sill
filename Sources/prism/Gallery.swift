@@ -341,6 +341,7 @@ func themeTiles<Content: View>(minWidth: CGFloat, showEffects: Bool,
     case "ThemedMenu":         MockMenu(p: p)
     case "ThemedGrid":         MockThumbnailGrid(p: p)
     case "ThemedTransition":   MockMotion(p: p)
+    case "TransitionFrame":    MockTransitions(p: p)
     case "ParticleBurst":      MockParticles(p: p)
     case "SplatterShape":      MockSplatter(p: p)
     case "TrailGeometry":      MockTrail(p: p)
@@ -360,7 +361,7 @@ func mockHandles(_ name: String) -> Bool {
          "ThemedButton", "ThemedButtonGroup", "ThemedToolBar", "ThemedChip", "ThemedPill", "ThemedCheckbox", "ThemedFAB",
          "ThemedDivider", "AnimatedBorderView", "ThemedSkeleton", "ThemedTooltip", "ThemedBackdrop", "WindowShell",
          "ThemedListView", "ThemedMenu", "ThemedGrid",
-         "ThemedTransition",
+         "ThemedTransition", "TransitionFrame",
          "ParticleBurst", "SplatterShape", "TrailGeometry", "PixelSprite":
         return true
     default:

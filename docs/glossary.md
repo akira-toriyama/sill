@@ -386,6 +386,21 @@ Theme-AGNOSTIC by design — its colours are baked into its silhouette, so it re
 the same under any theme. Pure identity here; the drawing lives in `Effects`.
 `Sources/Palette/Palette.swift`, *LinePet*.
 
+**exit effect / entrance effect** — `ExitEffect` and `EntranceEffect`, the config
+words for how a surface leaves and enters the screen (`drop`, `explode`,
+`cascade`, …). The words are pure identity, like a pet; `resolveExit` and
+`resolveEntrance` in `Effects` give their motion. Distinct from an effect name,
+which picks a border's colours. `Sources/Palette/TransitionEffects.swift`,
+*ExitEffect*.
+
+**tuning** — `ExitTuning` and `EntranceTuning`: how far, and on which curve, each
+exit or entrance effect moves in one app. The app supplies it; sill ships none.
+`Sources/Effects/Transitions.swift`, *ExitTuning*.
+
+**transition frame** — `TransitionFrame`, where a surface is at one moment of an
+exit or an entrance: `dx`, `dy`, `scale` and `alpha`, relative to its resting
+place. `Sources/Effects/Transitions.swift`, *TransitionFrame*.
+
 **effect spec** — `EffectSpec`, the animated colour-only atom in `Effects`.
 `Effects` is the one AppKit module whose subject is animation over time rather
 than a widget. `Sources/Effects/Effects.swift`, *EffectSpec*.

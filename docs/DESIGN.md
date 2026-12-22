@@ -41,9 +41,10 @@ sill (1 repo · 1 version)
 ├─ Palette      pure · Sendable · NO AppKit          ← any *Core can import
 │    HexColor · FontKind · ThemeSpec · presets · paletteFor · names
 │
-├─ Effects      dynamic atom (COLOR-only)   depends on Palette
+├─ Effects      dynamic atom   depends on Palette + PixelArt + Motion
 │    EffectSpec · borderEffectFor · blendThrough · animatedPalette
-│    (AppKit parts behind #if canImport. motion stays app-side — no protocol)
+│    rollBurst · resolveExit · resolveEntrance
+│    (AppKit parts behind #if canImport)
 │
 └─ PaletteKit   AppKit · @MainActor   depends on Palette + Effects
      NSColor(hex:) · resolve(ThemeSpec)->ResolvedPalette · pal · uiFont
@@ -210,7 +211,7 @@ colour-cycle that facet · halo · wand · glance each hand-drew is now ONE part
 finally met, promoted the shared *colour* motion INTO sill. This does **not**
 walk back the §3 / Q4-A mandate — it sharpens it:
 
-- **Effects stays colour-only.** `animatedPalette(theme:at:)` still returns only
+- **The animated theme stays colour-only.** `animatedPalette(theme:at:)` still returns only
   the time-varying accent atoms (primary / secondary / selection), and
   `resolveBorder(…)` is a per-frame `f(now)` yielding a stroke colour + width.
   There is still **no motion-*geometry* protocol** — Pac-Man's mouth, facet's
@@ -231,6 +232,28 @@ walk back the §3 / Q4-A mandate — it sharpens it:
 So §4b-GQ6 still holds — `primary` (static) ⊻ `EffectSpec.steady` (active) is a
 **mode selector the render layer applies** — but for the shared cases that render
 layer is now a sill **widget** rather than each app's bespoke code.
+
+### Exit and entrance motion — shared words, app-side numbers
+
+sill holds the config words for how a surface leaves and enters the screen
+(`fade`, `drop`, `cascade`, …) and the direction of each motion. The app holds
+the distances, the curves, the duration and the clock. perch's hint pills and
+wand's HUD cards share the exit words; the entrance words are perch's.
+
+- **The words are in `Palette`** (`ExitEffect`, `EntranceEffect`), so a Core
+  that links no AppKit validates its config against them.
+- **The motion is in `Effects`**: `resolveExit` and `resolveEntrance` map a word,
+  a progress and a tuning to a `TransitionFrame` (`dx`, `dy`, `scale`, `alpha`).
+- **No tuning ships in sill.** The same word moves differently in the two apps:
+  `drop` is 120 pt on an ease-out cubic in perch, and 240 pt on `p²` in wand.
+  `TransitionTests` holds both tunings and checks them against rows printed by
+  the apps' own functions.
+- **`random` is rolled by the app, once per start** (`rolled()`). The resolve
+  functions give it no motion, because a roll per frame would show a different
+  effect on every frame.
+- **perch's `shake` is not an exit word**, because wand has no such effect. It
+  is a `Jitter` that perch passes to `resolveJitter`, the function behind
+  `vibrate`.
 
 ---
 

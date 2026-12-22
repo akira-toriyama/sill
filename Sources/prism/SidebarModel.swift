@@ -69,6 +69,6 @@ let wiredMockNames: [String] = [
     "ThemedButton", "ThemedButtonGroup", "ThemedToolBar", "ThemedChip", "ThemedPill", "ThemedCheckbox", "ThemedFAB",
     "ThemedDivider", "AnimatedBorderView", "ThemedSkeleton", "ThemedTooltip", "ThemedBackdrop", "WindowShell",
     "ThemedListView", "ThemedMenu", "ThemedGrid",
-    "ThemedTransition",
+    "ThemedTransition", "TransitionFrame",
     "ParticleBurst", "SplatterShape", "TrailGeometry", "PixelSprite",
 ]

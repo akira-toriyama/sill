@@ -44,9 +44,16 @@ public extension ThemedTransition {
     /// `amplitude · sin(2π·3·p) · (1-p)` and wand's panic-jitter; for a 2-D
     /// buzz call it twice with co-prime frequencies (e.g. 6 and 7) on x / y.
     static func dampedSine(_ p: Double, frequency: Double, decay: Double = 1) -> Double {
+        dampedSine(p, frequency: frequency, phase: 0, decay: decay)
+    }
+
+    /// `dampedSine` started `phase` cycles into its wave: at `p = 0` it returns
+    /// `sin(2π·phase)`, so a phase of 0.25 starts at the peak instead of at 0.
+    static func dampedSine(_ p: Double, frequency: Double, phase: Double,
+                           decay: Double = 1) -> Double {
         let c = min(1, max(0, p))
         let envelope = pow(1 - c, max(0, decay))
-        return sin(2 * .pi * frequency * c) * envelope
+        return sin(2 * .pi * (frequency * c + phase)) * envelope
     }
 }
 
