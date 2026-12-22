@@ -11,7 +11,7 @@
 // (emitter, duration, cooling, loop), so every theme shows both emissions cycling
 // live. Theme-tinted: each burst's palette is the card's `primary` + `secondary`
 // plus a festive constant set. `PRISM_PARTICLE_T=0.35` freezes a deterministic
-// mid-burst frame (passed straight to the view's public `frozen` seam).
+// mid-burst frame (passed to the view's public `frozen` seam as a fraction).
 
 import SwiftUI
 import AppKit
@@ -35,8 +35,8 @@ private func hexU32(_ c: NSColor) -> UInt32 {
 
 /// `PRISM_PARTICLE_T` (0…1) freezes a deterministic mid-burst frame for a static
 /// screenshot; absent it, the bench runs live.
-private let particleFreezeT: Double? =
-    ProcessInfo.processInfo.environment["PRISM_PARTICLE_T"].flatMap(Double.init)
+private let particleFreeze: FrozenFrame? =
+    ProcessInfo.processInfo.environment["PRISM_PARTICLE_T"].flatMap(Double.init).map(FrozenFrame.fraction)
 
 // MARK: - The showcase mock (wired into Gallery's `.particles` family)
 
@@ -92,7 +92,7 @@ struct MockParticles: View {
             ParticleBurstView(emission: emission, colors: burstColors, intensity: .bold,
                               duration: duration, radiusSpeed: radiusSpeed,
                               loopPeriod: duration + 0.4, scale: uiScale,
-                              frozen: particleFreezeT, emitters: emitters)
+                              frozen: particleFreeze, emitters: emitters)
                 .frame(height: 132 * uiScale)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 7)

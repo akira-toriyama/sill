@@ -38,8 +38,8 @@ public struct ParticleBurstView: View {
     /// to the burst emitter point(s). Default = a single centre.
     public var emitters: (CGRect) -> [CGPoint]
     public var scale: CGFloat
-    /// nil = live; non-nil = freeze ONE frame at that fraction (0…1) of `duration`.
-    public var frozen: Double?
+    /// nil = live; non-nil = hold that ONE frame. A fraction is a share of `duration`.
+    public var frozen: FrozenFrame?
 
     public init(emission: ParticleEmission = .fireworks,
                 colors: [UInt32],
@@ -48,7 +48,7 @@ public struct ParticleBurstView: View {
                 radiusSpeed: Double = 0,
                 loopPeriod: Double? = nil,
                 scale: CGFloat = 1,
-                frozen: Double? = nil,
+                frozen: FrozenFrame? = nil,
                 emitters: @escaping (CGRect) -> [CGPoint] = { [CGPoint(x: $0.midX, y: $0.midY)] }) {
         self.emission = emission
         self.colors = colors
@@ -73,21 +73,19 @@ public struct ParticleBurstView: View {
     /// The frame to hold, if any. An explicit `frozen:` still wins: an app that
     /// asked for a specific frame gets it, and Reduce Motion only supplies one
     /// when the caller supplied none.
-    private var stillFrame: Double? {
-        // This view's `frozen:` is a FRACTION (0…1) of `duration`.
-        frozen ?? (reduceMotion ? ReduceMotionStill.fraction : nil)
+    private var stillFrame: FrozenFrame? {
+        frozen ?? (reduceMotion ? ReduceMotionStill.burst : nil)
     }
 
     public var body: some View {
         if let f = stillFrame {
-            // Static single frame at fraction `f` of `duration`. A fixed seed
-            // keeps the geometry deterministic for screenshots (prism's
-            // `PRISM_PARTICLE_T` seam). `startedAt: 0` and `now: f*duration`
-            // means the resolve time equals the frozen fraction exactly.
+            // Static single frame `f`. A fixed seed keeps the geometry
+            // deterministic for screenshots (prism's `PRISM_PARTICLE_T` seam).
+            // The burst starts at 0, so `now` is the frozen clock value itself.
             Canvas { ctx, canvasSize in
                 let bounds = CGRect(origin: .zero, size: canvasSize)
                 let pts = emitters(bounds)
-                let frozenNow = max(0, min(1, f)) * duration
+                let frozenNow = f.clock(run: duration)
                 let burst = rollBurst(seed: 0xC0FFEE,
                                       emission: emission,
                                       from: pts,
