@@ -65,8 +65,6 @@ public struct EffectSpec: Sendable, Hashable {
 //   * steady hues = facet's (Tokyo-Night blue for neon, etc.). halo
 //     drew steady from the theme accent at runtime; sill keeps facet's
 //     fixed steady so the effect reads identically with theme = off.
-// Divergence to watch: halo treats `steady` as advisory (it may use the
-// live focus color); see migrationNotes.
 
 extension EffectSpec {
     /// Neon — Tokyo-Night blue at rest; electric neon flashes.
