@@ -4,9 +4,8 @@
 //
 // The redraw counts come from the stroked `Shape` itself: the view asks it for
 // its path once per draw, so a shape that counts those calls counts the draws.
-// Every still count is paired with a cycling twin in the same window setup, and
-// the test skips where the twin does not tick either — a hosted runner does not
-// always advance `TimelineView`, and there a still border proves nothing.
+// A cycling twin in the same window setup has to draw first: where `TimelineView`
+// does not tick at all, a still border proves nothing.
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
@@ -212,6 +211,37 @@ final class AnimatedBorderRestTests: XCTestCase {
             _ = resting.drawsDuring(0.2)
             XCTAssertEqual(resting.drawsDuring(0.3), 0, "a burst nobody saw ends too")
         }
+    }
+
+    /// A flash whose end no live frame draws must not leave the clock running:
+    /// one that ends while Reduce Motion holds the rim still, and one cut off by
+    /// a token bump in the turn that takes the effect away.
+    func testAFlashThatEndsUnseenDoesNotHoldTheClock() {
+        var reduceMotion = true, effect: EffectSpec? = .neon
+        let theme = theme, side = side
+        let border = Live(side: side, token: 1) { draws, token in
+            var v = AnimatedBorderView(palette: theme, effect: effect, in: CountingSquare(draws: draws),
+                                       lineWidth: 3, breathTo: 3, glow: .none, flashToken: token)
+            v.cyclesColors = false
+            return AnyView(v.frame(width: side, height: side)
+                .environment(\._accessibilityReduceMotion, reduceMotion))
+        }
+        defer { border.window.orderOut(nil) }
+        _ = border.drawsDuring(0.4)
+        reduceMotion = false
+        border.setToken(1)
+        _ = border.drawsDuring(0.3)
+        XCTAssertEqual(border.drawsDuring(0.3), 0, "ended under Reduce Motion")
+
+        border.setToken(2)
+        _ = border.drawsDuring(0.05)
+        effect = nil
+        border.setToken(3)
+        _ = border.drawsDuring(0.1)
+        effect = .neon
+        border.setToken(3)
+        _ = border.drawsDuring(0.3)
+        XCTAssertEqual(border.drawsDuring(0.3), 0, "cut off with its effect")
     }
 
     /// The frame the paused clock leaves on screen is the resting rim, not the

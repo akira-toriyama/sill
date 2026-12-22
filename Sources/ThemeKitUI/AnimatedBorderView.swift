@@ -25,12 +25,12 @@
 // CLOCK: live = `TimelineView(.animation)` with a birth-relative reference-date
 // `@State var start` (the SAME `f(now)` the apps drive `resolveBorder` with),
 // matching `LinePetsView` / `ParticleBurstView`. The `Canvas` closure is a PURE
-// derivation of `now` — NO `@State` is written during render. It runs only while
-// the rim moves: an effect that neither cycles its colour nor breathes (halo's
-// default ring) gets ticks for the length of a flash and none between flashes. Static (no effect /
-// master off), `previewFrozen`, and reduce-motion render a single static `Canvas`
-// (no clock at all); reduce-motion rests on the effect's steady hue (phase 0) and
-// shows no flash.
+// derivation of `now` — NO `@State` is written during render. The clock runs only
+// while the rim moves: an effect that neither cycles its colour nor breathes
+// (halo's default ring) gets ticks for the length of a flash and none between
+// flashes. Static (no effect / master off), `previewFrozen`, and reduce-motion
+// render a single static `Canvas` (no clock at all); reduce-motion rests on the
+// effect's steady hue (phase 0) and shows no flash.
 
 import SwiftUI
 import AppKit
@@ -223,7 +223,10 @@ public struct AnimatedBorderView<S: Shape>: View {
                     // agree with the clock. The value is the end itself, not a
                     // flag, so that a burst that is over by its first frame,
                     // right after another one, still changes it.
-                    .onChange(of: flashEnd.flatMap { $0 < timeline.date ? $0 : nil }) { _, over in
+                    // `initial` ends a burst that ran out while no live frame
+                    // was drawn: under reduce-motion, or with effects off.
+                    .onChange(of: flashEnd.flatMap { $0 < timeline.date ? $0 : nil },
+                              initial: true) { _, over in
                         if over != nil { flashIsPlaying = false }
                     }
             }
@@ -239,7 +242,11 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// Roll a fresh blink burst from the effect's flash palette, stamped on the
     /// view's own clock so the sample epoch matches.
     private func rollFlashBurst() {
-        guard let fx = effect, effectsEnabled, !fx.flash.isEmpty else { flash = nil; return }
+        guard let fx = effect, effectsEnabled, !fx.flash.isEmpty else {
+            flash = nil
+            flashIsPlaying = false
+            return
+        }
         flash = rollFlash(fx.flash, now: Date().timeIntervalSince(start))
         flashIsPlaying = true
     }
