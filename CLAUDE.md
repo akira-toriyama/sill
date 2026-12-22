@@ -61,7 +61,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `GridCore` | `ThemedGridView` の裏にある、Foundation だけの純粋な grid の計算（適応する列数）（#17e） | 純粋 |
 | `Motion` | easing の曲線 — 純粋な `Easing` の `f(t)→value`。アプリがフレームごとに標本を取る | 純粋 |
 | `Gesture` | `L U R D` の 4 方向の stroke の認識（wand と同等） | 純粋 |
-| `PixelArt` | 純粋なアーケードの BONUS の得点表のデータ + セルごとの決定的な picker（chomp #12） | 純粋 |
+| `PixelArt` | 純粋なドット絵の格子 `PixelSprite` と、pet の Pac-Man の顔の幾何（`pacManCells` · 口の動きのデータ） | 純粋 |
 | `ThemeKit` | 共有のテーマ付き **AppKit widget**（`ThemedTextField`、…） — SwiftUI の bridge が包む、AppKit の*描画*層 | AppKit / `@MainActor` |
 | `ThemeKitUI` | 公開の **SwiftUI** widget（`ThemedTextFieldView`、…） — **既定**の UI 層。AppKit は床 3 個だけ（IME の編集コア + 窓の殻 + 選択可能なリッチテキスト/markdown。**AppKit 使用可ポリシー** を見る） | SwiftUI / `@MainActor` |
 | `MarkdownKitUI` | 選択可能な **markdown/リッチテキスト** の描画コア（`NSLayoutManager` の inline-code のピル） — SwiftUI の front が残す AppKit の床 3（#17f） | SwiftUI / `@MainActor` |

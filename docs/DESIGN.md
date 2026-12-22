@@ -173,15 +173,14 @@ public struct EffectSpec: Sendable, Hashable {   // pure
 
 ### Q4-A — chomp & the "sibling" family
 
-chomp is **cross-app** (Tommy: facet tree, halo border, wand trail all
-adopt `theme = chomp`) and the start of a **family** of playful animated
+chomp is **cross-app** (facet, halo, perch and wand all accept
+`theme = chomp`) and the start of a **family** of playful animated
 themes. So:
 
 ```
 theme = chomp  →  shared:  ThemeSpec.chomp   (arcade palette, in catalog)
                           + EffectSpec.chomp  (animated maze border)
                →  per-app: signature MOTION   (each app draws its own)
-                          wand  → Pac-Man cursor trail
                           facet → tree flourish
                           halo  → border-ring motion
 ```
@@ -622,9 +621,8 @@ round, app-side.
   `pillBgAlpha` → `backgroundAlpha`; perch `system` fork folds into
   `.fixed` + `primary = 0` (Q6).
 - **wand**: `CastThemePalette` / `TomeThemePalette` (String) → `ThemeSpec`
-  (deriving hex from the shared spec via `parseColorToken`); chomp/splatoon
-  stay wand-local **motion** over the shared `ThemeSpec.chomp` +
-  `EffectSpec.chomp` (no `ThemeMotion` — removed Phase A); `.menu` font +
+  (deriving hex from the shared spec via `parseColorToken`); splatoon stays
+  wand-local **motion** (no `ThemeMotion` — removed Phase A); `.menu` font +
   the `tertiary` field cover the native launcher tiers.
 - **halo**: `BorderEffect` → `Effects.EffectSpec` / `borderEffectFor` /
   `blendThrough` (its 5 effects already match sill's hex).
@@ -649,7 +647,7 @@ Each step keeps all apps green; any step can stop. Convention cleanup
   `ThemeSpec` (NOT `Palette`) to avoid the `Palette.Palette` collision.
   Resolved type is `ResolvedPalette`. Rename freely if preferred.
 - **chomp visual tuning**: the arcade palette + EffectSpec hex are a first
-  pass; tune against the real wand chomp once the motion lands.
+  pass.
 
 v2 (Phase T) residual risks — carried, not blocking:
 

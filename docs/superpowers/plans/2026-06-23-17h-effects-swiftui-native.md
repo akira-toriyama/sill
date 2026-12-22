@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rewrite the 6 `ThemeKitUI` effect bridges (`ParticleBurstView` / `InkSplatterView` / `PixelSpriteView` / `LinePetsView` / `PathPetView` / `ChompCorridorView`) from `NSViewRepresentable`-over-AppKit-draw to NATIVE SwiftUI, eliminating their AppKit policy violations.
+**Goal:** Rewrite the 4 `ThemeKitUI` effect bridges (`ParticleBurstView` / `InkSplatterView` / `PixelSpriteView` / `LinePetsView`) from `NSViewRepresentable`-over-AppKit-draw to NATIVE SwiftUI, eliminating their AppKit policy violations.
 
 **Architecture:** Each view becomes a SwiftUI `View` (a `Canvas` + `TimelineView(.animation)` for vector/glow scenes; a nearest-neighbor `Image(.interpolation(.none))` for pixel sprites) that consumes the EXISTING pure `f(now)` layer in `Effects`/`PixelArt`/`Trail`/`Motion`. The AppKit draw layer stays in `Effects` (reference/tests); only ThemeKitUI stops calling it. Pet placement logic now-private in `Effects.swift` is promoted to public pure selectors.
 
@@ -12,11 +12,11 @@
 
 ## Global Constraints
 
-- **AppKit policy (hard gate):** end-state of every task — these 6 views have ZERO `NSViewRepresentable`, `NSShadow`, `shouldAntialias`, and ZERO calls to `Effects`/`PixelArt` AppKit draw fns (`drawParticles`/`drawInkSplatter`/`drawPixelSprite`/`drawPacMan`/`drawLinePets`/`drawChompPath`/`drawChompCorridor`/`drawScorePop`/`drawSpark`/`drawPaper`). If a fidelity point (glow, rotated-pixel crispness) can't be matched in SwiftUI, STOP and consult the user — never fall back to keeping AppKit, never widen AppKit scope on your own.
-- **Public API preserved:** prism is the only consumer and imports the 6 views by their public `struct` API (property names, `init` params, `frozen`/`loopPeriod`/`scale`/`emitters`/`emission`/`colors`/`intensity`/`duration`/`radiusSpeed`/`seed`/`center`/`size`/`pets`/`inset`/`speed`/`path`/`valid`/`tier`/`icon`/`showBonuses`/`faceLag`/`showGuide`/`frames`/`hz`/`cell`/`color`/`sprite`). Keep them identical so prism needs ZERO changes.
-- **`frozen` semantics (preserve exactly):** `ParticleBurstView`/`InkSplatterView` `frozen` = fraction `0…1` of `duration`; `PixelSpriteView`/`LinePetsView`/`PathPetView`/`ChompCorridorView` `frozen` = ABSOLUTE clock seconds. Non-nil ⇒ render ONE static frame (no `TimelineView`).
+- **AppKit policy (hard gate):** end-state of every task — these 4 views have ZERO `NSViewRepresentable`, `NSShadow`, `shouldAntialias`, and ZERO calls to `Effects`/`PixelArt` AppKit draw fns (`drawParticles`/`drawInkSplatter`/`drawPixelSprite`/`drawPacMan`/`drawLinePets`/`drawSpark`/`drawPaper`). If a fidelity point (glow, rotated-pixel crispness) can't be matched in SwiftUI, STOP and consult the user — never fall back to keeping AppKit, never widen AppKit scope on your own.
+- **Public API preserved:** prism is the only consumer and imports the 4 views by their public `struct` API (property names, `init` params, `frozen`/`loopPeriod`/`scale`/`emitters`/`emission`/`colors`/`intensity`/`duration`/`radiusSpeed`/`seed`/`center`/`size`/`pets`/`inset`/`speed`/`frames`/`hz`/`cell`/`color`/`sprite`). Keep them identical so prism needs ZERO changes.
+- **`frozen` semantics (preserve exactly):** `ParticleBurstView`/`InkSplatterView` `frozen` = fraction `0…1` of `duration`; `PixelSpriteView`/`LinePetsView` `frozen` = ABSOLUTE clock seconds. Non-nil ⇒ render ONE static frame (no `TimelineView`).
 - **Test reality:** `swift test` (XCTest) runs ONLY in CI (full Xcode); the maintainer's machine is CommandLineTools-only. LOCAL gate = `swift build`. Pure-logic tasks WRITE XCTest (CI runs it) — do not claim a local test pass. View fidelity is the maintainer's prism live gate (agents can't screen-record).
-- **Coordinate conventions (from the AppKit draws — replicate in Canvas):** ParticleBurst/InkSplatter are FLIPPED (+y DOWN, gravity falls on-screen). LinePets/PathPet/ChompCorridor + the upright sprites are NON-flipped (+y UP). Pixel sprites' row 0 is the TOP.
+- **Coordinate conventions (from the AppKit draws — replicate in Canvas):** ParticleBurst/InkSplatter are FLIPPED (+y DOWN, gravity falls on-screen). LinePets + the upright sprites are NON-flipped (+y UP). Pixel sprites' row 0 is the TOP.
 - **Commits:** gitmoji + Conventional Commits, English subject. Library change overall ⇒ minor bump + `v`-tag at the END (`v1.25.0` target) — individual task commits are `feat(ThemeKitUI)` / `refactor(Effects)`, no per-task tag. End commit messages with `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 - **Worktree:** work happens in the worktree on branch `worktree-17h-effects-swiftui-native` (already created off origin/main).
 
@@ -25,7 +25,7 @@
 - **Create** `Sources/Effects/PetSprites.swift` — pure pet-placement selectors (`chompPacSprite`, `chompGhostSprite`) + promoted publics. (Or add to `Sprite.swift`; a new file keeps it focused.)
 - **Modify** `Sources/Effects/Effects.swift` — make `linePetPosition` + the 4 pet constants public; refactor `drawChompPet`/`drawGhostPet` to call the new selectors (single source, no behavior change).
 - **Create** `Sources/ThemeKitUI/PixelImage.swift` — internal CGImage rasterizer + SwiftUI `Image`/`Canvas` helpers for pixel sprites (shared by Tasks 4/6/7/8).
-- **Rewrite** the 6 view files in `Sources/ThemeKitUI/`: `InkSplatterView.swift`, `PixelSpriteView.swift`, `ParticleBurstView.swift`, `LinePetsView.swift`, `PathPetView.swift`, `ChompCorridorView.swift`.
+- **Rewrite** the 4 view files in `Sources/ThemeKitUI/`: `InkSplatterView.swift`, `PixelSpriteView.swift`, `ParticleBurstView.swift`, `LinePetsView.swift`.
 - **Delete** `Sources/ThemeKitUI/EffectClock.swift` (the 60 Hz `Timer`; replaced by `TimelineView`).
 - **Create/extend** tests: `Tests/EffectsTests/PetSpritesTests.swift` (Task 1, CI). Optional `Tests/ThemeKitUITests/…` only if a ThemeKitUI test target exists — it does NOT today (#16 added none), so DO NOT create one; keep pixel-image coverage as a pure `Effects`/`PixelArt` test where possible.
 
@@ -35,7 +35,7 @@
 
 **Files:**
 - Create: `Sources/Effects/PetSprites.swift`
-- Modify: `Sources/Effects/Effects.swift` (promote `linePetPosition` line ~768, `chompFaceCells`/`chompFaceFootprint`/`ghostFootprint` lines ~785-787, `pathPetPanicHz` line ~588 to `public`; refactor `drawChompPet`/`drawGhostPet` to use the selectors)
+- Modify: `Sources/Effects/Effects.swift` (promote `linePetPosition` line ~768, `chompFaceCells`/`chompFaceFootprint`/`ghostFootprint` lines ~785-787 to `public`; refactor `drawChompPet`/`drawGhostPet` to use the selectors)
 - Test: `Tests/EffectsTests/PetSpritesTests.swift`
 
 **Interfaces:**
@@ -44,7 +44,7 @@
   - `public func chompPacSprite(now: Double) -> PixelSprite` — a `chompFaceCells`×`chompFaceCells` sprite of pac-yellow cells (others transparent) at the current mouth phase.
   - `public func chompGhostSprite(now: Double, look: GhostLook) -> PixelSprite` — the waddling Blinky frame for `look` at `now`.
   - `public func linePetPosition(on r: CGRect, distance t: CGFloat) -> (x: CGFloat, y: CGFloat, rot: CGFloat)` (now public)
-  - `public let chompFaceCells: Int`, `public let chompFaceFootprint: CGFloat`, `public let ghostFootprint: CGFloat`, `public let pathPetPanicHz: Double` (now public)
+  - `public let chompFaceCells: Int`, `public let chompFaceFootprint: CGFloat`, `public let ghostFootprint: CGFloat` (now public)
 
 - [ ] **Step 1: Write the failing test** (`Tests/EffectsTests/PetSpritesTests.swift`)
 
@@ -123,11 +123,11 @@ private struct Point: Hashable { let col: Int; let row: Int }
 #endif
 ```
 
-> **Implementer note:** verify `PixelSprite`'s real initializer signature (it is built from a `rows: [String]` grid + a char→`UInt32` palette — confirm exact label names in `Sources/PixelArt/PixelSprite.swift` and adapt; the space char must map to "transparent/empty"). If `PixelSprite` uses a different empty convention, mirror what `CanonicalSprite.cherry` does. Confirm `mouthHalfRad` is the phase→radians mapping the old `drawChompPet` used (it called `mouthHalfRad(phase)`).
+> **Implementer note:** verify `PixelSprite`'s real initializer signature (it is built from a `rows: [String]` grid + a char→`UInt32` palette — confirm exact label names in `Sources/PixelArt/PixelSprite.swift` and adapt; the space char must map to "transparent/empty"). If `PixelSprite` uses a different empty convention, mirror what `CanonicalSprite.ghost` does. Confirm `mouthHalfRad` is the phase→radians mapping the old `drawChompPet` used (it called `mouthHalfRad(phase)`).
 
 - [ ] **Step 4: Promote visibility + refactor draws in `Effects.swift`**
 
-Change `private func linePetPosition` → `public func linePetPosition`. Change `private let chompFaceCells`/`chompFaceFootprint`/`ghostFootprint`/`pathPetPanicHz` → `public let …`. In `drawChompPet`, replace the inline `frameStep`+`pacManCells` blit with: build via `chompPacSprite(now:)` then `drawPixelSprite(_, cell:, at:)` centered — OR keep the existing blit but route the mouth phase through the same `chompMouthFrames`/`chompMouthHz` (behavior must stay byte-identical; the goal is shared constants, not a redraw). Likewise `drawGhostPet` → `chompGhostSprite(now:look:)`. Keep `drawChompPetSmooth`/`drawGhostPetSmooth` untouched.
+Change `private func linePetPosition` → `public func linePetPosition`. Change `private let chompFaceCells`/`chompFaceFootprint`/`ghostFootprint` → `public let …`. In `drawChompPet`, replace the inline `frameStep`+`pacManCells` blit with: build via `chompPacSprite(now:)` then `drawPixelSprite(_, cell:, at:)` centered — OR keep the existing blit but route the mouth phase through the same `chompMouthFrames`/`chompMouthHz` (behavior must stay byte-identical; the goal is shared constants, not a redraw). Likewise `drawGhostPet` → `chompGhostSprite(now:look:)`. Keep `drawChompPetSmooth`/`drawGhostPetSmooth` untouched.
 
 > **Implementer note:** the refactor of `drawChompPet`/`drawGhostPet` is OPTIONAL DRY — if it risks changing pixels, SKIP it and only promote the constants/`linePetPosition` to public (the selectors are then the new public path ThemeKitUI uses; the AppKit draws keep their existing private logic). Do not break the existing `Effects` tests.
 
@@ -318,56 +318,6 @@ private func catmullRom(_ v: [(x: Double, y: Double)]) -> Path {
 
 ---
 
-### Task 7: PathPetView → SwiftUI Canvas (glow + rotation)
-
-**Files:**
-- Rewrite: `Sources/ThemeKitUI/PathPetView.swift`
-
-**Interfaces:**
-- Consumes: `polylineLength([CGPoint])`, `roundedCornerPath([CGPoint], radius:)` (→ `[PathStep]`), `pathPetCursors(total:speed:now:faceLag:)`, `markAtArcLength([CGPoint], distance:)` (`.point`/`.tangent`), `chompPacSprite`/`chompGhostSprite`, `GhostLook.facing`, `ThemedTransition.dampedSine(_:frequency:decay:)`, `pathPetPanicHz` (public), `SpriteColor.pupilBlue`/`.pacYellow`, `drawPixelSprite(in:…)`, `chompFaceFootprint`/`chompFaceCells`/`ghostFootprint`.
-- Produces: `public struct PathPetView: View` (same props/inits: `path`, `valid`, `scale`, `speed`, `faceLag`, `showGuide`, `frozen`).
-
-- [ ] **Step 1: Rewrite.** NON-flipped Canvas (same y-up handling as Task 6). Replicate `drawChompPath` (with `showHead: true` default — the standalone PathPetView showed the head; the corridor calls its own logic in Task 8): pts = `path(bounds)`; guard `count>=2, speed>0`; `total = polylineLength(pts)`.
-  - `showGuide`: stroke `roundedCornerPath(pts, radius: 6*scale)` as a SwiftUI `Path` (build from `[PathStep]` — see helper note) with `pupilBlue` α 0.22, line width `1.5*scale`.
-  - `(headDist, petDist) = pathPetCursors(total:, speed:Double(speed), now:, faceLag:Double(faceLag))`.
-  - head dot (`valid && faceLag>0`): `addFilter(.shadow(color: pacYellow, radius: 4*scale))` then fill `Ø 2*(2.5*scale)` oval at `markAtArcLength(pts, headDist).point` (isolate in a layer so it doesn't bleed onto the pet).
-  - pet at `markAtArcLength(pts, petDist)`: `valid` ⇒ pac rotated by `atan2(tangent.y, tangent.x)`, `cell = scale*chompFaceFootprint/chompFaceCells`, `drawPixelSprite(in:…, chompPacSprite(now:), …, rotation: angle, color: pacYellow)`. Else ⇒ ghost upright at `(px+jx, py+jy)` where `pp = frac(now*pathPetPanicHz)` folded ≥0, `jx = dampedSine(pp,freq:6,decay:0)*1.6*scale`, `jy = dampedSine(pp,freq:7,decay:0)*1.6*scale`; `look = GhostLook.facing(tangent.x, tangent.y)`; rotation 0.
-
-> **PathStep → SwiftUI Path helper:** add (in `PixelImage.swift` or a small `Sources/ThemeKitUI/TrailPath.swift`) `func path(from steps: [PathStep]) -> Path` translating each `PathStep` case (line/curve/move — confirm the enum's cases in `Sources/Effects/Trail.swift`) into `Path` ops. This is REUSED by Task 8 (corridor walls). Define it here, consume it in both.
-
-- [ ] **Step 2: `swift build`** — Expected: PASS.
-- [ ] **Step 3: No-AppKit gate** — `grep -nE "NSViewRepresentable|NSShadow|drawChompPath|nsBezierPath|import AppKit" Sources/ThemeKitUI/PathPetView.swift` ⇒ NO matches.
-- [ ] **Step 4: Commit** — `git commit -am ":recycle: refactor(ThemeKitUI): #17h — PathPetView SwiftUI-native (Canvas guide + glow + nearest-neighbor pet)"`
-
----
-
-### Task 8: ChompCorridorView → SwiftUI Canvas (composite; glow + rotation + text)
-
-**Files:**
-- Rewrite: `Sources/ThemeKitUI/ChompCorridorView.swift`
-
-**Interfaces:**
-- Consumes: everything Task 7 consumes, plus `ScaleTier` (`.multiplier`), `resampleAlongPolyline([CGPoint], interval:)`, `interiorCorners([CGPoint])` (`.vertex`/`.bisector`/`.turn`), `positionHash01(x:y:)`, `bonusValue(x:y:)`, `chompFlashPhase(eventArcs:total:speed:now:faceLag:dur:)`, `chompScorePops(bonuses:total:speed:now:faceLag:dur:)` (`ScorePop.point`/`.t`/`.value`), `chompEatFlashDur`, `chompScorePopDur`, `blendThrough([UInt32], at:)`, `EffectSpec.chomp.flash`, `CanonicalSprite.cherry`, `ThemedTransition.Easing.easeOutCubic`, the `path(from:[PathStep])` helper (Task 7), `pixelImage`/`drawPixelSprite`, `NSImage` (the `icon` param type only — drawn via `ctx.draw(Image(nsImage:))`, NOT AppKit drawing).
-- Produces: `public struct ChompCorridorView: View` (same props/inits: `path`, `valid`, `tier`, `icon`, `showBonuses`, `scale`, `speed`, `frozen`).
-
-- [ ] **Step 1: Rewrite** as a NON-flipped Canvas replicating `drawChompCorridor` step-for-step (see spec §4.6 and the AppKit source `Effects.swift:640-762`):
-  1. sizing: `s = tier.multiplier*scale`, `roadWidth=11*s`, `wallThick=max(1,0.9*s)`, `pelletR=0.8*s`, `pelletGap=5.2*s`, `roadHalf=roadWidth/2`.
-  2. cursors/eat: `total=polylineLength(pts)`, `faceLag = valid ? roadWidth*1.4 : 0`, `faceArc = pathPetCursors(...).pet`.
-  3. classify pellets from `resampleAlongPolyline(pts, interval: pelletGap)` (skip i==0; `arc=min(i*pelletGap,total)`; kind via `positionHash01` band: cherry `<0.04`, icon `<0.08 && icon != nil`, else dot; `!showBonuses` ⇒ all dot; `value=bonusValue`).
-  4. walls: `steps = roundedCornerPath(pts, radius: roadHalf)`; build `wallPath = path(from: steps)`; stroke WIDE (`lineWidth: roadWidth+2*wallThick`) in `wallColor` under `addFilter(.shadow(color: wallColor·(flash != nil ? 1 : 0.85), radius:(flash != nil ?5:3)*s))`, then stroke `roadWidth` in BLACK (no shadow). `wallColor = flash != nil ? blendThrough(EffectSpec.chomp.flash, at: flash) : pupilBlue` (decode `(r,g,b)` → `Color`). `flash = chompFlashPhase(eventArcs: bonusArcs, total:, speed:, now:, faceLag:, dur: chompEatFlashDur)` where `bonusArcs = valid ? non-dot pellet arcs : []`.
-  5. fillets: for each `interiorCorners(pts)` corner, fill a BLACK disc `r = wallThick*1.15` at `vertex + bisector*(roadHalf/cos(|turn|/2))`.
-  6. pellets: skip eaten (`valid && faceArc >= arc`); cherry ⇒ `drawPixelSprite(in:…, CanonicalSprite.cherry, cell: roadWidth*0.62/12, at: point, rotation: 0, color: nil)`; icon ⇒ `ctx.draw(ctx.resolve(Image(nsImage: icon)), in: square box roadWidth*0.66 centered)`; dot ⇒ yellow oval `Ø 2*pelletR`.
-  7. pet: inline the Task-7 pet draw (no guide, no head) at `petScale = roadWidth*0.78/chompFaceFootprint` (do NOT call the old `drawChompPath`).
-  8. score pops (`valid`): `chompScorePops(...)` → for each, `ctx.draw(Text("+\(pop.value)").font(.system(size: 9*s, weight: .bold, design: .monospaced)).foregroundColor(Color(pacYellow, opacity: max(0,1-pop.t))), at: CGPoint(x: pop.point.x, y: pop.point.y + easeOutCubic(pop.t)*14*s))` — match the AppKit rise/fade.
-
-> **Risk note:** this is the largest composite (glow + rotated pixels + text + icon image). Build incrementally and rely on the maintainer's prism gate on the "ChompCorridor (#12 Ph5)" card (valid + mismatch). The icon is drawn as a SwiftUI image (`Image(nsImage:)`), which is allowed — `NSImage` here is just the pre-resolved image payload, not AppKit drawing.
-
-- [ ] **Step 2: `swift build`** — Expected: PASS.
-- [ ] **Step 3: No-AppKit gate** — `grep -nE "NSViewRepresentable|NSShadow|drawChompCorridor|drawCenteredSprite|drawCorridorIcon|drawScorePop|nsBezierPath|shouldAntialias" Sources/ThemeKitUI/ChompCorridorView.swift` ⇒ NO matches. (`import AppKit` is allowed ONLY for the `NSImage` type in the public `icon` prop — confirm it's used solely as the image payload, never for drawing. Prefer keeping the `NSImage` type via `import AppKit` minimal.)
-- [ ] **Step 4: Commit** — `git commit -am ":recycle: refactor(ThemeKitUI): #17h — ChompCorridorView SwiftUI-native (composite Canvas)"`
-
----
-
 ### Task 9: Delete EffectClock + final no-AppKit sweep + prism build
 
 **Files:**
@@ -375,9 +325,9 @@ private func catmullRom(_ v: [(x: Double, y: Double)]) -> Path {
 
 **Interfaces:** none produced; this finalizes the migration.
 
-- [ ] **Step 1: Confirm `startEffectTick` is unused**, then delete the file — Run: `grep -rn "startEffectTick\|EffectClock" Sources/`. Expected after Task 3-8: matches ONLY in `EffectClock.swift`. Then `git rm Sources/ThemeKitUI/EffectClock.swift`.
+- [ ] **Step 1: Confirm `startEffectTick` is unused**, then delete the file — Run: `grep -rn "startEffectTick\|EffectClock" Sources/`. Expected after Task 3-6: matches ONLY in `EffectClock.swift`. Then `git rm Sources/ThemeKitUI/EffectClock.swift`.
 - [ ] **Step 2: `swift build`** — Run: `swift build`. Expected: PASS (prism + all targets compile).
-- [ ] **Step 3: Final whole-module no-AppKit gate** — Run: `grep -rnE "NSViewRepresentable|NSShadow|shouldAntialias|drawParticles|drawInkSplatter|drawPixelSprite\(|drawPacMan|drawLinePets|drawChompPath|drawChompCorridor|drawScorePop|drawSpark|drawPaper" Sources/ThemeKitUI/{ParticleBurstView,InkSplatterView,PixelSpriteView,LinePetsView,PathPetView,ChompCorridorView}.swift`. Expected: ZERO matches (the end-state guarantee).
+- [ ] **Step 3: Final whole-module no-AppKit gate** — Run: `grep -rnE "NSViewRepresentable|NSShadow|shouldAntialias|drawParticles|drawInkSplatter|drawPixelSprite\(|drawPacMan|drawLinePets|drawSpark|drawPaper" Sources/ThemeKitUI/{ParticleBurstView,InkSplatterView,PixelSpriteView,LinePetsView}.swift`. Expected: ZERO matches (the end-state guarantee).
 - [ ] **Step 4: Confirm prism untouched** — Run: `git status Sources/prism/` ⇒ no changes (prism consumed the views by their preserved public API).
 - [ ] **Step 5: Commit** — `git commit -am ":fire: refactor(ThemeKitUI): #17h — drop EffectClock 60Hz timer (TimelineView replaces it)"`
 
@@ -385,10 +335,10 @@ private func catmullRom(_ v: [(x: Double, y: Double)]) -> Path {
 
 ## Self-Review
 
-**1. Spec coverage:** §1 goal → all tasks. §2.1 pure layer reuse → consumed in Tasks 3-8. §2.2 promotions → Task 1. §2.3 AppKit draws stay → enforced (no deletion of Effects draws). §3 architecture (Canvas/Image-none/TimelineView) → Tasks 2-8. §3.1 pixel technique → Task 2 + 4/6/7/8. §3.2 selectors → Task 1. §3.3 clock → per-view clock notes. §4 per-part → Tasks 3-8. §5 order (low→high risk) → Task order 3(splatter)→4(pixel)→5(particle)→6(linepets)→7(pathpet)→8(corridor). EffectClock delete → Task 9. §6 verification → build + grep gates + (CI test in Task 1) + maintainer prism gate noted. §7 end-state → Task 9 Step 3. No gaps.
+**1. Spec coverage:** §1 goal → all tasks. §2.1 pure layer reuse → consumed in Tasks 3-6. §2.2 promotions → Task 1. §2.3 AppKit draws stay → enforced (no deletion of Effects draws). §3 architecture (Canvas/Image-none/TimelineView) → Tasks 2-6. §3.1 pixel technique → Task 2 + 4/6. §3.2 selectors → Task 1. §3.3 clock → per-view clock notes. §4 per-part → Tasks 3-6. §5 order (low→high risk) → Task order 3(splatter)→4(pixel)→5(particle)→6(linepets). EffectClock delete → Task 9. §6 verification → build + grep gates + (CI test in Task 1) + maintainer prism gate noted. §7 end-state → Task 9 Step 3. No gaps.
 
-**2. Placeholder scan:** No TBD/TODO. "Implementer notes" carry concrete fallbacks (verify exact `PixelSprite` init; ZStack rotation fallback; PathStep enum cases) — these are real API-confirmation steps, not deferred work.
+**2. Placeholder scan:** No TBD/TODO. "Implementer notes" carry concrete fallbacks (verify exact `PixelSprite` init; ZStack rotation fallback) — these are real API-confirmation steps, not deferred work.
 
-**3. Type consistency:** `chompPacSprite(now:)`/`chompGhostSprite(now:look:)` (Task 1) consumed verbatim in 6/7/8. `pixelCGImage`/`pixelImage`/`drawPixelSprite(in:…)` (Task 2) consumed in 4/6/7/8. `path(from:[PathStep])` defined in Task 7, reused in Task 8. `linePetPosition`/`chompFaceCells`/`chompFaceFootprint`/`ghostFootprint`/`pathPetPanicHz` promoted in Task 1, consumed in 6/7. Public view APIs unchanged ⇒ prism (consumer) untouched (Task 9 Step 4).
+**3. Type consistency:** `chompPacSprite(now:)`/`chompGhostSprite(now:look:)` (Task 1) consumed verbatim in 6. `pixelCGImage`/`pixelImage`/`drawPixelSprite(in:…)` (Task 2) consumed in 4/6. `linePetPosition`/`chompFaceCells`/`chompFaceFootprint`/`ghostFootprint` promoted in Task 1, consumed in 6. Public view APIs unchanged ⇒ prism (consumer) untouched (Task 9 Step 4).
 
-**Known confirm-at-implementation points (not placeholders):** exact `PixelSprite` initializer label/empty-cell convention; `PathStep` enum case names; `SwiftUI.Image(size:renderer:)` availability on the OS floor; whether `GraphicsContext` rotation preserves `.interpolation(.none)` (Task 6 maintainer gate decides fallback).
+**Known confirm-at-implementation points (not placeholders):** exact `PixelSprite` initializer label/empty-cell convention; `SwiftUI.Image(size:renderer:)` availability on the OS floor; whether `GraphicsContext` rotation preserves `.interpolation(.none)` (Task 6 maintainer gate decides fallback).

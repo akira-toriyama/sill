@@ -191,14 +191,12 @@ extension ThemeSpec {
         error: HexColor(0xFF3B3B),
         secondary: HexColor(0xFFB000))
 
-    /// chomp — arcade Pac-Man look (pellet yellow on a black maze, neon-
-    /// blue walls, ghost-red error). A CROSS-APP playful theme: facet's
-    /// tree, halo's border ring, and wand's gesture trail all adopt
-    /// `theme = chomp`, each drawing its OWN signature motion over this
-    /// shared palette + the matching `EffectSpec.chomp` animated border
-    /// (the motion drawing stays app-side; sill owns identity + colour).
+    /// chomp — arcade Pac-Man look (yellow on a black maze, neon-blue walls,
+    /// ghost-red error). A CROSS-APP playful theme: facet, halo, perch and
+    /// wand all accept `theme = chomp` and share this palette + the matching
+    /// `EffectSpec.chomp` animated border.
     /// A dark theme, so hover derives normally; border (wall-blue) and
-    /// selection (pellet) are explicit because the arcade identity needs
+    /// selection (yellow) are explicit because the arcade identity needs
     /// those exact hues.
     public static let chomp = ThemeSpec(
         background: HexColor(0x000000), foreground: HexColor(0xFFEA00),
@@ -290,7 +288,7 @@ extension ThemeSpec {
 
     /// Cyberpunk — the franchise's signature acid-yellow primary + electric
     /// cyan secondary on pitch black (Cyberpunk 2077). The acid (green-
-    /// leaning) yellow keeps it distinct from chomp's pure pellet yellow.
+    /// leaning) yellow keeps it distinct from chomp's pure arcade yellow.
     public static let cyberpunk = ThemeSpec(
         background: HexColor(0x000000), foreground: HexColor(0xF3F7E2),
         muted: HexColor(0x6E7A4A), primary: HexColor(0xFCEE0A), font: .mono,
@@ -324,7 +322,7 @@ extension ThemeSpec {
         secondary: HexColor(0xB06BFF))
 
     /// midas — neon gold (magic / luxe): a true rich-gold primary, a hue no
-    /// other theme LEADS with (cyberpunk acid-yellow, chomp pellet-yellow,
+    /// other theme LEADS with (cyberpunk acid-yellow, chomp arcade-yellow,
     /// ember orange, arcane gold-as-secondary), against a cool electric teal
     /// on warm pure black.
     public static let midas = ThemeSpec(

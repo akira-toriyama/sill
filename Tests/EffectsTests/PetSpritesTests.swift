@@ -8,8 +8,8 @@ final class PetSpritesTests: XCTestCase {
     func testPacMouthSnapsBetweenPhases() {
         let closed = chompPacSprite(now: 0)                    // frame 0 (mouth 0)
         let open   = chompPacSprite(now: 2.0 / chompMouthHz / 4) // a later bucket
-        XCTAssertEqual(closed.width, chompFaceCells)
-        XCTAssertEqual(closed.height, chompFaceCells)
+        XCTAssertEqual(closed.width, chompPetCells)
+        XCTAssertEqual(closed.height, chompPetCells)
         XCTAssertNotEqual(closed.cells().count, open.cells().count,
                           "mouth wedge changes the filled-cell count across frames")
     }

@@ -898,13 +898,13 @@ InkSplatterView(
         summary: "Pure geometry the family re-implements to lay marks along, or round the corners of, a polyline. NOT an f(now) effect — coordinate-agnostic functions over (x:y:) points. resampleAlongPolyline drives every 'glyphs along a path' style; roundedCornerPath softens a snapped gesture polyline.",
         consumes: "Pure functions + one AppKit path builder — no instance. `import Effects`. Lay glyphs: `for m in resampleAlongPolyline(points, interval: 24) { drawGlyph(at: m.point, angle: atan2(m.tangent.y, m.tangent.x)) }`. Round corners: `nsBezierPath(roundedCornerPath(corners, radius: lineWidth*4)).stroke()`. (Double-tuple or CGPoint overloads.)",
         keyAPI: [
-                 "resampleAlongPolyline(_:interval:trimTail:) -> [TrailMark] — march a polyline emitting a point + UNIT tangent every `interval` of arc length (carry across joins). First + last always emitted; trimTail>0 stops that far short (wand's Chomp gap). [] for interval<=0 / empty / trimTail>length",
+                 "resampleAlongPolyline(_:interval:) -> [TrailMark] — march a polyline emitting a point + UNIT tangent every `interval` of arc length (carry across joins). First + last always emitted. [] for interval<=0 / empty",
                  "TrailMark — { point:(x,y), tangent:(x,y) } — place + orient a glyph",
                  "roundedCornerPath(_:radius:) -> [PathStep] — cut each interior corner back by radius (capped to ½ each leg) + a quadratic bridge. PathStep = .move/.line/.quadCurve(to:control:). wand's lineWidth*4 radius",
                  "nsBezierPath(_:lineWidth:) -> NSBezierPath — @MainActor: PathStep list → round-capped NSBezierPath (quadCurve → cubic w/ both controls at the corner). The drawLinePets-style AppKit materializer",
              ],
         variants: [
-                 "resampleAlongPolyline: drives pixel / ascii / arrow-chain / paws / chomp-pellet placement (uniform spacing through corners)",
+                 "resampleAlongPolyline: drives pixel / ascii / arrow-chain / paws placement (uniform spacing through corners)",
                  "roundedCornerPath: the straightened-gesture trail's corner softening (PathStep is cross-platform; NSBezierPath stays gated)",
                  "DIVISION OF LABOUR: pure geometry in Effects (no f(now), no theming); NSBezierPath behind canImport(AppKit). Color cycling for a trail reuses Effects.blendThrough; fade reuses Motion",
              ],
@@ -925,36 +925,34 @@ for m in resampleAlongPolyline(points, interval: 24) {
 let steps = roundedCornerPath(points, radius: 8)   // [PathStep] — .move/.line/.quadCurve
 """,
         sourcePath: "Effects/Trail.swift",
-        appkitEscape: "nsBezierPath(_:lineWidth:) -> NSBezierPath (Effects, @MainActor) — turns a [PathStep] into a round-capped NSBezierPath; only needed outside SwiftUI. In SwiftUI, translate PathStep into a Path yourself (ThemeKitUI's swiftUIPath(from:) is `internal`, not public API) via .move(to:)/.addLine(to:)/.addQuadCurve(to:control:)",
+        appkitEscape: "nsBezierPath(_:lineWidth:) -> NSBezierPath (Effects, @MainActor) — turns a [PathStep] into a round-capped NSBezierPath; only needed outside SwiftUI. In SwiftUI, translate PathStep into a Path yourself via .move(to:)/.addLine(to:)/.addQuadCurve(to:control:)",
         isAtom: true),
     KitComponent(
         name: "PixelSprite", module: "PixelArt + Effects",
-        kind: "Pixel-art sprite atom — wand's chomp (Pac-Man) arcade decals as resolution-independent integer pixel grids (#12 Ph1+Ph2: line-pets unified to pixel, mouth/waddle via Motion.frameStep; Ph3: ghost line-pet is UPRIGHT + directional)",
-        summary: "Pure PixelArt grids (PixelSprite = rows:[String] + palette:[Character:UInt32], flattened by cells()) + the circle-minus-mouth pacManCells wedge + a stable positionHash01 jitter + a ScaleTier size knob; Effects owns the @MainActor blitter (drawPixelSprite/drawPacMan, antialias OFF for crisp pixels). Colours are INTRINSIC arcade constants (pac-yellow/ghost-red/eye-white/pupil-blue/cherry/brown), reconciled to ThemeSpec.chomp roles where one exists — so chomp reads identically across every theme (self-contained arcade look, not role-driven).",
-        consumes: "`import PixelArt` for the pure grids/geometry; `import Effects` for the @MainActor draw, hosted in an isFlipped view (row 0 = top). Pac-Man: `drawPacMan(diameterCells:mouthHalfRad:cell:at:)`. Generic: `drawPixelSprite(CanonicalSprite.ghost, cell:at:)`. Clock injected as now:Double. Ph2: the unified line-pets (drawLinePets) are now PIXEL — the mouth flaps via ThemedTransition.frameStep(now:hz:chompMouthHz, frames:chompMouthFrames) and the ghost waddles at CanonicalSprite.waddleHz. Ph3: the ghost line-pet stays UPRIGHT (no longer tumbles with the lap) and only its eyes swivel — drawLinePets snaps the travel tangent to a cardinal via GhostLook.facing(dx:dy:) and blits CanonicalSprite.ghostFrames(look:); pac still rotates.",
+        kind: "Pixel-art sprite atom — the arcade line-pets (Pac-Man + Blinky) as resolution-independent integer pixel grids",
+        summary: "Pure PixelArt grids (PixelSprite = rows:[String] + palette:[Character:UInt32], flattened by cells()) + the circle-minus-mouth pacManCells wedge; Effects owns the @MainActor blitter (drawPixelSprite/drawPacMan, antialias OFF for crisp pixels). Colours are INTRINSIC arcade constants (pac-yellow/ghost-red/eye-white/pupil-blue), reconciled to ThemeSpec.chomp roles where one exists — so the pets read identically across every theme.",
+        consumes: "`import PixelArt` for the pure grids/geometry; `import Effects` for the @MainActor draw, hosted in an isFlipped view (row 0 = top). Pac-Man: `drawPacMan(diameterCells:mouthHalfRad:cell:at:)`. Generic: `drawPixelSprite(CanonicalSprite.ghost, cell:at:)`. Clock injected as now:Double. In drawLinePets the mouth flaps via ThemedTransition.frameStep(now:hz:chompMouthHz, frames:chompMouthFrames) and the ghost waddles at CanonicalSprite.waddleHz. Pac rotates with the lap; the ghost stays UPRIGHT and only its eyes swivel — drawLinePets snaps the travel tangent to a cardinal via GhostLook.facing(dx:dy:) and blits CanonicalSprite.ghostFrames(look:).",
         keyAPI: [
                  "PixelSprite { rows:[String], palette:[Character:UInt32] }.cells() -> [(col:Int,row:Int,color:UInt32)] — transparent sentinel '.' omitted, row-major; width/height/pixelSize(cell:)",
                  "pacManCells(diameterCells:mouthHalfRad:) -> [(col:Int,row:Int)] — circle minus mouth wedge (excl. cx²+cy²>r², excl. |atan2(cy,cx)|<mouthHalfRad); mouth opens +x",
                  "mouthHalfRad(phase:) -> Double — 5° + 55°·phase (the chomp gape). chompMouthFrames [0,0.5,1,0.5] + chompMouthHz 5 = the canonical mouth swap (fed to Motion.frameStep)",
-                 "positionHash01(x:y:) -> Double in 0..<1 — stable per-cell jitter (Knuth-mult mix, wrapping, negative-safe)",
-                 "ScaleTier {.s,.m,.l}.multiplier -> 2 / 3 / 4.5 — generic size knob",
+                 "chompPacSprite(now:) / chompGhostSprite(now:look:) -> PixelSprite — the pet frame to draw at `now`; chompPetCells, chompPetFootprint, ghostPetFootprint = the pet metrics",
                  "drawPixelSprite(_:cell:at:color:) / drawPacMan(diameterCells:mouthHalfRad:cell:at:color:) — @MainActor AppKit blit, antialias OFF; color: overrides the sprite's intrinsic cells",
-                 "CanonicalSprite.cherry (12×13) / .ghost / .ghostAlt (14×14, 2-pose waddle); .waddleFrames [ghost,ghostAlt] + .waddleHz 1.5; SpriteColor.* intrinsic 0xRRGGBB constants",
-                 "GhostLook {.up,.right,.down,.left} + .facing(dx:dy:) snaps a travel tangent to a cardinal (y-up); CanonicalSprite.ghostSprite(feet:look:) / .ghostFrames(look:) build the upright directional ghost (#12 Ph3 — body fixed, pupils track travel)",
+                 "CanonicalSprite.ghost / .ghostAlt (14×14, 2-pose waddle); .waddleFrames [ghost,ghostAlt] + .waddleHz 1.5; SpriteColor.* intrinsic 0xRRGGBB constants",
+                 "GhostLook {.up,.right,.down,.left} + .facing(dx:dy:) snaps a travel tangent to a cardinal (y-up); CanonicalSprite.ghostSprite(feet:look:) / .ghostFrames(look:) build the upright directional ghost (body fixed, pupils track travel)",
              ],
         variants: [
-                 "Pac-Man = geometry (rigid grid; the draw context rotates by the travel tangent to aim the mouth) — cherry/ghost = literal authored sprites; ghost has a 2-pose skirt for the waddle and (Ph3) is UPRIGHT in the line-pet — only its pupils swivel to the travel cardinal, while pac keeps rotating",
-                 "DIVISION OF LABOUR: pure grids + circle/wedge/hash math in PixelArt (zero AppKit, zero Palette — intrinsic UInt32 colours); NSRect fill behind canImport(AppKit) in Effects. Theme-INVARIANT by design (chomp is always yellow/red/blue/black)",
-                 "Ph roadmap (#12): Ph1 sprites+blitter ✓ → Ph2 unify line-pets + Motion.frameStep ✓ → Ph3 upright directional-eye ghost ✓ (this) + PathPet next → Ph4 neon corridor + pellets → Ph5 eat + rainbow flash + score",
+                 "Pac-Man = geometry (rigid grid; the draw context rotates by the travel tangent to aim the mouth) — ghost = a literal authored sprite with a 2-pose skirt for the waddle, UPRIGHT in the line-pet (only its pupils swivel to the travel cardinal)",
+                 "DIVISION OF LABOUR: pure grids + circle/wedge math in PixelArt (zero AppKit, zero Palette — intrinsic UInt32 colours); NSRect fill behind canImport(AppKit) in Effects. Theme-INVARIANT by design (the pets are always yellow/red/blue/white)",
              ],
         family: .particles,
         defaultType: "PixelSpriteView",
         imports: [
             "import ThemeKitUI   // PixelSpriteView — pure SwiftUI front (Image + .interpolation(.none), no AppKit wrap)",
-            "import Effects      // CanonicalSprite.cherry — a ready-made PixelSprite value (also re-exports PixelArt's PixelSprite type)",
+            "import Effects      // CanonicalSprite.ghost — a ready-made PixelSprite value (also re-exports PixelArt's PixelSprite type)",
         ],
         initSnippet: """
-PixelSpriteView(sprite: CanonicalSprite.cherry, cell: 6)
+PixelSpriteView(sprite: CanonicalSprite.ghost, cell: 6)
 """,
         sourcePath: "ThemeKitUI/PixelSpriteView.swift",
         appkitEscape: "drawPixelSprite(_:cell:at:color:) (free function, module Effects, @MainActor) — the pre-#17a AppKit blit; fills each opaque PixelSprite cell as an antialias-off NSRect into the CURRENT NSGraphicsContext (host in an isFlipped NSView). Only reach for it outside SwiftUI."),

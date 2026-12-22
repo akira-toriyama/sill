@@ -1,10 +1,9 @@
-// PixelArt — pure, Sendable, AppKit-free ARCADE-DECAL geometry. The chomp
-// (Pac-Man-style) look reinterpreted in sill's vocabulary: rigid INTEGER pixel
-// grids the draw side scales (`ScaleTier`) + tints, plus the circle-minus-mouth
-// wedge and a stable per-cell jitter. A pure atom alongside Palette / Gesture /
-// CLIKit: zero AppKit, zero Palette (sprite-internal detail colours are
-// INTRINSIC, baked on the draw side). Mechanism only — `PixelArt` owns no
-// theming and no clock; rotation, colour, and timing are the caller's job.
+// PixelArt — pure, Sendable, AppKit-free PIXEL-SPRITE geometry for the
+// line-pets: rigid INTEGER pixel grids the draw side scales + tints, plus the
+// circle-minus-mouth wedge. A pure atom alongside Palette / Gesture / CLIKit:
+// zero AppKit, zero Palette (sprite-internal detail colours are INTRINSIC,
+// baked on the draw side). Mechanism only — `PixelArt` owns no theming and no
+// clock; rotation, colour, and timing are the caller's job.
 //
 // NOTE: `atan2` (and, for callers, `cos`/`sin`/`sqrt`) come from Foundation —
 // `import Foundation` is LOAD-BEARING here even though this file declares no
@@ -42,9 +41,8 @@ public func pacManCells(diameterCells d: Int, mouthHalfRad: Double)
 
 /// Mouth half-angle (radians) for a chomp `phase` in `0...1`: a 5° base opening
 /// growing to 60° at full gape (`5° + 55°·phase`). The chomp animation steps
-/// `phase` through `[0, 0.5, 1, 0.5]` at 5 Hz (a discrete sprite swap, Ph2); Ph1
-/// passes a fixed phase for a static sprite. The formula lives here so the wedge
-/// math has one home.
+/// `phase` through `[0, 0.5, 1, 0.5]` at 5 Hz (a discrete sprite swap). The
+/// formula lives here so the wedge math has one home.
 public func mouthHalfRad(phase: Double) -> Double {
     (5.0 + 55.0 * phase) * .pi / 180.0
 }
@@ -63,14 +61,3 @@ public let chompMouthFrames: [Double] = [0, 0.5, 1, 0.5]
 /// chomp (the spec's "口パク 5Hz"). One pass takes 1/5 s; `frameStep` advances
 /// `chompMouthHz · chompMouthFrames.count` = 20 mouth-swaps per second.
 public let chompMouthHz: Double = 5
-
-/// Stable hash of an integer cell coordinate to `0..<1` — a deterministic
-/// per-cell jitter source with NO RNG state, so a re-draw paints the same cell
-/// the same way (a cherry stays a cherry). Knuth-multiplicative mix; overflow is
-/// INTENTIONAL (wrapping `&*` / `^`), and `bitPattern` keeps it TOTAL on
-/// negative coordinates (plain `UInt64(negativeInt)` would trap).
-public func positionHash01(x: Int, y: Int) -> Double {
-    let h = (UInt64(bitPattern: Int64(x)) &* 2_654_435_761)
-          ^ (UInt64(bitPattern: Int64(y)) &* 40_503)
-    return Double(h % 10_000) / 10_000
-}

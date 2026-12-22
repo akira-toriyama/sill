@@ -8,8 +8,8 @@
 # "Reduce Motion" is not a preference about taste; for a person with vestibular
 # sensitivity it is the difference between using the machine and not. sill is
 # where the family's motion lives — particle bursts, ink splatter, orbiting line
-# pets, a chomp corridor, a repeating shimmer — so every app inherits whatever
-# sill decides here, and none of them can opt out on their user's behalf.
+# pets, a repeating shimmer — so every app inherits whatever sill decides here,
+# and none of them can opt out on their user's behalf.
 #
 # The shape of the bug this catches is silence. `AnimatedBorderView` read
 # `@Environment(\.accessibilityReduceMotion)` and rested its rim on a steady
