@@ -332,7 +332,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "accent: Color? — override palette.primary (perch [overlay].accent); surfaceAlpha: Double? + frosted: Bool — translucency + .ultraThinMaterial",
                  "badge: String? — optional top-right corner badge; elevated: Bool — themed drop shadow; transform/opacity — app-driven motion passthrough",
                  "borderEffect: EffectSpec? — animated neon/effect rim across ALL shapes (#17k, built on AnimatedBorderView; nil = static tri-state border). borderGlow / borderCycleSeconds / flashToken tune it",
-                 "style: PillStyle — a var, not in the init: fontSize (nil = theme body) + rimWidth (1.5)",
+                 "style: PillStyle — a var, not in the init: fontSize (nil = theme body) / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / rimWidth (1.5); the defaults give the look above",
              ],
         variants: [
                  "shape: pill (capsule) / square (r1) / circle (single-glyph, else pill) / underline (body-less + accent bar) / tag (rounded + left triangle)",
@@ -358,7 +358,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "pills: [Pill] — label + position + anchor (.topLeading / .center), typedCount, state, badge, borderEffect, transform (about the pill's centre), opacity; later pills are drawn over earlier ones",
                  "shape / accent / surfaceAlpha / elevated / borderGlow / borderCycleSeconds — as on ThemedPillView, for all pills",
                  "cyclesColors: Bool — false rests the rims on their steady colour, with no clock",
-                 "style: PillStyle — fontSize (nil = theme body) + rimWidth (1.5); ThemedPillView has the same `style`",
+                 "style: PillStyle — the same as on ThemedPillView: fontSize / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / rimWidth",
                  "static frame(of:shape:style:palette:) → CGRect — where a pill is drawn, for clamping it or for a particle burst's centre",
                  "static outline(of:shape:style:palette:) → Path — every surface as one path (a Shape), to cut ONE blur to behind the pills",
              ],
@@ -1049,7 +1049,7 @@ PixelSpriteView(sprite: CanonicalSprite.ghost, cell: 6)
         variants: [
                  "Block elements: heading (h1–h6, h1/h2 underline) / paragraph / blockquote (NSTextTable left bar) / fenced code block (NSTextTable bg + lang label + highlight) / bullet list (•/◦/⁃ by depth) / ordered list / task list (☑/☐), each nested list one step further in / GFM table (NSTextTable, column alignment) / thematic break (hr)",
                  "Inline elements: bold / italic / strikethrough / inline code (rounded pill) / link (primary, underline) / image stub / raw-HTML passthrough",
-                 "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, listIndent (one step of a list), pillCornerRadius — all in pt, scalable",
+                 "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, listIndent (one step of a list), codeBlockIndent, blockquoteIndent, pillCornerRadius — all in pt, scalable",
                  "Natively selectable + ⌘C copy + ⌘F find bar (the NSTextView handles both itself, so they work in a menu-less / non-activating host; the find bar sits in the enclosing ScrollView, so ⌘F needs one)",
                  "PlainTextView(palette:text:style:) — the same text view for text that is not markdown: shown verbatim, in the body type of `style`",
              ],

@@ -81,8 +81,8 @@ public struct ThemedPillView: View {
     public var previewFrozen: Bool
     /// The phase held when `previewFrozen`.
     public var previewPhase: CGFloat
-    /// The label's size and the rim's width. A `var` outside the init: the API
-    /// differ reads a changed init label set as a removal.
+    /// The sizes, the corners, the miss fill and the badge's place. A `var` outside
+    /// the init: the API differ reads a changed init label set as a removal.
     public var style = PillStyle()
 
     public init(palette: ResolvedPalette? = nil,
@@ -150,8 +150,8 @@ public struct ThemedPillView: View {
             .font(look.labelFont)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, PillLook.padding(kind).width)
-            .padding(.vertical, PillLook.padding(kind).height)
+            .frame(height: look.labelBoxHeight)
+            .padding(look.padding(kind))
     }
 
     /// Filled shapes: a scrim surface (+ optional Material frost) under the
@@ -166,13 +166,11 @@ public struct ThemedPillView: View {
     }
 
     private func surface(_ look: PillLook) -> some View {
-        let outline = PillLook.outline(kind)
+        let outline = look.outline(kind)
         return ZStack {
             if frosted { outline.fill(.ultraThinMaterial) }
-            outline.fill(look.surface)
-            // miss tints the surface with an error wash (perch parity:
-            // a miss swaps the fill, not just the border/prefix).
-            if state == .miss { outline.fill(look.missWash) }
+            outline.fill(look.surface(state))
+            if let wash = look.wash(state) { outline.fill(wash) }
         }
     }
 
@@ -196,10 +194,10 @@ public struct ThemedPillView: View {
             }
             .padding(.horizontal, PillLook.barInset)
         } else if rim {
-            effectRim(look, in: PillLook.outline(kind))
+            effectRim(look, in: look.outline(kind))
         } else {
             let border = look.border(state)
-            PillLook.outline(kind).stroke(border.color, lineWidth: border.width)
+            look.outline(kind).stroke(border.color, lineWidth: border.width)
                 .shadow(color: border.glow?.color ?? .clear, radius: border.glow?.radius ?? 0)
         }
     }
@@ -229,7 +227,7 @@ public struct ThemedPillView: View {
             look.badge(badge)
                 .padding(.horizontal, PillLook.badgePadding.width)
                 .padding(.vertical, PillLook.badgePadding.height)
-                .offset(PillLook.badgeOffset)
+                .offset(look.badgeOffset)
         }
     }
 }
