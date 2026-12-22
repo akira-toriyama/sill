@@ -26,7 +26,7 @@ import MarkdownKitUI   // MarkdownView, MarkdownStyle, MarkdownHighlighter (the 
 /// faux text "selection" so it reads as a cursor popover (not a flat doc). Stages
 /// the full element range MarkdownKitUI covers — h1–h6, bold/italic/strike, inline
 /// code, link, image placeholder, raw-HTML passthrough, fenced code (themed mono +
-/// the injected-highlighter path), nested blockquote, bullet/ordered/task lists,
+/// the injected-highlighter path), nested blockquote, nested bullet/ordered/task lists,
 /// GFM table with column alignment, and a rule — so the live card proves glance's
 /// chrome rebuilds from sill parts on every theme. The card's palette drives `p`,
 /// so on an animatable theme the prose re-themes live with the rest of the bench.
@@ -75,9 +75,11 @@ struct MockGlancePopover: View {
     - bullet one
     - [ ] an open task
     - [x] a done task
-        - a nested item
+        - a nested item, long enough to wrap onto a second line
+            - one level deeper
 
     1. first
+        1. a nested step
     2. second
 
     ```

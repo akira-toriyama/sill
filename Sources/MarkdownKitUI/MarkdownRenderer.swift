@@ -96,10 +96,27 @@ private struct Visitor: MarkupVisitor {
     private var bodyFont: NSFont { .systemFont(ofSize: style.baseFontSize) }
     private var monoFont: NSFont { .monospacedSystemFont(ofSize: style.baseFontSize, weight: .regular) }
 
+    /// The list items around the block being visited. A blockquote counts from 0 again:
+    /// it moves in as a whole, and its content is laid out inside it.
+    var listDepth = 0
+
+    /// Where the block being visited starts, from the left edge of the document or of the
+    /// blockquote around it.
+    private var indent: CGFloat { CGFloat(listDepth) * style.listIndent }
+
     private func bodyParagraph() -> NSMutableParagraphStyle {
         let p = NSMutableParagraphStyle()
         p.lineSpacing = style.bodyLineSpacing
+        p.firstLineHeadIndent = indent
+        p.headIndent = indent
         return p
+    }
+
+    /// Starts a box (code block, blockquote or table) where the text of the list item
+    /// around it starts. The margin is the table's own, because AppKit ignores the margin
+    /// of a cell when the table collapses its borders.
+    private func moveIn(_ table: NSTextTable) {
+        table.setWidth(indent, type: .absoluteValueType, for: .margin, edge: .minX)
     }
 
     fileprivate func bodyAttrs() -> [NSAttributedString.Key: Any] {
@@ -223,8 +240,7 @@ private struct Visitor: MarkupVisitor {
         let inner = NSMutableAttributedString()
         for child in heading.children { inner.append(visit(child)) }
 
-        let p = NSMutableParagraphStyle()
-        p.lineSpacing = style.bodyLineSpacing
+        let p = bodyParagraph()
         p.paragraphSpacingBefore = size * 0.4
         p.paragraphSpacing = size * 0.45   // ~1 line of breathing room after a heading
 
@@ -253,6 +269,7 @@ private struct Visitor: MarkupVisitor {
         table.layoutAlgorithm = .automaticLayoutAlgorithm
         table.collapsesBorders = true
         table.hidesEmptyCells = false
+        moveIn(table)
 
         let block = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1,
                                      startingColumn: 0, columnSpan: 1)
@@ -310,16 +327,20 @@ private struct Visitor: MarkupVisitor {
     mutating func visitBlockQuote(_ blockQuote: BlockQuote) -> NSAttributedString {
         let inner = NSMutableAttributedString()
         let children = Array(blockQuote.children)
+        let outerDepth = listDepth
+        listDepth = 0
         for (index, child) in children.enumerated() {
             inner.append(visit(child))
             appendBlockSeparator(to: inner, after: index, of: children.count)
         }
+        listDepth = outerDepth
 
         // GitHub-style left bar: 1-cell NSTextTable, only the left border thick+colored.
         let table = NSTextTable()
         table.numberOfColumns = 1
         table.collapsesBorders = false   // a 1-cell collapsed table can drop the border
         table.hidesEmptyCells = false
+        moveIn(table)
 
         let block = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1,
                                      startingColumn: 0, columnSpan: 1)
@@ -331,22 +352,33 @@ private struct Visitor: MarkupVisitor {
         block.setWidth(2, type: .absoluteValueType, for: .padding, edge: .minY)
         block.setWidth(2, type: .absoluteValueType, for: .padding, edge: .maxY)
 
-        let p = NSMutableParagraphStyle()
-        p.lineSpacing = style.bodyLineSpacing
-        p.textBlocks = [block]
-
         inner.append(NSAttributedString(string: "\n"))   // close the cell paragraph
         let r = NSRange(location: 0, length: inner.length)
-        inner.addAttribute(.paragraphStyle, value: p, range: r)
+        inner.enumerateAttribute(.paragraphStyle, in: r) { value, range, _ in
+            let p = NSMutableParagraphStyle()
+            p.lineSpacing = style.bodyLineSpacing
+            p.textBlocks = [block]
+            if let content = value as? NSParagraphStyle {   // the lists inside keep their steps
+                p.firstLineHeadIndent = content.firstLineHeadIndent
+                p.headIndent = content.headIndent
+            }
+            inner.addAttribute(.paragraphStyle, value: p, range: range)
+        }
         inner.addAttribute(.foregroundColor, value: style.tertiary, range: r)
         return inner
     }
 
+    /// The marker of a bullet list at each depth; deeper lists keep the last one. All three
+    /// are glyphs of the system font with one width, so the text starts equally far from
+    /// each. The square that browsers use third (▪) comes from a wider fallback font.
+    private static let bullets = ["•", "◦", "⁃"]
+
     mutating func visitUnorderedList(_ list: UnorderedList) -> NSAttributedString {
         let out = NSMutableAttributedString()
+        let bullet = Self.bullets[min(listDepth, Self.bullets.count - 1)] + "  "
         let items = list.children.compactMap { $0 as? ListItem }
         for (index, item) in items.enumerated() {
-            let prefix = listItemPrefix(item) ?? "•  "
+            let prefix = listItemPrefix(item) ?? bullet
             out.append(renderListItem(item, prefix: prefix))
             appendBlockSeparator(to: out, after: index, of: items.count)
         }
@@ -373,34 +405,35 @@ private struct Visitor: MarkupVisitor {
     }
 
     private mutating func renderListItem(_ item: ListItem, prefix: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle()
-        p.lineSpacing = style.bodyLineSpacing
-        p.firstLineHeadIndent = 0
-        p.headIndent = style.listIndent
+        let markerIndent = indent
+        listDepth += 1
+        defer { listDepth -= 1 }
+
+        let content = NSMutableAttributedString()
+        let children = Array(item.children)
+        for (index, child) in children.enumerated() {
+            content.append(visit(child))
+            appendBlockSeparator(to: content, after: index, of: children.count)
+        }
+
+        // TextKit lays a paragraph out by the style of its first character, so the
+        // marker's style is the one that the first line and its wrapped lines take.
+        let p = bodyParagraph()
+        p.firstLineHeadIndent = markerIndent
+        // `- - a` puts two markers on one line, which wraps under the text of the inner one.
+        if content.length > 0,
+           let first = content.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle {
+            p.headIndent = max(p.headIndent, first.headIndent)
+        }
 
         let out = NSMutableAttributedString(string: prefix, attributes: [
             .font: bodyFont, .foregroundColor: style.foreground, .paragraphStyle: p])
-        let children = Array(item.children)
-        for (index, child) in children.enumerated() {
-            out.append(visit(child))
-            appendBlockSeparator(to: out, after: index, of: children.count)
-        }
-        // apply headIndent across every paragraph in the item (nesting); first line
-        // starts flush so the prefix isn't indented.
-        let r = NSRange(location: 0, length: out.length)
-        out.enumerateAttribute(.paragraphStyle, in: r) { value, range, _ in
-            let ps = (value as? NSParagraphStyle).flatMap { $0.mutableCopy() as? NSMutableParagraphStyle }
-                ?? bodyParagraph()
-            ps.firstLineHeadIndent = range.location == 0 ? 0 : style.listIndent
-            ps.headIndent = style.listIndent
-            out.addAttribute(.paragraphStyle, value: ps, range: range)
-        }
+        out.append(content)
         return out
     }
 
     mutating func visitThematicBreak(_ thematicBreak: ThematicBreak) -> NSAttributedString {
-        let p = NSMutableParagraphStyle()
-        p.lineSpacing = style.bodyLineSpacing
+        let p = bodyParagraph()
         p.paragraphSpacing = style.bodyLineSpacing * 2
         p.paragraphSpacingBefore = style.bodyLineSpacing * 2
         return NSAttributedString(string: String(repeating: "─", count: 40), attributes: [
@@ -422,6 +455,7 @@ private struct Visitor: MarkupVisitor {
         // outer frame heavier than inner: collapsed borders let the thicker win.
         textTable.setBorderColor(style.tableOuterBorder)
         textTable.setWidth(1.2, type: .absoluteValueType, for: .border)
+        moveIn(textTable)
 
         let alignments = table.columnAlignments
 
