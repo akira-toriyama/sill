@@ -837,7 +837,7 @@ ThemedThumbnailGridView(items, palette: palette)
                  "ThemedTransition.Easing — a Sendable f(t)->value (input clamped 0…1, output not). Power: .linear/.easeOutQuad/.easeOutCubic(default)/.easeOutQuint/.easeInOutCubic. Material bezier (exact solver): .standard/.decelerate/.accelerate/.sharp. .spring(zeta:omega:) overshoots. .cubicBezier(x1,y1,x2,y2) for a custom curve",
                  "ThemedTransition.Tween(start:duration:delay:easing:) — the (when, how-long, delay, curve) value every app re-derives. value(at:now) / value(at:from:to:) / rawProgress(at:) / isComplete(at:)",
                  "ThemedTransition.progress(now:start:duration:delay:) -> 0…1 clamped; .eased(now:…:easing:) runs it through a curve",
-                 "ThemedTransition.lerp(a,b,t) — Double + (CoreGraphics) CGFloat/CGPoint/CGSize/CGRect overloads. spring(t,zeta:omega:) underdamped step. dampedSine(p,frequency:decay:) shake/vibrate envelope",
+                 "ThemedTransition.lerp(a,b,t) — Double + (CoreGraphics) CGFloat/CGPoint/CGSize/CGRect overloads. spring(t,zeta:omega:) underdamped step. dampedSine(p,frequency:decay:) shake/vibrate envelope, with a phase: overload that starts inside the wave",
                  "ThemedTransition.frameStep(now:hz:frames:[T]) -> T — DISCRETE sprite-swap sampler (the counterpart to the continuous curves): index = floor(now·hz·count) wrapped, so frames cycle hz complete times/sec. Hard cuts, not blends — the chomp mouth [0,0.5,1,0.5]@5Hz, a 2-pose ghost waddle, a blinking caret. Negative-now total; frames must be non-empty",
                  "ThemedTransition.autoDuration(forExtent:) — MUI's size→duration heuristic (sublinear). scaled(_:by:) — clamp+multiply for an app speed knob (perch duration-scale)",
              ],
@@ -864,6 +864,48 @@ let tween = ThemedTransition.Tween(
 let x = tween.value(at: now, from: x0, to: x1)   // eased lerp, this frame
 """,
         sourcePath: "Motion/ThemedTransition.swift",
+        isAtom: true),
+    KitComponent(
+        name: "TransitionFrame", module: "Effects",
+        kind: "Exit and entrance effects — the motion behind the config words fade / explode / drop / rise / slide-left / slide-right / vibrate / fireworks / confetti and pop / cascade / fade-in / drop-in / bloom",
+        summary: "One pure function per direction: a word, a progress and the app's tuning in, a frame (dx, dy, scale, alpha) out. The words live in Palette, so a Core validates its config without AppKit; the app keeps its distances and curves in a tuning value, its clock and its duration.",
+        consumes: "Pure functions — nothing to retain. `import Effects` (and `Motion` for the curves). When the effect starts, keep `effect.rolled()`; each frame, turn `now` into a progress with `ThemedTransition.progress` and apply the resolved frame to the view.",
+        keyAPI: [
+                 "ExitEffect (Palette) — off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random. EntranceEffect (Palette) — off, pop, cascade, fade-in, drop-in, bloom, random",
+                 "rolled() — `random` replaced by a kind that moves; call it once per start, not per frame",
+                 "resolveExit(_:progress:tuning:intensity:yUp:) -> TransitionFrame — progress is clamped to 0…1",
+                 "resolveEntrance(_:progress:tuning:intensity:yUp:) -> TransitionFrame",
+                 "ExitTuning — a Move (amount, easing, fade) for explode, drop, rise and slide, a Jitter for vibrate, a fade curve for fade and for the surface under a burst",
+                 "EntranceTuning — the starting scales, the drop distance and the shared curve",
+                 "Jitter + resolveJitter(_:progress:intensity:yUp:) — a damped shake on one or both axes that is not an exit",
+                 "entranceDelay(_:index:step:) — the stagger of cascade, passed as the delay of ThemedTransition.progress",
+             ],
+        variants: [
+                 "dy grows down; pass yUp: true for a view that is not flipped",
+                 "Intensity: multiplies distances, growth and shake, not fades or starting scales",
+                 "fireworks / confetti: the frame fades the surface; the particles are ParticleBurst",
+             ],
+        family: .motion,
+        imports: [
+            "import Effects   // resolveExit / resolveEntrance + the tunings; re-exports Palette's words",
+            "import Motion    // ThemedTransition.progress and the easing curves",
+        ],
+        initSnippet: """
+let shake = Jitter(x: .init(amplitude: 3, frequency: 6), endAlpha: 0.4)
+let tuning = ExitTuning(
+    fade: .easeOutCubic,
+    explode: .init(0.4, easing: .easeOutCubic, fade: .easeOutCubic),
+    drop: .init(120, easing: .easeOutCubic, fade: .easeOutCubic),
+    rise: .init(120, easing: .easeOutCubic, fade: .easeOutCubic),
+    slide: .init(160, easing: .easeOutCubic, fade: .easeOutCubic),
+    vibrate: shake,
+    burst: .easeOutCubic
+)
+let t = ThemedTransition.progress(now: now, start: startedAt, duration: 0.18)
+let frame = resolveExit(.drop, progress: t, tuning: tuning, intensity: .normal)
+// SwiftUI: .scaleEffect(frame.scale).offset(x: frame.dx, y: frame.dy).opacity(frame.alpha)
+""",
+        sourcePath: "Effects/Transitions.swift",
         isAtom: true),
     KitComponent(
         name: "ParticleBurst", module: "Effects",
