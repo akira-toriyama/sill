@@ -201,13 +201,6 @@ public struct AnimatedBorderView<S: Shape>: View {
                 }
             }
             .onChange(of: flashToken) { rollFlashBurst() }
-            .task(id: flashEnd) {
-                guard let end = flashEnd else { return }
-                // One frame past the end, so the last blink is not cut short.
-                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow) + 1 / 60))
-                // A burst rolled or re-anchored meanwhile has its own task.
-                if !Task.isCancelled, flashEnd == end { flashIsPlaying = false }
-            }
     }
 
     @ViewBuilder
@@ -226,6 +219,14 @@ public struct AnimatedBorderView<S: Shape>: View {
             TimelineView(.animation(paused: !clockRuns)) { timeline in
                 canvas(now: timeline.date.timeIntervalSince(start),
                        flash: clockRuns ? flash : nil)
+                    // Ended by a frame past the burst, not by a timer: a timer
+                    // counts while no frame is drawn, so a slow first frame
+                    // would find the entrance burst gone. The value is the end
+                    // itself, not a flag, so that a burst that is over by its
+                    // first frame, right after another one, still changes it.
+                    .onChange(of: flashEnd.flatMap { $0 < timeline.date ? $0 : nil }) { _, over in
+                        if over != nil { flashIsPlaying = false }
+                    }
             }
         }
     }

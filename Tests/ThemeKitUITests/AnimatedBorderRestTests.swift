@@ -184,13 +184,18 @@ final class AnimatedBorderRestTests: XCTestCase {
         }
     }
 
-    func testARestingBorderStopsDrawingAndAFlashWakesItOnce() throws {
+    /// The hosted runner has no display that ticks: a live view there keeps its
+    /// first frame.
+    private func skipUnlessTheClockTicks() throws {
         let cycling = live(cycles: true)
         _ = cycling.drawsDuring(0.2)
-        let cyclingDraws = cycling.drawsDuring(0.5)
+        let draws = cycling.drawsDuring(0.5)
         cycling.window.contentView = nil                   // ordered out, it would tick on
-        try XCTSkipIf(cyclingDraws < 10, "TimelineView does not tick here (\(cyclingDraws) draws)")
+        try XCTSkipIf(draws < 10, "TimelineView does not tick here (\(draws) draws)")
+    }
 
+    func testARestingBorderStopsDrawingAndAFlashWakesItOnce() throws {
+        try skipUnlessTheClockTicks()
         let resting = live(cycles: false)
         defer { resting.window.orderOut(nil) }
         _ = resting.drawsDuring(0.3)                       // attach + the clock's re-anchor
@@ -204,11 +209,19 @@ final class AnimatedBorderRestTests: XCTestCase {
         let after = resting.rest(0.5)
         XCTAssertEqual(after.draws, 0, "the clock stops after the flash")
         XCTAssertLessThan(after.core, 0.2, "and the window does not spin")
+
+        for token in 2...3 {
+            resting.setToken(token)
+            Thread.sleep(forTimeInterval: 0.3)             // over before its first frame
+            _ = resting.drawsDuring(0.2)
+            XCTAssertEqual(resting.drawsDuring(0.3), 0, "a burst nobody saw ends too")
+        }
     }
 
     /// The frame the paused clock leaves on screen is the resting rim, not the
     /// last blink: after an entrance flash, and after a flash on a token bump.
-    func testTheRimRestsOnItsSteadyHueAfterAFlash() {
+    func testTheRimRestsOnItsSteadyHueAfterAFlash() throws {
+        try skipUnlessTheClockTicks()
         let calm = live(cycles: false), born = live(cycles: false, token: 1)
         defer { calm.window.orderOut(nil); born.window.orderOut(nil) }
         _ = born.drawsDuring(0.5)
