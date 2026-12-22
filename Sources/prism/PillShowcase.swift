@@ -111,9 +111,10 @@ struct MockThemedPillCanvas: View, ShowcaseBench {
         Canvas { ctx, size in
             for x in stride(from: 0, to: size.width, by: 12) {
                 ctx.fill(Path(CGRect(x: x, y: 0, width: 6, height: size.height)),
-                         with: .color(Color(nsColor: p.foreground).opacity(0.35)))
+                         with: .color(Color(nsColor: p.foreground).opacity(0.6)))
             }
         }
+        .background(Color(nsColor: p.background ?? .windowBackgroundColor))
     }
 
     private func field(shape: ThemedPillView.Shape, style: PillStyle, pills: [ThemedPillCanvasView.Pill],
