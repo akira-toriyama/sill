@@ -73,7 +73,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 ならない。アプリがそれらを使うのは、自分の *View* 層からだけにする。module の名前は、その主な公開型の名前と変える
 （module は `ThemeKit`、型は `ThemedTextField` — `Module.Module` の衝突を避ける）。公開の SwiftUI の front は
 **`ThemeKitUI`** である（SwiftUI ネイティブの widget。残っている `NSViewRepresentable` は、床 1 の field の host —
-`ThemedTextFieldView` と、その採用の継ぎ目 `FieldHostProxy` — と、床 2 の `PopupAnchorProxy`・`BackdropMaterial` だけ）。アプリは
+`ThemedTextFieldView` と採用の継ぎ目 `FieldHostProxy` — と、床 2 の `PopupAnchorProxy`・`BackdropMaterial` だけ）。アプリは
 *それ*を自分の View 層から使う。変わらない方針: AppKit を、どうしても要る床 3 個に閉じ込める（IME の field editor の
 コア + nonactivating panel の窓の殻 + 選択可能なリッチテキスト/markdown の描画コア）。これは
 **widget 層では 2026-08-02 に完了した**。その状態はラチェットが保っている（**AppKit 使用可ポリシー** を見る）。
