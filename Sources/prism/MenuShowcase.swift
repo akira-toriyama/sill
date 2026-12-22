@@ -83,6 +83,20 @@ private let mockMenuContentHeight: CGFloat = 196
     ]
 }
 
+/// The grouped menu of the filter cells: two headed groups, so a filter that empties
+/// one group shows its header leaving with it.
+@MainActor private func filterMenuItems() -> [ThemedMenu.MenuItem] {
+    [
+        .header("Layout"),
+        ThemedMenu.MenuItem("Tile", icon: menuGlyph("squares-four")) {},
+        ThemedMenu.MenuItem("Stack", icon: menuGlyph("stack")) {},
+        ThemedMenu.MenuItem("Float", icon: menuGlyph("app-window")) {},
+        .header("Window"),
+        ThemedMenu.MenuItem("Rename", icon: menuGlyph("pencil")) {},
+        ThemedMenu.MenuItem("Close", icon: menuGlyph("trash"), isDestructive: true) {},
+    ]
+}
+
 struct MockMenu: View, ShowcaseBench {
     var cellSpacing: CGFloat { 6 }
     let p: ResolvedPalette
@@ -114,6 +128,24 @@ struct MockMenu: View, ShowcaseBench {
                 cell("live trigger · opens the real menu") {
                     ThemedMenuTriggerView(palette: p, items: menuTriggerItems())
                         .fixedSize()   // intrinsic-content sized — no fixed frame
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 24) {
+                cell("filter · nothing typed") {
+                    ThemedMenu.previewFiltering(filterMenuItems(), filter: "", palette: p)
+                }
+                cell("filter · typed \"lo\"") {
+                    ThemedMenu.previewFiltering(filterMenuItems(), filter: "lo", palette: p)
+                }
+                cell("filter · no match") {
+                    ThemedMenu.previewFiltering(filterMenuItems(), filter: "xyz", palette: p)
+                }
+                cell("live trigger · type to filter") {
+                    ThemedMenuTriggerView(palette: p, title: "Filter", items: filterMenuItems())
+                        .filtersByTyping()
+                        .fixedSize()
                 }
                 Spacer(minLength: 0)
             }

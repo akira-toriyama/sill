@@ -3,10 +3,11 @@
 // window-shell factory: the screen-union geometry (verifiable WITHOUT a second
 // display via injected frames), the spec → styleMask mapping, the spec → panel
 // property propagation, the keyMode → key-eligibility semantics, auto-size clamping,
-// and the screen-reconfig observer wiring. The LIVE window behaviors a shell adds
-// (key-on-demand focus, click-through, the multi-display hotplug REFLOW, Esc /
-// outside-click dismiss) need real hardware + focus and are proven LIVE in prism /
-// the perch pilot, not asserted here.
+// the screen-reconfig observer wiring, the fade's end, and the dismiss monitor's keys
+// and close button. The LIVE window behaviors a shell adds (key-on-demand focus,
+// click-through, the multi-display hotplug REFLOW, a click outside, the fade with the
+// display asleep) need real hardware + focus and are proven LIVE in prism / the perch
+// pilot, not asserted here.
 
 import XCTest
 import AppKit
@@ -212,13 +213,166 @@ final class WindowShellTests: XCTestCase {
         XCTAssertFalse(fired)
     }
 
-    // MARK: - Dismiss monitor lifecycle (firing is hardware/focus — proven live)
+    // MARK: - Fade
+
+    /// The fade ends on a timer, so nothing here waits for Core Animation. The alpha
+    /// is read again later: an animation still running when the timer fires would
+    /// pull it back to 0, and the next non-animated show would be invisible.
+    func testFadeOutOrdersOutAndLeavesThePanelOpaque() {
+        let p = shownShell()
+        ShellFade(duration: 0.05).fadeOut(p)
+        XCTAssertTrue(p.isVisible, "the panel is up while it fades")
+        spin(0.4)
+        XCTAssertFalse(p.isVisible)
+        XCTAssertEqual(p.alphaValue, 1)
+    }
+
+    func testFadeOutKeepsAPanelShownAgainMeanwhile() {
+        let p = shownShell()
+        var generation = 0
+        let mine = generation
+        ShellFade(duration: 0.05).fadeOut(p) { generation == mine }
+        generation += 1
+        ShellFade(duration: 0.05).fadeIn(p)
+        spin(0.4)
+        XCTAssertTrue(p.isVisible)
+        p.orderOut(nil)
+    }
+
+    // MARK: - Dismiss monitor
+    //
+    // The key and close-button paths run here through AppKit's own dispatch. A click
+    // in another app needs that app, and is proven live in prism.
 
     func testDismissMonitorStopIsIdempotent() {
         let monitor = ShellDismissMonitor()
         let p = makeWindowShell(WindowShellSpec())
+        monitor.onOtherAppClick = true
+        monitor.onCommandW = true
+        monitor.onCloseButton = true
         monitor.start(panel: p) { }
         monitor.stop()
         monitor.stop()                                   // idempotent, no crash
+    }
+
+    func testTheCloseButtonClosesThePanelUnlessTheMonitorWantsIt() throws {
+        let p = shownShell()
+        let monitor = ShellDismissMonitor()
+        var dismissals = 0
+        monitor.start(panel: p) { dismissals += 1 }
+        try pressCloseButton(of: p)
+        XCTAssertEqual(dismissals, 0)
+        XCTAssertFalse(p.isVisible)
+        monitor.stop()
+    }
+
+    func testTheCloseButtonAsksTheHostAndLeavesThePanelUp() throws {
+        let p = shownShell()
+        let monitor = ShellDismissMonitor()
+        monitor.onCloseButton = true
+        var dismissals = 0
+        monitor.start(panel: p) { dismissals += 1 }
+        try pressCloseButton(of: p)
+        XCTAssertEqual(dismissals, 1)
+        XCTAssertTrue(p.isVisible, "the host closes it, with its fade")
+        p.performClose(nil)
+        XCTAssertEqual(dismissals, 2)
+        XCTAssertTrue(p.isVisible)
+
+        monitor.stop()
+        try pressCloseButton(of: p)
+        XCTAssertEqual(dismissals, 2)
+        XCTAssertFalse(p.isVisible, "a stopped monitor gives the button back to AppKit")
+    }
+
+    /// The shell answers `windowShouldClose` itself, so a host keeps the delegate slot,
+    /// and a delegate that answers it too has the last word.
+    func testAHostDelegateThatAnswersWindowShouldCloseIsAskedInstead() throws {
+        final class Host: NSObject, NSWindowDelegate {
+            var asked = 0
+            func windowShouldClose(_ sender: NSWindow) -> Bool { asked += 1; return false }
+        }
+        let p = shownShell()
+        let host = Host()
+        p.delegate = host
+        let monitor = ShellDismissMonitor()
+        monitor.onCloseButton = true
+        var dismissals = 0
+        monitor.start(panel: p) { dismissals += 1 }
+        try pressCloseButton(of: p)
+        XCTAssertEqual(host.asked, 1)
+        XCTAssertEqual(dismissals, 0)
+        monitor.stop()
+        p.orderOut(nil)
+    }
+
+    func testAMonitorDroppedWithoutStopGivesTheCloseButtonBack() throws {
+        let p = shownShell()
+        var monitor: ShellDismissMonitor? = ShellDismissMonitor()
+        monitor?.onCloseButton = true
+        var dismissals = 0
+        monitor?.start(panel: p) { dismissals += 1 }
+        monitor = nil
+        try pressCloseButton(of: p)
+        XCTAssertEqual(dismissals, 0)
+        XCTAssertFalse(p.isVisible)
+    }
+
+    func testCommandWIsOptInAndNeedsTheShell() throws {
+        let p = shownShell()
+        let other = shownShell()
+        let monitor = ShellDismissMonitor()
+        var dismissals = 0
+        monitor.start(panel: p) { dismissals += 1 }
+        try press("w", 13, .command, in: p)
+        XCTAssertEqual(dismissals, 0, "off by default")
+
+        monitor.onCommandW = true
+        monitor.start(panel: p) { dismissals += 1 }
+        try press("w", 13, .command, in: p)
+        XCTAssertEqual(dismissals, 1)
+        try press("w", 13, [], in: p)
+        try press("w", 13, [.command, .option], in: p)
+        try press("w", 13, .command, in: other)
+        XCTAssertEqual(dismissals, 1, "a plain w, ⌥⌘W, and ⌘W in another window")
+        try press("\u{1b}", 53, [], in: other)
+        XCTAssertEqual(dismissals, 2, "Esc is not tied to the shell")
+
+        monitor.start(panel: p, onEscape: false) { dismissals += 1 }
+        try press("\u{1b}", 53, [], in: p)
+        XCTAssertEqual(dismissals, 2, "⌘W alone does not bring Esc with it")
+        try press("w", 13, .command, in: p)
+        XCTAssertEqual(dismissals, 3)
+        monitor.stop()
+        p.orderOut(nil)
+        other.orderOut(nil)
+    }
+
+    // MARK: - Helpers
+
+    /// A titled, closable shell on screen, small and in the corner.
+    private func shownShell() -> ShellPanel {
+        _ = NSApplication.shared
+        let p = makeWindowShell(WindowShellSpec(
+            keyMode: .onDemand, chrome: .titled(resizable: true, closable: true)))
+        p.setFrame(NSRect(x: 0, y: 0, width: 120, height: 80), display: false)
+        p.orderFrontRegardless()
+        return p
+    }
+
+    private func pressCloseButton(of p: NSWindow) throws {
+        try XCTUnwrap(p.standardWindowButton(.closeButton)).performClick(nil)
+    }
+
+    private func press(_ characters: String, _ keyCode: UInt16,
+                       _ modifiers: NSEvent.ModifierFlags, in window: NSWindow) throws {
+        NSApp.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode)))
+    }
+
+    private func spin(_ seconds: TimeInterval) {
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
     }
 }
