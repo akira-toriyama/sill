@@ -233,6 +233,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     // Drag/reorder (M2c) — the live lift + the per-row geometry the pure resolvers consume.
     private struct DragInfo { var source: ID; var chunkIDs: [ID]; var target: ListCore.DropTarget<ID>?; var location: CGPoint; var isKeyboard: Bool = false; var tilt: CGFloat = 0 }
     @State private var dragState: DragInfo?
+    /// The row whose drag gesture is running. SwiftUI resets it when the gesture
+    /// ends, also when it reports no end: macOS 27 stops the gesture of a row that
+    /// it rebuilds or removes, without `onEnded`.
+    @GestureState private var heldRow: ID?
     @State private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
     @State private var geomMap: [AnyHashable: RowGeom] = [:]
     /// Content-space width — the sideways drag-abort boundary (see `pointerDragMoved`).
@@ -560,6 +564,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
         }
         .onChange(of: items.map(\.id)) { reconcileDrag() }
+        .onChange(of: heldRow) { _, held in
+            // A release has committed by now (`onEnded` runs first), so a pointer
+            // lift that is still here has no gesture left to end it.
+            if held == nil, pointerDragActive { cancelDrag() }
+        }
         .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen
         .onAppear {
             secondaryClick.bind(secondaryClickAction)
@@ -704,6 +713,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
 
     private func dragGesture(_ item: ListItem<ID>) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedListContentSpace))
+            .updating($heldRow) { _, held, _ in held = item.id }
             .onChanged { current.pointerDragMoved(item.id, to: $0.location) }
             .onEnded { _ in current.pointerDragEnded(item.id) }
     }

@@ -50,6 +50,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
             var style = ThemedListStyle()
             style.draggable = true
             style.dragMode = .dropOnto
+            style.showsScrollIndicators = false       // they fade on a clock, and `picture` compares pixels
             return ThemedListView<String>(
                 items: model.items, highlight: $model.highlight, style: style, palette: pal,
                 onDrop: { model.drops.append(Drop(source: $0.sourceID, members: $0.memberIDs, target: $1)) },
@@ -108,6 +109,15 @@ final class ThemedListDragLivenessTests: XCTestCase {
         func release(over id: String) throws { mouse(.leftMouseUp, try middle(of: id)) }
         func drag(_ from: String, onto to: String) throws {
             try press(from); try drag(to: to); try release(over: to)
+        }
+
+        /// What the list draws right now.
+        func picture() throws -> Data {
+            settle()
+            let view = try XCTUnwrap(window.contentView)
+            let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         }
 
         func focus() {
@@ -203,6 +213,37 @@ final class ThemedListDragLivenessTests: XCTestCase {
         let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("B1", onto: "N")] }
         XCTAssertEqual(b.model.drops, expected,
                        "N is under the pointer, but the lifted row still resolved against the old rows")
+    }
+
+    // MARK: a gesture that stops without an end
+
+    /// Hold `row`, change the list, and let go. Whatever became of the gesture,
+    /// the list must then draw what it draws when nothing was ever lifted.
+    private func assertNothingStaysLifted(_ items: [ListItem<String>], hold row: String, over: String,
+                                          then change: (Model) -> Void, releaseOver target: String,
+                                          line: UInt = #line) throws {
+        func open() -> Bench {
+            let b = Bench(items)
+            addTeardownBlock { @MainActor in b.close() }
+            return b
+        }
+        let held = open(), untouched = open()
+        try held.press(row); try held.drag(to: over)
+        XCTAssertNotEqual(try held.picture(), try untouched.picture(), "a lift must show, or this proves nothing", line: line)
+        change(held.model); change(untouched.model)
+        held.settle(); untouched.settle()
+        try held.release(over: target)
+        XCTAssertEqual(try held.picture(), try untouched.picture(), "\(row) still looks lifted", line: line)
+    }
+
+    func testNothingStaysLiftedWhenTheRowChangedSection() throws {
+        try assertNothingStaysLifted(section("A", 3) + section("B", 3), hold: "B1", over: "B2",
+                                     then: { $0.items = self.b1InSectionA }, releaseOver: "A0")
+    }
+
+    func testNothingStaysLiftedWhenTheRowScrolledAway() throws {
+        try assertNothingStaysLifted(section("A", 3) + section("B", 60), hold: "A1", over: "A2",
+                                     then: { $0.highlight = "B50" }, releaseOver: "B50")
     }
 
     func testAReleaseDoesNotCommitATargetThatLeftTheList() throws {
