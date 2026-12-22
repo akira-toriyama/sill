@@ -297,9 +297,10 @@ the common alpha case only.
 1. **PerchCore links `Palette` only** → contrast/derive VALUE logic lives in
    pure Palette (`bestForeground` + `lightFillLuminanceThreshold`) so perch's
    reimplementation can't drift from PaletteKit's NSColor path.
-2. The `bgMode` gate redesign must decide **material ownership** without
-   starting to make facet honor `pal.vibrancyMaterial` (the call-site
-   `.sidebar` must keep winning) — else facet's panel material regresses.
+2. **The palette owns the material.** `resolve` emits `.menu` for a `.vibrancy`
+   theme and nil for the others, unless the caller passes `material:`. A consumer
+   draws `pal.vibrancyMaterial`, through `ThemedBackdropView`, and picks no
+   material at the draw site.
 3. `ink()` is **alpha-over only**; perch's base+delta and facet's
    blend-toward-white stay app-local (no sill helper yet).
 
@@ -663,10 +664,6 @@ v2 (Phase T) residual risks — carried, not blocking:
   implemented + smoke-verified, but a concrete `resolve()`-path consumer
   (facet/glance, once migrated) should be confirmed; also unify with the
   existing `bgOverride:` param so the two mechanisms don't overlap.
-- **system-preset material is doubly-specified** (resolve emits
-  `.underWindowBackground`; facet's PanelHost hardcodes `.sidebar`). The
-  backgroundMode work kept the call-site owner — do **not** start making
-  facet honor `pal.vibrancyMaterial` or the panel material regresses.
 - **derive primitives**: `ink()` is alpha-over only; perch's base+delta and
   facet's blend-toward-white are different operations, still app-local.
 

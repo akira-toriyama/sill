@@ -10,9 +10,7 @@
 // behavior (window-resize follow, scroll-out dismiss, outside-click exemption)
 // keeps its existing NSView-based mechanism unchanged.
 //
-// This entry is PERMANENT in `scripts/appkit-floor.sh` — the target end state
-// of the AppKit 床外し epic is three allow-list lines: the floor-1 IME edit
-// core, the floor-3 rich-text draw core, and this proxy. Do not add further
+// This entry is PERMANENT in `scripts/appkit-floor.sh`. Do not add further
 // NSViewRepresentable structs for anchoring; route new popup consumers through
 // this one.
 
