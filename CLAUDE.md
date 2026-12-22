@@ -60,8 +60,10 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `ListCore` | 状態を持つ list の widget の裏にある、Foundation だけの純粋なロジック（行 · 選択 · 折りたたみ · DnD の幾何）。List/ComboBox/Menu がこれを包む | 純粋 |
 | `GridCore` | `ThemedGridView` の裏にある、Foundation だけの純粋な grid の計算（適応する列数）（#17e） | 純粋 |
 | `Motion` | easing の曲線 — 純粋な `Easing` の `f(t)→value`。アプリがフレームごとに標本を取る | 純粋 |
+| `Glob` | `globMatch(_:pattern:)` — `*` / `?` の照合。全体に一致し、大文字小文字を区別しない。`!` の除外や空のリストの意味は、アプリが決める | 純粋 |
+| `ScreenCoords` | `appKitPoint(fromCG:primaryHeight:)` · `appKitRect` · `cgPoint(fromAppKit:primaryHeight:)` · `cgRect` — CG（y が下向き）と AppKit（y が上向き）の画面座標の変換。主画面の高さは呼ぶ側が渡す | 純粋（Foundation だけ） |
 | `Gesture` | `L U R D` の 4 方向の stroke の認識（wand と同等） | 純粋 |
-| `PixelArt` | 純粋なアーケードの BONUS の得点表のデータ + セルごとの決定的な picker（chomp #12） | 純粋 |
+| `PixelArt` | 純粋なドット絵の格子 `PixelSprite` と、pet の Pac-Man の顔の幾何（`pacManCells` · 口の動きのデータ） | 純粋 |
 | `ThemeKit` | 共有のテーマ付き **AppKit widget**（`ThemedTextField`、…） — SwiftUI の bridge が包む、AppKit の*描画*層 | AppKit / `@MainActor` |
 | `ThemeKitUI` | 公開の **SwiftUI** widget（`ThemedTextFieldView`、…） — **既定**の UI 層。AppKit は床 3 個だけ（IME の編集コア + 窓の殻 + 選択可能なリッチテキスト/markdown。**AppKit 使用可ポリシー** を見る） | SwiftUI / `@MainActor` |
 | `MarkdownKitUI` | 選択可能な **markdown/リッチテキスト** の描画コア（`NSLayoutManager` の inline-code のピル） — SwiftUI の front が残す AppKit の床 3（#17f） | SwiftUI / `@MainActor` |
@@ -73,7 +75,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 ならない。アプリがそれらを使うのは、自分の *View* 層からだけにする。module の名前は、その主な公開型の名前と変える
 （module は `ThemeKit`、型は `ThemedTextField` — `Module.Module` の衝突を避ける）。公開の SwiftUI の front は
 **`ThemeKitUI`** である（SwiftUI ネイティブの widget。残っている `NSViewRepresentable` は、床 1 の field の host —
-`ThemedTextFieldView` と、その採用の継ぎ目 `FieldHostProxy` — と、床 2 の `PopupAnchorProxy` だけ）。アプリは
+`ThemedTextFieldView` と採用の継ぎ目 `FieldHostProxy` — と、床 2 の `PopupAnchorProxy`・`BackdropMaterial` だけ）。アプリは
 *それ*を自分の View 層から使う。変わらない方針: AppKit を、どうしても要る床 3 個に閉じ込める（IME の field editor の
 コア + nonactivating panel の窓の殻 + 選択可能なリッチテキスト/markdown の描画コア）。これは
 **widget 層では 2026-08-02 に完了した**。その状態はラチェットが保っている（**AppKit 使用可ポリシー** を見る）。
@@ -111,14 +113,14 @@ widget が sill に入るのは、そうしなければ 2 つ以上のアプリ�
 ウィジェット層は **SwiftUI が既定**（`ThemeKitUI` が本物の SwiftUI 部品ライブラリ）。**AppKit は原則禁止** — 許可されるのは SwiftUI で本質的に不可能な次の **3点だけ**で、それ以外で AppKit が要ると感じたら「SwiftUI では不可能」として必ず**相談**する（勝手に AppKit を広げない）。許可される3点:
 
 1. **IME（日本語入力）の根幹** — `NSTextField` の field editor（変換中=marked text の検知＋変換確定前の Enter/Esc/↑↓ の出し分け）。AppKit は**編集コアだけ**・枠/ラベル/アイコン/配色/エラーは SwiftUI。
-2. **「前面/フォーカスを奪わず浮く窓」＋「親窓からはみ出す popup」** — `.nonactivatingPanel`。AppKit は**窓の殻だけ**・中身は `NSHostingView` 経由で全て SwiftUI。
+2. **「前面/フォーカスを奪わず浮く窓」＋「親窓からはみ出す popup」** — `.nonactivatingPanel`。AppKit は**窓の殻だけ**・中身は `NSHostingView` 経由で全て SwiftUI。窓の後ろをぼかす背景（`NSVisualEffectView`）は殻の一部で、`ThemedBackdropView` を通してだけ使う。
 3. **選択可能なリッチテキスト描画（markdown 等）** — 連続選択/コピー ＋ inline-code の角丸ピル（`NSLayoutManager.fillBackgroundRectArray`）＋ `NSTextTable` の本物の表/コードブロック/blockquote 罫線。SwiftUI の `Text`/`textRenderer` は `.textSelection` と**排他**で両立不可（2026-06-30 prism で実証）。AppKit は **NSTextView 描画コアだけ**・配色/フォント/位置/データは sill role、窓殻は #17i WindowShell。
 
 それ以外はすべて SwiftUI:
 
 - ドット絵 = `Image(…).interpolation(.none)`（`NSViewRepresentable` blitter にしない）
 - 粒子グロー = SwiftUI `Canvas` の `.addFilter(.shadow)`（`NSShadow`/`NSViewRepresentable` にしない・fidelity 問題なら**要相談**）
-- blur/vibrancy = SwiftUI `Material`（`.ultraThinMaterial` 等。`NSVisualEffectView` は特定 material が出せない時のみ・**要相談**）
+- blur = SwiftUI `Material`（`.ultraThinMaterial` 等）。`Material` に無い AppKit の material（`.menu`・`.hudWindow` 等）は、palette の `vibrancyMaterial` に入れて `ThemedBackdropView`（床2）に描かせる。`NSVisualEffectView` をほかの場所に作るのは**要相談**
 - GFM 表 = 単体表示なら SwiftUI `LazyVGrid`。ただし**選択可能な markdown 本文内の表**は floor #3 の `NSTextTable`（連続選択のため本文ごと NSTextView・2026-06-30 更新。旧「薄 NSTextView backend は不可」を上書き）
 
 この3点を超えて AppKit を足したくなったら必ず**要相談**。帰結: `ThemeKitUI` に残る AppKit は**床3個**（IME 編集コア＋窓の殻＋選択可能リッチテキスト描画）だけ。設計の全文＝[`docs/ROADMAP.md`](docs/ROADMAP.md) #16.5/#17。
@@ -127,9 +129,9 @@ widget が sill に入るのは、そうしなければ 2 つ以上のアプリ�
 `appkit-floor` job）。allow-list を**集合として等価比較**するので双方向のラチェット:
 未登録の AppKit 構造が増えても落ち、コードが消えた stale entry が残っていても落ちる
 （＝移行 PR は自分の行を消すことになり、リストは縮む一方）。**床外しは 2026-08-02 に
-完了** — allow-list は床の 3 行だけ（床1 `ThemedTextFieldView`＋同ファイルの
-`FieldHostProxy` 採用継ぎ目・床2 plumbing `PopupAnchorProxy`・床3
-`MarkdownTextView`）。**green の意味を誤読しないこと** —— 「負債が増えなかった」の
+完了** — allow-list は床の 4 行だけ（床1 `ThemedTextFieldView`＋同ファイルの
+`FieldHostProxy` 採用継ぎ目・床2 plumbing `PopupAnchorProxy`・床2 の背景
+`BackdropMaterial`・床3 `MarkdownTextView`）。**green の意味を誤読しないこと** —— 「負債が増えなかった」の
 意味は変わらず、ここから DEBT が 1 でも数えられたらそれ自体が退行。
 
 ## アイコン（SVG、v1.8.0 から）

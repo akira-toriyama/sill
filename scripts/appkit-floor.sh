@@ -13,7 +13,8 @@
 #            colours and error state are SwiftUI.
 #   floor 2  A window that floats without stealing focus, and a popup that
 #            escapes its parent window — `.nonactivatingPanel`. The window
-#            SHELL only; the contents go through NSHostingView and are SwiftUI.
+#            SHELL only, its behind-window blur included (NSVisualEffectView);
+#            the contents go through NSHostingView and are SwiftUI.
 #   floor 3  Selectable rich text (markdown) — continuous selection + copy,
 #            the rounded inline-code pill (NSLayoutManager
 #            fillBackgroundRectArray), and real NSTextTable tables/code
@@ -35,10 +36,11 @@
 #
 # READ THIS BEFORE TRUSTING A GREEN RUN: green means the debt did not GROW.
 # Since 2026-08-02 the two readings coincide: every DEBT entry has been booked
-# out and the three lines below are all permanent floors — the IME field editor
-# (whose file also carries the FieldHostProxy adoption seam), the markdown draw
-# core, and the popup anchor proxy (floor-2 plumbing, ruled 2026-08-02). A new
-# entry showing up here means the debt era is starting again — 要相談 first.
+# out and every line below is a permanent floor — the IME field editor (whose
+# file also carries the FieldHostProxy adoption seam), the markdown draw core,
+# the popup anchor proxy (floor-2 plumbing, ruled 2026-08-02), and the shell's
+# blurred background (floor 2, ruled 2026-12-15). A new entry showing up here
+# means the debt era is starting again — 要相談 first.
 #
 # Usage: scripts/appkit-floor.sh [--list]
 # Exit:  0 = matches the allow-list · 1 = drifted · 2 = the gate could not run.
@@ -52,6 +54,7 @@ cd "$(dirname "$0")/.."
 # WHICH floor justifies an entry, or that it is debt awaiting migration.
 read -r -d '' ALLOWED <<'EOF' || true
 MarkdownKitUI/MarkdownTextView.swift:NSViewRepresentable        # floor 3 — the selectable rich-text draw core
+ThemeKitUI/BackdropMaterial.swift:NSViewRepresentable           # floor 2 — the shell's behind-window blur, reached through ThemedBackdropView (permanent, ruled 2026-12-15)
 ThemeKitUI/PopupAnchor.swift:NSViewRepresentable                # floor 2 plumbing — the ONE anchor proxy popups present(from:) (permanent, ruled 2026-08-02)
 ThemeKitUI/ThemedTextFieldView.swift:NSViewRepresentable        # floor 1 — the IME field-editor core + the FieldHostProxy adoption seam (glossary §6)
 EOF
@@ -124,7 +127,7 @@ if [[ -n "$new" ]]; then
     cat >&2 <<'EOF'
 
   AppKit is permitted ONLY for: (1) the IME field-editor core, (2) the
-  nonactivating-panel window shell, (3) the selectable rich-text draw core.
+  nonactivating-panel window shell and its blur, (3) the selectable rich-text draw core.
   Build it in SwiftUI, or — if you believe SwiftUI genuinely cannot do it —
   ASK THE USER FIRST (要相談). Do not widen the floors unilaterally.
 

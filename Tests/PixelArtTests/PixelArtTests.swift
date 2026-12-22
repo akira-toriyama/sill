@@ -1,9 +1,8 @@
 // PixelArt — unit tests. These run in CI ONLY (the maintainer's machine is
 // CommandLineTools-only; `import XCTest` needs full Xcode). Pure logic, so the
 // coverage is exhaustive: the sprite flattener (palette mapping, transparent
-// sentinel, row-major order, ragged rows), the Pac-Man circle-minus-mouth wedge
-// (circle bound, mouth removal, mouth-grows-with-phase), the stable per-cell
-// hash (determinism, range, negative-safe, distribution), and the size knob.
+// sentinel, row-major order, ragged rows) and the Pac-Man circle-minus-mouth
+// wedge (circle bound, mouth removal, mouth-grows-with-phase).
 //
 // `cells()` / `pacManCells` return LABELLED TUPLE arrays — tuples are NOT
 // Equatable, so equality is asserted on a projected `[String]` form (never an
@@ -147,73 +146,5 @@ final class ChompMouthAnimTests: XCTestCase {
 
     func testRateIsFiveHz() {
         XCTAssertEqual(chompMouthHz, 5)
-    }
-}
-
-final class PositionHashTests: XCTestCase {
-    func testDeterministic() {
-        XCTAssertEqual(positionHash01(x: 7, y: 9), positionHash01(x: 7, y: 9))
-        XCTAssertEqual(positionHash01(x: -2, y: 13), positionHash01(x: -2, y: 13))
-    }
-
-    func testRange() {
-        for x in 0..<40 {
-            for y in 0..<40 {
-                let h = positionHash01(x: x, y: y)
-                XCTAssertGreaterThanOrEqual(h, 0)
-                XCTAssertLessThan(h, 1)
-            }
-        }
-    }
-
-    func testNegativeCoordinatesDoNotTrap() {
-        // `bitPattern` keeps the hash total — a plain `UInt64(negativeInt)` would
-        // trap. This test would CRASH without that guard.
-        let h = positionHash01(x: -3, y: -100)
-        XCTAssertGreaterThanOrEqual(h, 0)
-        XCTAssertLessThan(h, 1)
-    }
-
-    func testReasonablyDistributed() {
-        // Over a 32×32 grid, no decile bin is empty (a cheap spread sanity check).
-        var bins = [Int](repeating: 0, count: 10)
-        for x in 0..<32 {
-            for y in 0..<32 {
-                bins[min(9, Int(positionHash01(x: x, y: y) * 10))] += 1
-            }
-        }
-        XCTAssertFalse(bins.contains(0), "an empty decile means a degenerate hash: \(bins)")
-    }
-}
-
-final class ScaleTierTests: XCTestCase {
-    func testMultipliers() {
-        XCTAssertEqual(ScaleTier.s.multiplier, 2)
-        XCTAssertEqual(ScaleTier.m.multiplier, 3)
-        XCTAssertEqual(ScaleTier.l.multiplier, 4.5)
-    }
-
-    func testAllCases() {
-        XCTAssertEqual(ScaleTier.allCases, [.s, .m, .l])
-    }
-
-    // MARK: - Bonus pool (#12 Ph5)
-
-    func testChompBonusPoolIsTheArcadeLadder() {
-        XCTAssertEqual(chompBonusPool, [100, 200, 300, 500, 700, 1000, 2000, 5000])
-    }
-
-    func testBonusValueIsStableAndInPool() {
-        let v = bonusValue(x: 3, y: 7)
-        XCTAssertTrue(chompBonusPool.contains(v))
-        XCTAssertEqual(v, bonusValue(x: 3, y: 7))                 // deterministic
-    }
-
-    func testBonusValueVariesByCell() {
-        // Decorrelated from the <0.08 selection band (swapped-coord hash), so
-        // neighbouring bonuses are not all 100 — at least two distinct values
-        // appear across a small spread of cells.
-        let vals = Set((0..<16).map { bonusValue(x: $0 * 13, y: $0 * 7 + 1) })
-        XCTAssertGreaterThan(vals.count, 1)
     }
 }
