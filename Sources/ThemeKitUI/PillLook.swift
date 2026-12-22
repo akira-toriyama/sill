@@ -77,21 +77,19 @@ struct PillLook {
         error = Color(nsColor: palette.error)
         restingSurface = Color(nsColor: palette.background ?? .windowBackgroundColor)
             .opacity(max(0, min(1, surfaceAlpha ?? 1)))
-        let body = palette.uiFont(.body)
-        let base = style.fontSize.map { palette.uiFont($0) } ?? body
-        labelFont = Font(base as CTFont).weight(.semibold)
-        badgeFont = Font(palette.uiFont(.caption) as CTFont).weight(.semibold)
-        // The font `labelFont` really draws with: SwiftUI's `weight` turns the
-        // menu font into the semibold system font and leaves a rounded one
-        // regular (measured on macOS 26.7.3; `testFrameMatchesTheViewsOwnSize`).
-        switch palette.font {
-        case .rounded: measuringFont = base
-        case .menu:    measuringFont = .systemFont(ofSize: base.pointSize, weight: .semibold)
-        case .mono, .system: measuringFont = palette.uiFont(base.pointSize, .semibold)
-        }
+        measuringFont = Self.semibold(palette, style.fontSize ?? palette.uiFont(.body).pointSize)
+        labelFont = Font(measuringFont as CTFont)
+        badgeFont = Font(Self.semibold(palette, palette.uiFont(.caption).pointSize) as CTFont)
         labelBoxHeight = style.fitsFontBox ? measuringFont.boundingRectForFont.height.rounded(.up) : nil
         self.style = style
         rimWidth = max(0, style.rimWidth)
+    }
+
+    /// The theme's font in semibold. Not SwiftUI's `Font.weight`, which leaves a
+    /// monospaced or a rounded `CTFont` regular (measured on macOS 26.7.3). The menu
+    /// font has no weights, so it becomes the system font.
+    private static func semibold(_ palette: ResolvedPalette, _ size: CGFloat) -> NSFont {
+        palette.font == .menu ? .systemFont(ofSize: size, weight: .semibold) : palette.uiFont(size, .semibold)
     }
 
     // MARK: Fill
@@ -198,9 +196,10 @@ struct PillLook {
 
     // MARK: Shadow
 
-    /// The drop shadow under the pill, in the values SwiftUI's `shadow` takes.
+    /// The drop shadow under the pill, in the values SwiftUI's `shadow` takes: its
+    /// y points down, and that of `palette.shadow` up.
     var shadow: (color: Color, radius: CGFloat, y: CGFloat) {
         let s = palette.shadow(.dp2)
-        return (.black.opacity(Double(s.opacity)), s.radius, s.offsetY)
+        return (.black.opacity(Double(s.opacity)), s.radius, -s.offsetY)
     }
 }
