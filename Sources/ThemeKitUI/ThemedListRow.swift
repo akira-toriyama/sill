@@ -234,6 +234,11 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             }
             .padding(.leading, metrics.leadingInset + indentWidth)
             .padding(.trailing, metrics.trailingInset)
+            // One heading, named by the title. SwiftUI's own pick is the header's
+            // first element, and a leading glyph or caret has no name.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(subtitle.map { "\(item.primary), \($0)" } ?? item.primary)
+            .accessibilityAddTraits(.isHeader)
         case .row:
             HStack(spacing: 0) {
                 Color.clear.frame(width: metrics.leadingInset + indentWidth)
