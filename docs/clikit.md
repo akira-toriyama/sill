@@ -97,6 +97,7 @@ it. Each wording below is pinned in `DispatchTests.testUsageErrorLines`:
 
 ```
 chord: '--validate' needs a domain before it: `chord config --validate`. See `chord --help`.
+chord: unknown flag '--valdate' (did you mean `chord config --validate`?). Domains: config daemon query. See `chord --help`.
 chord: unknown domain 'confg' (did you mean 'config'?). Domains: config daemon query. See `chord --help`.
 chord: unknown flag '--valdate' for `chord config` (did you mean '--validate'?). See `chord config --help`.
 chord: '--reload' is given twice. See `chord daemon --help`.
@@ -212,7 +213,8 @@ verb posts to the daemon, and each handler's own output. Talking to the daemon
 
 ## Moving an app to v11
 
-v11 lists exit 3 from a declaration.
+v11 lists exit 3 from a declaration, and gives a flag that no domain knows its own
+error.
 
 1. Add `needsDaemon: true` to each command that exits 3 when no daemon runs.
    Without it, the app's help does not list 3.
@@ -226,6 +228,9 @@ v11 lists exit 3 from a declaration.
 
    wand gives 3 a text of its own, so the assertion in `dispatch` does not find a
    missing declaration there: check `wand --help` for `daemon precondition`.
+2. Update each test that expects `needs a domain before it` for a flag no domain
+   knows. The line is `unknown flag '--foo'`, and the error is
+   `UsageError.unknownFlag`, whose `domain` is optional and nil there.
 
 ## Moving an app to v10
 

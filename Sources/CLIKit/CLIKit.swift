@@ -36,10 +36,11 @@
 //   4. A flag given twice is `duplicateFlag` — never "last one wins".
 //   5. `--help` / `-h` after a domain is that domain's help. At the top level,
 //      `--help` / `-h` and `--version` / `-V` must stand alone.
-//   6. A flag before any domain is `flagBeforeDomain`; its message names the
-//      domains that know the flag. An unknown domain is `unknownDomain`, with
-//      the nearest domain name as a hint; an unknown flag is `unknownFlag`, with
-//      the nearest flag of that domain as a hint.
+//   6. A flag before any domain is `flagBeforeDomain` when a domain knows it;
+//      its message names those domains. An unknown domain is `unknownDomain`,
+//      with the nearest domain name as a hint; an unknown flag is `unknownFlag`,
+//      with the nearest flag of that domain as a hint — or, before any domain,
+//      the nearest flag of the whole tool, spelled as the command it belongs to.
 //   7. ARITY-DRIVEN VALUES (the D0 rule): a flag consumes the values its
 //      `Arity` declares, VERBATIM — a negative number (`--at -100 50`), a
 //      `-`-leading word, the empty string, even `--`. A `-`-leading token is

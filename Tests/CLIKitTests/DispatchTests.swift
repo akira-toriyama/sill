@@ -96,8 +96,15 @@ final class DispatchTests: XCTestCase {
         usage(["--show"], c,
               "chord: '--show' needs a domain before it: `chord config --show` or `chord daemon --show`. "
                 + "See `chord --help`.")
-        usage(["--bogus"], c,
-              "chord: '--bogus' needs a domain before it: `chord <domain> --bogus`. "
+        usage(["--bogus"], c, "chord: unknown flag '--bogus'. Domains: config daemon query. See `chord --help`.")
+        usage(["--valdate"], c,
+              "chord: unknown flag '--valdate' (did you mean `chord config --validate`?). "
+                + "Domains: config daemon query. See `chord --help`.")
+        usage(["--sho"], c,
+              "chord: unknown flag '--sho' (did you mean `chord config --show` or `chord daemon --show`?). "
+                + "Domains: config daemon query. See `chord --help`.")
+        usage(["--versoin"], c,
+              "chord: unknown flag '--versoin' (did you mean `chord --version`?). "
                 + "Domains: config daemon query. See `chord --help`.")
         usage(["confg"], c,
               "chord: unknown domain 'confg' (did you mean 'config'?). Domains: config daemon query. "
