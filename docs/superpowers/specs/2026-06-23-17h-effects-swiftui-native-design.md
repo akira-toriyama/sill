@@ -88,7 +88,7 @@
 3. **PixelSpriteView** native 化（Image-none）。
 4. **ParticleBurstView** native 化（Canvas+shadow）。
 5. **LinePetsView** native 化（Canvas+回転スプライト）。
-8. `EffectClock.swift` 削除＋prism ビルド確認（無改修で通るはず）。
+6. `EffectClock.swift` 削除＋prism ビルド確認（無改修で通るはず）。
 各ステップ後に `swift build` 緑を確認。タスク毎に spec 整合＋品質レビュー。
 
 ## 6. 検証・リスク
