@@ -1,338 +1,223 @@
-import XCTest
 import Toml
+import XCTest
 @testable import ConfigSchema
 
-/// Exercises `SchemaDescriptor.validate` (issue #155): the generic runtime
-/// validator runs the SAME structural + cross-field rules the emitter lowers to
-/// Draft-07, over a decoded `Toml.parse` document. One fixture descriptor (a
-/// binding-like array-of-tables + open maps + a table section) is validated
-/// against hand-written valid / invalid TOML so a rule regression surfaces here.
-///
-/// The contract under test: "editor green" (taplo vs the emitted schema) and
-/// "loader accepts it" (this validator) cannot diverge — both read the descriptor.
 final class ValidatorTests: XCTestCase {
 
-    // MARK: - Fixture (mirrors SchemaDescriptorTests' shape, tuned for validation)
+    private struct Root {
+        var aliases: [String: String] = [:]
+        var ids: [String: Int] = [:]
+        var words: [String: [String]] = [:]
+        var desktops: [String: Row] = [:]
+        var rows: [Row] = []
+    }
+    private struct Row { var vars: [String: Int] = [:]; var inner: [Row] = [] }
 
-    private func bindingShape() -> ObjectShape {
-        ObjectShape(
+    private func spec() -> ConfigSchema.Spec<Root> {
+        let inner = ConfigSchema.Table<Row>(fields: [.schemaOnly("id").required()])
+        let row = ConfigSchema.Table<Row>(
+            rules: [
+                .anyOfRequired(["keys", "noop", "set-var"]),
+                .dependency(key: "set-value", needs: "set-var"),
+                .forbidsTogether(["hold", "hold-timeout"]),
+                .oneOfRequired(["input", "inputs"]),
+            ],
             fields: [
-                SchemaField("name", .string, doc: "Display name."),
-                SchemaField("input", .string, doc: "Trigger."),
-                SchemaField("action-keys", .stringOrStringArray, doc: "Keystroke(s)."),
-                SchemaField("action-noop", .constTrue, doc: "Consume."),
-                SchemaField("action-set-var", .string, doc: "Set a variable."),
-                SchemaField("action-set-value", .integer, doc: "Value.", defaultInt: 1),
-                SchemaField("repeat", .string, doc: "Repeat handling.",
-                            enumDomain: ["fire-each", "ignore", "passthrough"]),
-                SchemaField("hold-while", .string, doc: "Modifier mask."),
-                SchemaField("hold-while-timeout", .integer,
-                            doc: "Inactivity timeout.", exclusiveMinimum: 0),
-                SchemaField("when-vars", .intMap, doc: "AND gate."),
+                .schemaOnly("input"), .schemaOnly("inputs", .stringArray(item: nil)),
+                .schemaOnly("keys", .stringOrStringArray), .schemaOnly("noop", .constTrue),
+                .schemaOnly("set-var"), .schemaOnly("set-value", .scalar(.integer)),
+                .schemaOnly("repeat", domain: ["each", "ignore"]),
+                .schemaOnly("hold"), .schemaOnly("hold-timeout", .scalar(.integer), above: 0),
+                .rejected("fallback", "is gone. Move the row to [[focused]]."),
             ],
-            required: ["input"],
-            exclusions: [
-                .anyOfRequired(["action-keys", "action-set-var", "action-noop"]),
-                .dependency(key: "action-set-value", needs: "action-set-var"),
-                .forbidsTogether(["hold-while", "hold-while-timeout"]),
-            ],
-            nested: [NestedTable(key: "per-app", item: perAppShape(), nonEmpty: true)],
-            doc: "A binding.")
-    }
-
-    private func perAppShape() -> ObjectShape {
-        ObjectShape(
-            fields: [SchemaField("bundle-id", .string, doc: "App id.")],
-            required: ["bundle-id"], doc: "Per-app override.")
-    }
-
-    private func fallbackShape() -> ObjectShape {
-        ObjectShape(
-            fields: [
-                SchemaField("input", .string, doc: "Trigger."),
-                SchemaField("inputs", .stringArray, doc: "Triggers."),
-                SchemaField("action-keys", .stringOrStringArray, doc: "Keystroke(s)."),
-            ],
-            exclusions: [.oneOfRequired(["input", "inputs"])],
-            doc: "Fallback.")
-    }
-
-    private func descriptor() -> SchemaDescriptor {
-        SchemaDescriptor(title: "demo", sections: [
-            SchemaSection("options", .table(ObjectShape(fields: [
-                SchemaField("verbose", .boolean, doc: "Chatty.", defaultBool: false),
-                SchemaField("scale", .number, doc: "Float.", minimum: 0.1, maximum: 30),
-            ], doc: "Options.")), doc: "Options."),
-            SchemaSection("v-key-aliases",
-                .openIntMap(valueDoc: "1–255.", min: 1, max: 255), doc: "vkeys."),
-            SchemaSection("action-aliases",
-                .openStringMap(valueDoc: "Shell body."), doc: "aliases."),
-            SchemaSection("bindings", .arrayOfTables(bindingShape()), doc: "Bindings."),
-            SchemaSection("fallbacks", .arrayOfTables(fallbackShape()), doc: "Fallbacks."),
+            sections: [
+                .rows("inner", \.inner, seed: Row(), nonEmpty: true, row: inner),
+                .map("vars", \.vars, nonEmpty: true, entry: .int("<name>", \.self)),
+            ])
+        return ConfigSchema.Spec(title: "t", sections: [
+            .init("", fields: [.schemaOnly("view", domain: ["tree", "grid"])]),
+            .init("options", rules: [.dependency(key: "scale", needs: "verbose")], fields: [
+                .schemaOnly("verbose", .scalar(.boolean)),
+                .schemaOnly("scale", .scalar(.number), min: 0, max: 1),
+                .schemaOnly("open", .scalar(.number)),
+                .schemaOnly("pets", .stringArray(item: ["chomp", "ghost"])),
+            ]),
+            .init("options.sub", fields: [.schemaOnly("on", .scalar(.boolean))]),
+            .map("aliases", \.aliases, entry: .string("<name>", \.self)),
+            .map("ids", \.ids, entry: .int("<name>", \.self, min: 1, max: 255)),
+            .map("words", \.words, keyPattern: "^[a-z]+$", entry: .strings("<word>", \.self)),
+            .tables("desktop", \.desktops, seed: Row(), keyPattern: "^0*[1-9][0-9]*$",
+                    table: .init(fields: [.schemaOnly("type", domain: ["a", "b"])])),
+            .rows("rows", \.rows, seed: Row(), row: row),
         ])
     }
 
-    private func validate(_ toml: String) throws -> [ValidationError] {
-        descriptor().validate(try Toml.parse(toml))
+    private func messages(_ toml: String) throws -> [String] {
+        spec().validate(try Toml.parse(toml)).map(\.message)
     }
 
-    private func rules(_ errors: [ValidationError]) -> [ValidationError.Rule] {
-        errors.map(\.rule)
-    }
-
-    func testFullyValidDocumentHasNoErrors() throws {
-        let errs = try validate("""
+    func testAValidFileHasNoErrors() throws {
+        XCTAssertEqual(try messages("""
+        view = "grid"
         [options]
         verbose = true
-        scale = 1.5
-
-        [v-key-aliases]
-        hyper = 42
-
-        [action-aliases]
+        scale = 1
+        pets = ["ghost"]
+        [options.sub]
+        on = false
+        [aliases]
         focus = "open -a Foo"
-
-        [[bindings]]
-        name = "copy"
-        input = "cmd - c"
-        action-keys = ["cmd - a", "cmd - c"]
-
-        [[bindings]]
-        input = "cmd - m"
-        action-set-var = "mode"
-        action-set-value = 2
-        when-vars = { a = 1, b = 2 }
-
-          [[bindings.per-app]]
-          bundle-id = "com.foo"
-
-        [[fallbacks]]
-        input = "*"
-        action-keys = "cmd - z"
-        """)
-        XCTAssertEqual(errs, [], "a fully valid document validates clean: \(errs.map(\.message))")
+        [ids]
+        hyper = 42
+        [words]
+        close = ["shut"]
+        [desktop.01]
+        type = "a"
+        [desktop.10]
+        [[rows]]
+        input = "c"
+        keys = ["a", "c"]
+        [[rows.inner]]
+        id = "com.foo"
+        [[rows]]
+        inputs = ["m"]
+        set-var = "mode"
+        set-value = 2
+        vars = { a = 1, b = 2 }
+        """), [])
     }
 
-    // MARK: - Structural: unknown-key / required / type
-
-    func testUnknownKeyFlagged() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-keys = "cmd - v"
-        actoin-keys = "typo"
-        """)
-        XCTAssertTrue(errs.contains { if case .unknownKey(let k) = $0.rule { return k == "actoin-keys" }; return false },
-                      "a typo'd key is an unknownKey: \(errs.map(\.message))")
-    }
-
-    func testRequiredKeyMissing() throws {
-        let errs = try validate("""
-        [[bindings]]
-        action-keys = "cmd - v"
-        """)
-        XCTAssertTrue(errs.contains { if case .requiredMissing(let k) = $0.rule { return k == "input" }; return false })
-    }
-
-    func testTypeMismatchIntegerFieldGivenString() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-set-var = "m"
-        action-set-value = "two"
-        """)
-        XCTAssertTrue(errs.contains { if case .typeMismatch(let k, _) = $0.rule { return k == "action-set-value" }; return false })
-    }
-
-    func testStringArrayWithNonStringElement() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-keys = ["cmd - a", 42]
-        """)
-        XCTAssertTrue(errs.contains { if case .typeMismatch = $0.rule { return true }; return false },
-                      "a non-string array element is a type mismatch")
-    }
-
-    func testEnumViolation() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-keys = "cmd - v"
-        repeat = "sometimes"
-        """)
-        XCTAssertTrue(errs.contains { if case .notInEnum(let k, let v, _) = $0.rule { return k == "repeat" && v == "sometimes" }; return false })
-    }
-
-    func testExclusiveMinimumViolation() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-keys = "cmd - v"
-        hold-while-timeout = 0
-        """)
-        XCTAssertTrue(errs.contains { if case .outOfRange(let k, _) = $0.rule { return k == "hold-while-timeout" }; return false })
-    }
-
-    func testNumberInclusiveBoundsViolation() throws {
-        let errs = try validate("""
+    /// The emitted root refuses both, and so must the loader.
+    func testUnknownTopLevelNamesAreReported() throws {
+        XCTAssertEqual(try messages("""
+        vew = "tree"
+        view = "list"
+        [nope]
+        x = 1
+        [[nopes]]
         [options]
-        scale = 99.0
-        """)
-        XCTAssertTrue(errs.contains { if case .outOfRange(let k, _) = $0.rule { return k == "scale" }; return false })
+        verbos = true
+        [options.sbu]
+        on = true
+        """), [
+            "nope: unknown table 'nope'",
+            "nopes: unknown table 'nopes'",
+            "vew: unknown key 'vew'",
+            "view: 'list' not in [tree, grid]",
+            "options.sbu: unknown table 'sbu'",
+            "options.verbos: unknown key 'verbos'",
+        ])
     }
 
-    func testConstTrueRejectsFalse() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-noop = false
-        """)
-        XCTAssertTrue(errs.contains { if case .notInEnum(let k, _, _) = $0.rule { return k == "action-noop" }; return false },
-                      "constTrue field set to false is rejected")
+    func testRequiredAtTheTopLevel() throws {
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
+            .init("", fields: [.schemaOnly("name").required()]),
+            .init("battery", required: true, fields: []),
+        ])
+        XCTAssertEqual(spec.validate([:]).map(\.message),
+                       ["required key 'name' is missing", "required key 'battery' is missing"])
     }
 
-    func testAnyOfRequiredViolation() throws {
-        // input present but NO action-* → anyOfRequired fails.
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        """)
-        XCTAssertTrue(errs.contains { if case .anyOfRequired = $0.rule { return true }; return false })
+    func testTypes() throws {
+        XCTAssertEqual(try messages("""
+        aliases = 1
+        rows = "x"
+        desktop = { 1 = 2 }
+        [options]
+        verbose = "yes"
+        scale = "big"
+        pets = "ghost"
+        sub = 3
+        [words]
+        close = "shut"
+        open = ["a", 3]
+        """), [
+            "aliases: expected table",
+            "desktop.1: expected table",
+            "options.verbose: expected boolean",
+            "options.scale: expected number",
+            "options.pets: expected array of strings",
+            "options.sub: expected table",
+            "rows: expected array of tables",
+            "words.close: expected array of strings",
+            "words.open[1]: expected string",
+        ])
+        XCTAssertEqual(try messages("[aliases]\na = 1\n[ids]\nb = 1.5"),
+                       ["aliases.a: expected string", "ids.b: expected integer"])
     }
 
-    func testDependencyViolation() throws {
-        // action-set-value without action-set-var.
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-keys = "cmd - v"
-        action-set-value = 3
-        """)
-        XCTAssertTrue(errs.contains { if case .dependency(let k, let n) = $0.rule { return k == "action-set-value" && n == "action-set-var" }; return false })
-    }
-
-    func testForbidsTogetherViolation() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-set-var = "m"
-        hold-while = "cmd"
-        hold-while-timeout = 800
-        """)
-        XCTAssertTrue(errs.contains { if case .forbidsTogether = $0.rule { return true }; return false })
-    }
-
-    func testOneOfRequiredViolation() throws {
-        // fallbacks: both input and inputs → oneOf fails (count 2).
-        let errs = try validate("""
-        [[fallbacks]]
-        input = "a"
-        inputs = ["b", "c"]
-        action-keys = "cmd - z"
-        """)
-        XCTAssertTrue(errs.contains { if case .oneOfRequired(_, let n) = $0.rule { return n == 2 }; return false })
-    }
-
-    func testNestedPerAppRequiredFieldMissing() throws {
-        let errs = try validate("""
-        [[bindings]]
-        input = "cmd - c"
-        action-keys = "cmd - v"
-
-          [[bindings.per-app]]
-          # bundle-id missing
-          name = "x"
-        """)
-        XCTAssertTrue(errs.contains {
-            if case .requiredMissing(let k) = $0.rule { return k == "bundle-id" }; return false
-        }, "a missing required key inside a nested table is reported")
-        // path includes the array index of the per-app row.
-        XCTAssertTrue(errs.contains { $0.pathString.contains("per-app") })
-    }
-
-    func testNonEmptyNestedTableEmptyIsFlagged() throws {
-        // per-app declared but empty (no [[bindings.per-app]] rows) — represent
-        // as an explicit empty array-of-tables.
-        let doc: [String: Toml.Value] = [
-            "bindings": .arrayOfTables([
-                Toml.Row(fields: [
-                    "input": .string("cmd - c"),
-                    "action-keys": .string("cmd - v"),
-                    "per-app": .arrayOfTables([]),
-                ]),
-            ]),
-        ]
-        let errs = descriptor().validate(doc)
-        XCTAssertTrue(errs.contains { if case .emptyArrayOfTables(let k) = $0.rule { return k == "per-app" }; return false })
-    }
-
-    func testOpenIntMapOutOfRange() throws {
-        let errs = try validate("""
-        [v-key-aliases]
+    func testRanges() throws {
+        XCTAssertEqual(try messages("""
+        [options]
+        verbose = true
+        scale = 1e300
+        [ids]
+        big = 999
         ok = 200
-        bad = 999
-        """)
-        XCTAssertTrue(errs.contains { if case .outOfRange = $0.rule { return true }; return false })
-        XCTAssertFalse(errs.contains { $0.pathString.contains("ok") }, "the in-range entry is clean")
-    }
-
-    func testOpenStringMapNonStringValue() throws {
-        let errs = try validate("""
-        [action-aliases]
-        focus = 42
-        """)
-        XCTAssertTrue(errs.contains { if case .typeMismatch = $0.rule { return true }; return false })
-    }
-
-    func testSectionWrongShapeFlagged() throws {
-        // `bindings` is an array-of-tables; giving it a plain table is a mismatch.
-        let errs = try validate("""
-        [bindings]
-        input = "x"
-        """)
-        XCTAssertTrue(errs.contains { if case .typeMismatch = $0.rule { return true }; return false })
-    }
-
-    func testPermissiveObjectSkipsUnknownKey() {
-        let permissive = SchemaDescriptor(title: "p", sections: [
-            SchemaSection("custom", .table(ObjectShape(
-                fields: [SchemaField("known", .string, doc: "")],
-                permissive: true)), doc: "dynamic"),
-        ])
-        let doc: [String: Toml.Value] = [
-            "custom": .table(["known": .string("a"), "whatever": .string("b")]),
-        ]
-        XCTAssertEqual(permissive.validate(doc), [], "a permissive object accepts arbitrary keys")
-    }
-
-    /// `nan` compares false to both bounds, and an `inf` with no bound on its side
-    /// passes them, so the range check reports neither. An out-of-range number that
-    /// does not fit an `Int` must not trap while its message is built.
-    func testExtremeNumbersAreReported() throws {
-        let d = SchemaDescriptor(title: "n", sections: [
-            SchemaSection("s", .table(ObjectShape(fields: [
-                SchemaField("bounded", .number, doc: "", minimum: 0, maximum: 1),
-                SchemaField("open", .number, doc: ""),
-            ])), doc: ""),
-        ])
-        XCTAssertEqual(d.validate(try Toml.parse("[s]\nbounded = 0.5\nopen = 1e300")), [])
+        """), ["ids.big: must be ≤ 255 (got 999)",
+               "options.scale: must be ≤ 1 (got 1e+300)"])
         for value in ["nan", "inf", "-inf"] {
-            let errs = d.validate(try Toml.parse("[s]\nbounded = \(value)\nopen = \(value)"))
-            XCTAssertEqual(Set(errs.map(\.pathString)), ["s.bounded", "s.open"], value)
+            let errors = try messages("[options]\nverbose = true\nscale = \(value)\nopen = \(value)")
+            XCTAssertEqual(errors.count, 2, value)
         }
-        XCTAssertEqual(d.validate(try Toml.parse("[s]\nbounded = 1e300")).map(\.message),
-                       ["s.bounded: must be ≤ 1 (got 1e+300)"], "too large for an Int")
     }
 
-    func testValidatorReportsAllViolationsNotJustFirst() throws {
-        let errs = try validate("""
-        [[bindings]]
-        repeat = "nope"
-        actoin = "typo"
-        """)
-        // input missing (required) + anyOfRequired + repeat enum + unknown key.
-        XCTAssertGreaterThanOrEqual(errs.count, 3,
-            "validator accumulates every violation: \(errs.map(\.message))")
+    func testRowRules() throws {
+        func check(_ row: String, _ want: String..., line: UInt = #line) throws {
+            XCTAssertEqual(try messages("[[rows]]\n\(row)"), want, line: line)
+        }
+        let base = "input = \"c\"\nkeys = \"v\"\n"
+        try check("input = \"c\"", "rows[0]: at least one of [keys, noop, set-var] is required")
+        try check("keys = \"v\"", "rows[0]: exactly one of [input, inputs] is required (found 0)")
+        try check(base + "inputs = []", "rows[0]: exactly one of [input, inputs] is required (found 2)")
+        try check(base + "set-value = 3", "rows[0]: 'set-value' requires 'set-var'")
+        try check(base + "hold = \"cmd\"\nhold-timeout = 800",
+                  "rows[0]: [hold, hold-timeout] cannot be set together")
+        try check(base + "hold-timeout = 0", "rows[0].hold-timeout: must be > 0 (got 0)")
+        try check(base + "noop = false", "rows[0].noop: only `true` is meaningful")
+        try check(base + "keys = [\"a\", 42]", "rows[0].keys[1]: expected string")
+        try check(base + "fallback = true", "rows[0].fallback: is gone. Move the row to [[focused]].")
+        try check(base + "vars = {}", "rows[0].vars: must have at least one entry")
+        try check(base + "vars = { a = \"1\" }", "rows[0].vars.a: expected integer")
+        try check(base + "inner = []", "rows[0].inner: must have at least one entry")
+        try check(base + "[[rows.inner]]", "rows[0].inner[0]: required key 'id' is missing")
+    }
+
+    /// The same rows, written inline. The emitted schema accepts them.
+    func testInlineRowsAreRows() throws {
+        XCTAssertEqual(try messages("rows = [{ input = \"c\", noop = true }]"), [])
+        XCTAssertEqual(try messages("rows = [{ input = \"c\" }]").count, 1)
+    }
+
+    func testNamesOutsideThePattern() throws {
+        XCTAssertEqual(try messages("[desktop.0]\ntype = \"a\"\n[desktop.foo]\ntype = \"a\"\n[desktop.1]\ntype = \"c\""), [
+            "desktop.0: '0' does not match the required pattern '^0*[1-9][0-9]*$'",
+            "desktop.1.type: 'c' not in [a, b]",
+            "desktop.foo: 'foo' does not match the required pattern '^0*[1-9][0-9]*$'",
+        ])
+        let broken = OpenShape(keyPattern: "desktop.[", entry: .table(TableShape()), nonEmpty: false)
+        XCTAssertFalse(broken.admits("1"), "a pattern that does not compile admits nothing")
+    }
+
+    /// `decode` accepts these, so they are not errors.
+    func testNamesMatchAsDecodeMatchesThem() throws {
+        XCTAssertEqual(try messages("""
+        view = " GRID "
+        [options]
+        pets = ["Ghost", " chomp"]
+        [[rows]]
+        input = "c"
+        noop = true
+        repeat = "Ignore"
+        """), [])
+    }
+
+    func testTheErrorCarriesItsPathAndRule() throws {
+        let error = try XCTUnwrap(spec().validate(try Toml.parse(
+            "[[rows]]\ninput = \"c\"\nnoop = true\nrepeat = \"sometimes\"")).first)
+        XCTAssertEqual(error.path, [.key("rows"), .index(0), .key("repeat")])
+        XCTAssertEqual(error.pathString, "rows[0].repeat")
+        XCTAssertEqual(error.rule, .notInEnum(
+            key: "repeat", value: "sometimes", allowed: ["each", "ignore"]))
     }
 }

@@ -58,15 +58,13 @@ let package = Package(
         // DOM that ALSO ships the lossy `parse` / `parseFlat` projection this
         // package used to vendor as `Sources/Toml`. The module name stays `Toml`,
         // so every consumer's `import Toml` survives untouched; ConfigSchema
-        // decodes over that projection. See atelier docs/swift-toml-edit.md.
+        // decodes the nested tree of `parse`. See atelier docs/swift-toml-edit.md.
         // 2.0.0: `Toml.Value.arrayOfTables` now holds `[Toml.Row]` (row +
-        // `SourceSpan`) and the `__line__` key is gone — additive for sill
-        // (ConfigSchema decodes flat `parseFlat` tables, not `.arrayOfTables`),
-        // so the floor moves to 2.x and the family unifies on it (chord#148).
+        // `SourceSpan`) and the `__line__` key is gone; the family unified on it
+        // (chord#148). ConfigSchema's rows are these.
         // 3.0.0: the line-based strict scanner is retired and `parse` delegates
         // to `parseWithSpans` (swift-toml-edit#19) — a rewrite of the engine
-        // BEHIND the same `parse` / `parseFlat` surface ConfigSchema decodes
-        // over, so sill's two `import Toml` sites are untouched.
+        // BEHIND the same `parse` surface.
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
                  .upToNextMajor(from: "3.0.0")),
 

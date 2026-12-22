@@ -1,86 +1,56 @@
-// ValidationError.swift — the structured result of running a SchemaDescriptor's
-// structural + cross-field rules over a decoded config document
-// (`SchemaDescriptor.validate`, in Validator.swift).
-//
-// Pure / Sendable / Foundation-only (zero Toml, zero AppKit) — same purity as
-// the descriptor data types it pairs with. The validator (Validator.swift) is
-// the only part that touches `Toml.Value`; the ERROR model stays decode-free so
-// a consumer can branch on `rule` and render `path` without importing Toml.
-//
-// Each app maps these generic rules onto its own diagnostic vocabulary (chord's
-// `ConfigWarning.Kind`, facet's loader warnings, …) — the validator deliberately
-// does NOT know app-specific kinds. The contract: the SAME structural /
-// cross-field rules the emitted Draft-07 schema expresses are enforced here, so
-// "the editor is green" and "the loader accepts it" cannot diverge.
+// ValidationError — one thing wrong with a config file, as `Spec.validate` and
+// `Spec.decode` report it. An app shows `message`; one that has error kinds of its
+// own maps them from `rule`.
 
 import Foundation
+import Toml
 
-/// One structural / cross-field validation failure, located by a `path` from
-/// the document root (e.g. `["bindings", "[2]", "action-keys-delay-ms"]`).
 public struct ValidationError: Sendable, Equatable {
 
-    /// Which rule was violated. Generic (schema-level), NOT app-specific — a
-    /// consumer maps these onto its own diagnostic kinds. Mirrors the Draft-07
-    /// constructs the emitter lowers each rule to.
     public enum Rule: Sendable, Equatable {
-        /// A key not in the object's accepted `keySet` (strict table only;
-        /// skipped for a `permissive` object). ↔ `additionalProperties: false`.
+        /// Nothing declares this key or table.
         case unknownKey(key: String)
-        /// A key listed in `ObjectShape.required` (or a `required` NestedTable)
-        /// is absent. ↔ `required`.
+        /// A declared `rejected` key.
+        case rejectedKey(key: String)
         case requiredMissing(key: String)
-        /// A present value's TOML type doesn't match the field's `Shape`.
-        /// `expected` names the wanted shape (e.g. "integer", "array of strings").
+        /// The value is of another type, and was not used.
         case typeMismatch(key: String, expected: String)
-        /// A scalar (or array element) value outside the field's finite domain.
-        /// ↔ `enum` / `items.enum`.
         case notInEnum(key: String, value: String, allowed: [String])
-        /// A numeric value violating `exclusiveMinimum` / `minimum` / `maximum`.
         case outOfRange(key: String, detail: String)
-        /// Fewer than one of these keys present. ↔ `allOf.anyOf` + `required`.
         case anyOfRequired(keys: [String])
-        /// Not exactly one of these present. ↔ `allOf.oneOf` + `required`.
         case oneOfRequired(keys: [String], presentCount: Int)
-        /// Two or more of these present together. ↔ `allOf.not.required`.
         case forbidsTogether(keys: [String])
-        /// `key` present without its required `needs`. ↔ `dependencies`.
         case dependency(key: String, needs: String)
-        /// A `nonEmpty` array-of-tables that is present but empty. ↔ `minItems: 1`.
-        case emptyArrayOfTables(key: String)
+        /// Rows or an open map declared `nonEmpty`, written with no entry.
+        case empty(key: String)
+        /// The app's `finish` refused the entry, or another one took its name. It
+        /// is not in the decoded config.
+        case dropped
+        /// The app's `finish` kept the entry and has something to say about it.
+        case noted
     }
 
-    /// Location from the document root. Array-of-tables indices appear as
-    /// `"[i]"` segments (e.g. `["bindings", "[0]", "input"]`).
-    public let path: [String]
+    /// Where, from the root of the file: the keys of `Toml.SpannedTree`'s spans.
+    public let path: [Toml.PathSegment]
     public let rule: Rule
-    /// A human-readable one-liner (the app may show it verbatim or re-render
-    /// from `rule` + `path`).
+    /// One line for the user, opening with `pathString`.
     public let message: String
 
-    public init(path: [String], rule: Rule, message: String) {
+    /// `text` is the message without its path.
+    init(_ path: [Toml.PathSegment], _ rule: Rule, _ text: String) {
         self.path = path
         self.rule = rule
-        self.message = message
+        let place = Self.render(path)
+        message = place.isEmpty ? text : "\(place): \(text)"
     }
 
-    /// `path` joined for display: `bindings[0].input` (array indices fold onto
-    /// the preceding segment; dotted otherwise).
+    /// `bindings[0].input`.
     public var pathString: String { Self.render(path) }
 
-    /// The ONE path renderer. `pathString` and the validator's `message` builder
-    /// both read it, so the path a consumer renders itself and the path baked
-    /// into the message it sits next to cannot drift apart.
-    static func render(_ path: [String]) -> String {
-        var out = ""
-        for seg in path {
-            if seg.hasPrefix("[") {
-                out += seg
-            } else if out.isEmpty {
-                out = seg
-            } else {
-                out += "." + seg
-            }
+    private static func render(_ path: [Toml.PathSegment]) -> String {
+        path.reduce(into: "") { out, segment in
+            if case .key = segment, !out.isEmpty { out += "." }
+            out += segment.description
         }
-        return out
     }
 }

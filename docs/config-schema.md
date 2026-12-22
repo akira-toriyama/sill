@@ -1,0 +1,182 @@
+# ConfigSchema — one declaration of a config file
+
+`ConfigSchema` is the pure module (Foundation and `Toml`) through which the apps
+read `config.toml`. An app declares the file once, as a `ConfigSchema.Spec<Root>`,
+and that one value fills the app's config struct, reports what is wrong with the
+file, and emits the JSON Schema the editor uses.
+
+What each type and builder promises is written once, in the comments of
+[`Sources/ConfigSchema/`](../Sources/ConfigSchema): `ConfigSchema.swift` for the
+types, `FieldBuilders.swift` for the keys, `Decode.swift` for rows and maps. This
+page is the guide: how to declare a file, who reports what, and how to move an app
+from the v10 API.
+
+## Declaring a file
+
+```swift
+import ConfigSchema
+import Toml
+
+struct Config {
+    struct Trail { var width = 3.0; var color = "neon" }
+    struct Exclude { var app: String?; var maxWidth: Int? }
+    enum Kind: String, CaseIterable { case workspace, isolate }
+    struct Desktop { var kind = Kind.workspace; var match = "" }
+
+    var trail = Trail()
+    var excludes: [Exclude] = []
+    var desktops: [Int: Desktop] = [:]
+    var aliases: [String: String] = [:]
+}
+
+let exclude = ConfigSchema.Table<Config.Exclude>(
+    rules: [.anyOfRequired(["app", "max-width"])],
+    fields: [.string("app", \.app), .int("max-width", \.maxWidth, min: 1)])
+
+let desktop = ConfigSchema.Table<Config.Desktop>(fields: [
+    .enumeration("type", \.kind, default: .workspace).required(),
+    .string("match", \.match, default: ""),
+])
+
+let spec = ConfigSchema.Spec<Config>(title: "demo config", sections: [
+    // [overlay.trail]
+    .init("overlay.trail", doc: "The trail.", fields: [
+        .number("width", \.trail.width, min: 0.5, max: 30, default: 3),
+        .string("color", \.trail.color, domain: ["neon", "mono"], default: "neon"),
+    ]),
+    // [[exclude]]
+    .rows("exclude", \.excludes, seed: Config.Exclude(), row: exclude),
+    // [desktop.1], [desktop.2], …
+    .tables("desktop", \.desktops, seed: Config.Desktop(),
+            keyPattern: "^0*[1-9][0-9]*$", table: desktop) { row, entry in
+        if row.kind == .isolate && row.match.isEmpty {
+            entry.report("an isolate desktop needs `match`")
+            return nil
+        }
+        return Int(entry.name).map { ($0, row) }
+    },
+    // [alias] with any names in it
+    .map("alias", \.aliases, entry: .string("<name>", \.self)),
+])
+
+func load(_ text: String) throws -> (Config, [ValidationError]) {
+    let tree = try Toml.parse(text)
+    var config = Config()
+    let found = spec.decode(tree, into: &config)
+    return (config, spec.validate(tree) + found)
+}
+```
+
+- A key path reaches any depth of the model (`\.trail.width`), so the config struct
+  keeps the shape the app wants and no flat copy sits between it and the file
+  (`DecodeTests.testKeysLandInANestedModel`).
+- `Config()` holds the values the app starts from. A builder's `default:` is what
+  the editor shows; an app test compares the two.
+- A row type is a `Table` of its own. It nests: `sections:` of a `Table` takes the
+  same `rows`, `tables` and `map`, with headers relative to that row.
+- Two headers can fill one list. Each `finish` closes over what makes them differ,
+  such as wand's cursor and focused rules (`AppConfigTests.testWand`).
+
+| In the file | Declared with |
+|---|---|
+| `[header]`, and the keys above the first header (`""`) | `Section.init` |
+| `[[header]]` | `.rows` |
+| `[header.<name>]`, beside the keys and tables `[header]` declares | `.tables` |
+| `[header]` with a plain value under any name | `.map` |
+| a key, a table or rows that the app refuses, with a message | `.rejected` |
+| a key or rows that the app reads itself | `.schemaOnly`, `.rows` without a property |
+
+`AppConfigTests` declares the shapes of perch, wand, facet and chord, one spec each.
+
+## What `finish` is for
+
+`finish` receives a decoded row and answers what the config stores. Use it for what
+one table's declaration cannot say: a rule about a value (`isolate` needs a
+`match`), a conversion of the whole row, a name the app reserves. Answering nil
+drops the entry. `entry.report` tells the user why, and `entry[key]` reads the raw
+value of a key.
+
+A rule that compares two rows, such as unique names, runs in the app after the
+decode. Put it in `constraints:` so that a reader of the schema learns about it.
+
+## Who reports what
+
+| | reports |
+|---|---|
+| `validate` | everything the declaration can judge: unknown and rejected names, missing keys, broken rules, wrong types, values out of range or outside a domain |
+| `decode` | what `finish` reported, and an entry whose name means the same as another's (`[desktop.01]` beside `[desktop.1]`) |
+
+The two lists do not overlap, so an app shows both. Three properties hold between
+them:
+
+- A value reported as a wrong type is not used, and a name that `decode` accepts is
+  not reported. `" Neon "` reads as `neon` in both. The editor is stricter: JSON
+  Schema cannot ignore case, so it marks that spelling
+  (`FieldBuildersTests.testAnApplyNeverSeesAValueOfAnotherType`,
+  `ValidatorTests.testNamesMatchAsDecodeMatchesThem`).
+- A table that lacks a required key, or breaks a rule, is reported by `validate` and
+  skipped by `decode`. A row or a named table is dropped, and the keys of a
+  `[header]` keep their seeds (`DecodeTests.testARowThatCannotBeWholeIsDropped`,
+  `testAHeaderThatCannotBeWholeKeepsTheSeeds`).
+- An unknown top-level table, or a key above the first header, is reported by
+  `validate` and marked by the editor
+  (`ValidatorTests.testUnknownTopLevelNamesAreReported`).
+
+One refusal has no report: a `parse:` closure that answers nil. The key keeps its
+seed, and if the key is required its row is dropped. Give such a key a `domain:`
+when its values can be listed
+(`FieldBuildersTests.testAParseRefusalKeepsTheSeedAndIsNotReported`).
+
+## Moving an app from v10
+
+`SchemaDescriptor` and its types are gone, not deprecated, and `decode` reads the
+nested tree. Move each app in one pull request.
+
+1. Decode from `Toml.parse`, and show `validate(tree) + decode(tree, into:)`.
+   `Toml.parse` throws on a file it cannot read, where `parseFlat` skipped the line,
+   so decide what the app does then (keep the last good config, or the seeds).
+2. Point the key paths at the real model and delete the flat struct in between.
+3. Move each hand-written row loop into `.rows` or `.tables`: the keys become
+   builders, "drop the row without X" becomes `.required()` or a rule, and the rest
+   of the loop body becomes `finish`.
+4. Regenerate the committed schema and read its diff.
+5. Say in the app's release notes what a user sees change: unknown top-level tables
+   and keys are reported, and a value of the wrong type that the app used to accept
+   is ignored.
+
+| v10 | v11 |
+|---|---|
+| `decode(Toml.parseFlat(text).tables, into:)` | `decode(try Toml.parse(text), into:)`, which returns `[ValidationError]` |
+| `Section(h, kind: .arrayOfTables, fields:)` | `.rows(h, …, row:)` |
+| `Section(h, kind: .dynamicTable, dynamicValue: DynamicValue(keyPattern:shape:))` | `.tables(h, …, keyPattern:, table:)` |
+| `Section(h, kind: .openStringMap(valueDoc:))`, `DynamicValue(leaf:)` | `.map(h, …, entry:)`; the entry's `doc:` is the value's |
+| `.dynamicTable` without a `dynamicValue` (any key allowed) | removed: every open map says what its entries are |
+| header `behavior."<bundle-id>"` | `.tables("behavior", …)` |
+| `Field(…, apply: { root, value in … })` | the closure answers whether it used the value |
+| `Field.kind`, `domain`, `min`, `max`, `doc`; `Section.kind`, `doc` | not readable; a test reads `jsonSchema()`. `key`, `def`, `header` and a plain section's `fields` stay |
+| `SchemaDescriptor(title:comment:sections:)`, `SchemaSection` | `Spec`, `Section` |
+| `ObjectShape`, `NestedTable`, `NestedObject` | `Table`, and `.rows` or `Section.init` in its `sections:` |
+| `ObjectShape.required` | `.required()` on the field, `required:` on the section |
+| `SchemaField(…, rejected: true)` | `.rejected(key, reason)` |
+| other `SchemaField(…)` | `.schemaOnly`, or the builder that also decodes it |
+| `SchemaField` shapes `.intMap`, `.stringMap` | `.map` in the row's `sections:` |
+| `ExclusionRule` | `ConfigSchema.CrossFieldRule` |
+| `SchemaDescriptor.EmitOptions` | removed: slashes are not escaped, the text ends in a newline, and constraints are under `x-constraints` |
+| `ValidationError.path: [String]` | `[Toml.PathSegment]`; `pathString` is the same text |
+| `.unknownKey` for a rejected key, `.emptyArrayOfTables` | `.rejectedKey`, `.empty` |
+
+Per app:
+
+- **chord** — its whole `SchemaDescriptor` declaration can be said in `Spec`. On
+  2026-12-22 that declaration, run through a scratch adapter, emitted the schema
+  chord commits, apart from the changes in the `EmitOptions` row.
+- **perch** — the three tables with free names (`overlay.themes`, `behavior`,
+  `search.synonyms`) decode through `.tables` and `.map`. A test that looks a
+  default up through `Section.fields` keeps working for plain sections.
+- **wand** — `[[cast.cursor.rule]]`, `[[cast.focused.rule]]` and
+  `[[tome.cursor.item]]` decode through `.rows`.
+- **facet** — `[[exclude]]`, `[[rule]]` and `[desktop.N]` with its `section` rows
+  decode through `.rows` and `.tables`. `ConfigSchemaDriftTests` reads a row's
+  fields through `Section.fields`, which is empty for rows.
+- **halo** — no rows. `color-cycle-ms = 2500.5` is reported and ignored; v10
+  reported it and used it.
