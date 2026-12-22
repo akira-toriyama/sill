@@ -787,7 +787,7 @@ ThemedMenuTriggerView(palette: resolve(themeSpec), title: "Actions", items: item
         keyAPI: [
                  "items: [ThumbnailItem] — id: String, image: NSImage?, label: String?; nil image renders a SwiftUI shimmer placeholder (no AppKit)",
                  "selection: Binding<Set<String>>? (multi-select init) or Binding<String?> (single-select convenience) — nil ⇒ uncontrolled (internal @State)",
-                 "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt)",
+                 "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt); GridLayout.gap / .padding are the spacing between and around the cells",
                  "axis: Axis — .vertical (LazyVGrid, default) / .horizontal (LazyHGrid)",
                  "aspectRatio: CGFloat? — fixes each cell's w/h ratio; nil = natural cell sizing",
                  "palette: ResolvedPalette — theme; drives fill/stroke/shadow/focus-ring canonical roles (selection/hover/muted/border/primary/foreground)",

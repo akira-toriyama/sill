@@ -1,4 +1,5 @@
 import CoreGraphics
+import Palette
 
 // Value types for `ThemedGridView` (#17e). Pure/Sendable so a consumer can build
 // them off the main actor and pass them in.
@@ -9,6 +10,14 @@ public enum GridLayout: Sendable {
     case fixed(columns: Int)
     /// As many columns as fit, each at least `minCellWidth` wide.
     case adaptive(minCellWidth: CGFloat)
+
+    // Here and not on `ThemedGridView`: a static of a generic type can only be read
+    // with its three parameters spelled out.
+
+    /// The space `ThemedGridView` keeps between its cells, on both axes.
+    public static let gap = CGFloat(Space.md)
+    /// The space `ThemedGridView` keeps around the block of cells, on all four sides.
+    public static let padding = CGFloat(Space.md)
 }
 
 /// The render state of one cell, handed to the cell builder so it can add its

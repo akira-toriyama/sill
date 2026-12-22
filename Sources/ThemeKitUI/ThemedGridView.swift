@@ -190,8 +190,8 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     }
 
     // Tokens (tuned later in prism).
-    private let gap = CGFloat(Space.md)        // 8
-    private let pad = CGFloat(Space.md)        // 8
+    private let gap = GridLayout.gap
+    private let pad = GridLayout.padding
     private let corner = CGFloat(Radius.lg)    // 8
     private let focusOutset = CGFloat(Space.xxs)  // 2
 
