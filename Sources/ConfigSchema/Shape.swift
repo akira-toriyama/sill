@@ -23,6 +23,12 @@ struct FieldShape: Sendable {
     var required = false
     /// Known, and wrong: the schema leaves it out, and `validate` answers with `doc`.
     var rejected = false
+    /// `decode` turns a number past `min` or `max` into that bound. Only the number
+    /// builders promise it: an `apply` of the app's own may do something else.
+    var clamps = false
+    /// Nothing here decodes the key (`schemaOnly`), so no report says what became of
+    /// its value.
+    var isReadByApp = false
     var hint: (@Sendable (String) -> String?)?
 }
 

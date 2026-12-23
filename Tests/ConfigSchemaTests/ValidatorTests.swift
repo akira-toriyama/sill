@@ -158,11 +158,12 @@ final class ValidatorTests: XCTestCase {
             "options.pets: expected array of strings",
             "options.sub: expected table",
             "rows: expected array of tables",
-            "words.close: expected array of strings",
-            "words.open[1]: expected string",
+            "words.close: expected array of strings, so it is ignored",
+            "words.open[1]: expected string, so it is ignored",
         ])
         XCTAssertEqual(try messages("[aliases]\na = 1\n[ids]\nb = 1.5"),
-                       ["aliases.a: expected string", "ids.b: expected integer"])
+                       ["aliases.a: expected string, so it is ignored",
+                        "ids.b: expected integer, so it is ignored"])
     }
 
     func testRanges() throws {
@@ -173,7 +174,7 @@ final class ValidatorTests: XCTestCase {
         [ids]
         big = 999
         ok = 200
-        """), ["ids.big: must be ≤ 255 (got 999)",
+        """), ["ids.big: must be ≤ 255 (got 999), so 255 is used",
                "options.scale: must be ≤ 1 (got 1e+300)"])
         for value in ["nan", "inf", "-inf"] {
             let errors = try messages("[options]\nverbose = true\nscale = \(value)\nopen = \(value)")
@@ -197,7 +198,7 @@ final class ValidatorTests: XCTestCase {
         try check(base + "keys = [\"a\", 42]", "rows[0].keys[1]: expected string")
         try check(base + "fallback = true", "rows[0].fallback: is gone. Move the row to [[focused]].")
         try check(base + "vars = {}", "rows[0].vars: must have at least one entry")
-        try check(base + "vars = { a = \"1\" }", "rows[0].vars.a: expected integer")
+        try check(base + "vars = { a = \"1\" }", "rows[0].vars.a: expected integer, so it is ignored")
         try check(base + "inner = []", "rows[0].inner: must have at least one entry")
         try check(base + "[[rows.inner]]", "rows[0].inner[0]: required key 'id' is missing")
     }
@@ -216,6 +217,35 @@ final class ValidatorTests: XCTestCase {
         ])
         let broken = OpenShape(keyPattern: "desktop.[", entry: .table(TableShape()), nonEmpty: false)
         XCTAssertFalse(broken.admits("1"), "a pattern that does not compile admits nothing")
+    }
+
+    /// TOML reads the dots of `[app.com.google.Chrome]` as tables inside tables.
+    func testANameWithDotsNeedsQuotes() throws {
+        let entry = ConfigSchema.Table<Row>(
+            fields: [.schemaOnly("size", .scalar(.integer)).required()],
+            sections: [.init("web", fields: [.schemaOnly("on", .scalar(.boolean))])])
+        func check(_ toml: String, keyPattern: String? = nil, _ want: String..., line: UInt = #line) throws {
+            let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
+                .tables("app", \.desktops, seed: Row(), keyPattern: keyPattern, table: entry),
+                .tables("a.b c", \.desktops, seed: Row(), table: entry),
+            ])
+            XCTAssertEqual(spec.validate(try Toml.parse(toml)).map(\.message), want, line: line)
+        }
+        try check("[app.com.google.Chrome]\nsize = 1",
+                  "app.com.google.Chrome: unknown table 'Chrome'. "
+                      + "Quote a name that has dots: `[app.\"com.google.Chrome\"]`")
+        try check("[app.md.obsidian]\n[app.md.x.web]\non = true",
+                  "app.md.obsidian: unknown table 'obsidian'. "
+                      + "Quote a name that has dots: `[app.\"md.obsidian\"]`",
+                  "app.md.x: unknown table 'x'. Quote a name that has dots: `[app.\"md.x\"]`")
+        try check("[a.\"b c\".x.y]", "a.b c.x.y: unknown table 'y'. "
+                      + "Quote a name that has dots: `[a.\"b c\".\"x.y\"]`")
+        // The entry is there, and the table inside it is a typo.
+        try check("[app.\"com.google.Chrome\"]\nsize = 1")
+        try check("[app.\"x.y\"]\nsize = 1\n[app.\"x.y\".wbe]", "app.x.y.wbe: unknown table 'wbe'")
+        try check("[app.x]\nsize = 1\n[app.x.wbe]", "app.x.wbe: unknown table 'wbe'")
+        try check("[app.1]\nsize = 1\n[app.2.wbe]", keyPattern: "^[0-9]+$",
+                  "app.2.wbe: unknown table 'wbe'", "app.2: required key 'size' is missing")
     }
 
     /// `decode` accepts these, so they are not errors.

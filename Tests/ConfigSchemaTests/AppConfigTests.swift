@@ -253,10 +253,10 @@ final class AppConfigTests: XCTestCase {
         XCTAssertEqual(got.root.synonyms, ["close": ["shut"]])
         XCTAssertEqual(got.decode, ["overlay.themes.dracula: a built-in theme has this name"])
         XCTAssertEqual(got.validate, [
-            "behavior.com.apple.Safari.min-size: must be ≥ 0 (got -2)",
+            "behavior.com.apple.Safari.min-size: must be ≥ 0 (got -2), so 0 is used",
             "behavior.com.foo.Typo.rolse: unknown key 'rolse'",
-            "overlay.themes.Mine.alpha: must be ≤ 1 (got 3)",
-            "search.synonyms.open: expected array of strings",
+            "overlay.themes.Mine.alpha: must be ≤ 1 (got 3), so 1 is used",
+            "search.synonyms.open: expected array of strings, so it is ignored",
         ])
     }
 
@@ -393,7 +393,7 @@ final class AppConfigTests: XCTestCase {
             "bindings[1]: at least one of [action-shell, action-keys, action-noop] is required",
             "bindings[1]: [apps, per-app] cannot be set together",
             "bindings[1].per-app[0]: required key 'bundle-id' is missing",
-            "v-key-aliases.big: must be ≤ 255 (got 999)",
+            "v-key-aliases.big: must be ≤ 255 (got 999), so 255 is used",
         ])
 
         let rows = try XCTUnwrap(try Toml.parse(toml)["bindings"]?.asArrayOfTables)

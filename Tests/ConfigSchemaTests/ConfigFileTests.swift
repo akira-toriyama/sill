@@ -100,7 +100,7 @@ final class ConfigFileTests: XCTestCase {
         XCTAssertEqual(load.status, .read)
         XCTAssertEqual(load.root, Config(width: 30, theme: "dracula"))
         XCTAssertFalse(load.isValid)
-        XCTAssertEqual(load.messages, ["ring.width (config.toml:2:9): must be ≤ 30 (got 99)"])
+        XCTAssertEqual(load.messages, ["ring.width (config.toml:2:9): must be ≤ 30 (got 99), so 30 is used"])
     }
 
     func testAValidFile() throws {
@@ -145,22 +145,22 @@ final class ConfigFileTests: XCTestCase {
             "nope (config.toml:1:1): unknown key 'nope'",
             "ring.color (config.toml:3:3): is gone. Write `theme`.",
             "ring.theme (config.toml:4:9): 'drakula' is not accepted",
-            "ring.width (config.toml:5:11): expected integer",
+            "ring.width (config.toml:5:11): expected integer, so the default is used",
             "ring.pets.names[1] (config.toml:7:9): 'cat' not in [chomp, ghost]",
             "extra (config.toml:8:1): unknown table 'extra'",
             "other (config.toml:9:1): unknown table 'other'",
             "rule[0] (config.toml:11:1): required key 'app' is missing",
             "rule[1].size (config.toml:15:8): does nothing",
-            "rule[2].vars.y (config.toml:18:8): expected integer",
+            "rule[2].vars.y (config.toml:18:8): expected integer, so it is ignored",
             "rule[2].sise (config.toml:19:1): unknown key 'sise'",
-            "alias.web (config.toml:21:7): expected string",
+            "alias.web (config.toml:21:7): expected string, so it is ignored",
         ])
     }
 
     func testPlacesThatNoLineOpens() throws {
         func place(_ toml: String, _ sections: [ConfigSchema.Section<Config>]) -> String? {
             ConfigFile(path, seed: Config(), spec: .init(title: "t", sections: sections))
-                .load(text: toml).errors.first.map { $0.message(in: "f") }
+                .load(text: toml).errors.first { $0.rule != .dropped }.map { $0.message(in: "f") }
         }
         let table = ConfigSchema.Section<Config>("a", required: true, fields: [
             .schemaOnly("k", .scalar(.integer)).required()])
@@ -179,6 +179,62 @@ final class ConfigFileTests: XCTestCase {
                        "r[1] (f:1:5): required key 'k' is missing")
         XCTAssertEqual(place("[[r]]", [.init("", fields: [.rejected("r", "is gone.")])]),
                        "r (f:1:1): is gone.")
+    }
+
+    /// TOML refuses these files. The app runs on them, as it always has.
+    func testANameDefinedTwiceIsReportedAndTheFileIsUsed() {
+        func check(_ toml: String, _ want: String..., line: UInt = #line, _ change: (inout Config) -> Void) {
+            let load = file.load(text: toml)
+            var root = Config()
+            change(&root)
+            XCTAssertEqual(load.status, .read, line: line)
+            XCTAssertEqual(load.root, root, line: line)
+            XCTAssertFalse(load.isValid, line: line)
+            XCTAssertEqual(load.messages, want, line: line)
+        }
+        let again = "defined again, which TOML does not allow: this"
+        check("[ring]\nwidth = 5\n\n  width = 9",
+              "ring.width (config.toml:4:3): \(again) replaces the one on line 2") { $0.width = 9 }
+        check("[ring]\nwidth = 5\n# more\n [ring]\ntheme = \"dracula\"\nwidth = 9",
+              "ring (config.toml:4:2): \(again) adds to the one on line 1",
+              "ring.width (config.toml:6:1): \(again) replaces the one on line 2") {
+            $0.width = 9
+            $0.theme = "dracula"
+        }
+        check("[[rule]]\napp = \"a\"\n[[rule]]\napp = \"b\"\napp = \"c\"",
+              "rule[1].app (config.toml:5:1): \(again) replaces the one on line 4") {
+            $0.rules = [.init(app: "a"), .init(app: "c")]
+        }
+        // The text of the theme is right, so the table is what the reports are about.
+        check("[ring]\ntheme = \"dracula\"\n[ring.theme.old]\nx = 1",
+              "ring.theme (config.toml:3:1): \(again) replaces the one on line 2",
+              "ring.theme (config.toml:3:1): expected string, so the default is used") { _ in }
+        check("[ring.theme.old]\nx = 1\n[ring]\ntheme = \"dracula\"",
+              "ring.theme (config.toml:4:1): \(again) replaces the one on line 1") { $0.theme = "dracula" }
+        check("alias.a = \"x\"\nalias = { a = 5 }",
+              "alias (config.toml:2:1): \(again) replaces the one on line 1",
+              "alias.a (config.toml:2:9): expected string, so it is ignored") { _ in }
+        check("alias = { a = 5 }\n[alias]",
+              "alias.a (config.toml:1:9): expected string, so it is ignored",
+              "alias (config.toml:2:1): \(again) adds to the one on line 1") { _ in }
+    }
+
+    func testANameThatNeedsQuotesIsPlacedAtItsHeader() {
+        struct Root { var apps: [String: Int] = [:] }
+        let app = ConfigSchema.Table<Int>(fields: [.int("size", \.self, default: 0)])
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
+            .tables("behavior", \.apps, seed: 0, table: app)])
+        XCTAssertEqual(ConfigFile(path, seed: Root(), spec: spec).load(text: """
+        [behavior.com.google.Keep]
+        size = 1
+        [behavior.com.google.Chrome]
+        size = 2
+        """).messages, [
+            "behavior.com.google.Keep (config.toml:1:1): unknown table 'Keep'. "
+                + "Quote a name that has dots: `[behavior.\"com.google.Keep\"]`",
+            "behavior.com.google.Chrome (config.toml:3:1): unknown table 'Chrome'. "
+                + "Quote a name that has dots: `[behavior.\"com.google.Chrome\"]`",
+        ])
     }
 
     func testANoteAloneIsValid() {

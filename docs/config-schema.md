@@ -86,8 +86,7 @@ let file = ConfigFile("~/.config/demo/config.toml", seed: Config(), spec: spec)
 
 ## Loading the file
 
-`file.load()` reads the file once and parses it once. It answers with a
-`ConfigLoad`:
+`file.load()` reads the file once. It answers with a `ConfigLoad`:
 
 | `status` | The file | `root` | `isValid` |
 |---|---|---|---|
@@ -96,7 +95,11 @@ let file = ConfigFile("~/.config/demo/config.toml", seed: Config(), spec: spec)
 | `.malformed` | is not TOML | nil | false |
 | `.read` | was decoded | the config | false when something is reported that is not a note |
 
-`ConfigFileTests` has a test for each row. An app uses the answer in three places:
+`ConfigFileTests` has a test for each row. A file that defines a name twice is not
+TOML either, but it is `.read`: the app runs on it, and the name is reported
+([Who reports what](#who-reports-what)).
+
+An app uses the answer in three places:
 
 ```swift
 let load = file.load()
@@ -114,8 +117,8 @@ A refused file exits 1, as a violation does. Exit 2 is the usage error of
 [CLIKit](clikit.md#exit-codes).
 
 - `messages` gives each report its line and column in the file, as in
-  `ring.width (config.toml:2:9): must be ≤ 30 (got 99)`. An app that has error
-  kinds of its own reads `errors`, and takes the place from `span`.
+  `ring.width (config.toml:2:9): must be ≤ 30 (got 99), so 30 is used`. An app that
+  has error kinds of its own reads `errors`, and takes the place from `span`.
 - `tree` is the parsed file with the place of every key. An app that reads some
   rows itself reads them there, and does not parse the file again.
 - `load(text:)` answers the same for text that is not on disk, such as a test's.
@@ -139,10 +142,12 @@ decode. Put it in `constraints:` so that a reader of the schema learns about it.
 |---|---|
 | `validate` | everything the declaration can judge: unknown and rejected names, missing keys, broken rules, wrong types, values out of range or outside a domain |
 | `decode` | a value that a `parse:` or an `apply` refused, what `finish` reported, and an entry whose name means the same as another's (`[desktop.01]` beside `[desktop.1]`) |
+| `ConfigFile` | a name the file defines twice, which the tree no longer shows |
 
-The two lists do not overlap, so `ConfigFile` shows both, and one mistake is one
-line (`ConfigFileTests.testEveryMistakeIsReportedOnceAndPlaced`). An app that also
-logs from a `parse:` says it twice. Three properties hold between the lists:
+`ConfigFile` shows all three, in the order of the file. The first two do not overlap,
+and one mistake is one line (`ConfigFileTests.testEveryMistakeIsReportedOnceAndPlaced`).
+An app that also logs from a `parse:` says it twice. Three properties hold between
+`validate` and `decode`:
 
 - A value reported as a wrong type is not used, and a name that `decode` accepts is
   not reported. `" Neon "` reads as `neon` in both. The editor is stricter: JSON
@@ -160,6 +165,37 @@ logs from a `parse:` says it twice. Three properties hold between the lists:
 - An unknown top-level table, or a key above the first header, is reported by
   `validate` and marked by the editor
   (`ValidatorTests.testUnknownTopLevelNamesAreReported`).
+
+A report of a wrong type or range ends with what `decode` did about it
+(`FieldBuildersTests.testTheReportSaysWhatIsUsed`):
+
+| In the file | Report |
+|---|---|
+| a number past `min` or `max` | `must be ≥ 0 (got -5), so 0 is used` |
+| a value of another type, or a number not over `above` | `expected number, so the default is used` |
+| the same, where there is no default: a `required()` key, an Optional property, one element of a list, a value of a `.map` | `expected string, so it is ignored` |
+| the same in a `.schemaOnly` key, which the app reads itself | `expected string` |
+
+A `Field` whose `apply` the app wrote gets the bare `must be ≥ 0 (got -5)` for a
+number out of range, because `validate` cannot tell whether that `apply` clamps.
+These reports are about one key. When `decode` skips the whole table, none of its
+values is used, and the missing key or the broken rule has a report of its own.
+
+Two more mistakes have a report of their own:
+
+- **A name with dots, written without quotes.** TOML reads
+  `[behavior.com.google.Chrome]` as three tables inside `behavior`. Where `.tables`
+  declares the names, the report says how to write this one: `` unknown table 'Chrome'.
+  Quote a name that has dots: `[behavior."com.google.Chrome"]` ``
+  (`ValidatorTests.testANameWithDotsNeedsQuotes`).
+- **A name defined twice**: a key set twice in one table, a `[header]` written twice,
+  or `theme = "x"` in `[overlay]` beside `[overlay.theme.y]`. The report is at the later
+  place: `defined again, which TOML does not allow: this replaces the one on line 2`.
+  A second `[header]` replaces nothing, and its report says `this adds to the one on
+  line 2` (`ConfigFileTests.testANameDefinedTwiceIsReportedAndTheFileIsUsed`). The
+  rules are those of `Toml.Annotated.typedTree()`
+  (`RedefinitionsTests.testItFindsWhatTheStrictReaderRefuses`), except that a key set
+  twice inside one `{ … }` is not reported.
 
 A refused value is reported as `'bluish' is not accepted`, or with the list of its
 `domain:`. `Field.hint` puts something more useful in place of the list: what to
