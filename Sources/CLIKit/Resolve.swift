@@ -7,6 +7,7 @@ public extension CLIKit {
     /// A command that resolved: the domain, its one verb, and every flag given
     /// with the values each consumed. A handler reads its values from here.
     struct Invocation: Sendable, Equatable {
+        /// Empty in a grammar without domains, as `verb` is.
         public let domain: String
         /// The verb's flag — or a standalone modifier's, when it ran alone.
         public let verb: String
@@ -30,17 +31,20 @@ public extension CLIKit {
 
     /// What argv asks for.
     enum Resolution: Sendable, Equatable {
-        /// No argument at all: the app's bare mode (the daemon).
+        /// No argument at all: the app's bare mode (the daemon). A grammar
+        /// without domains gives `run` instead.
         case bare
         /// `--help` / `-h`: the whole help (nil) or one domain's.
         case help(domain: String?)
         /// `--version` / `-V`.
         case version
-        /// A verb (or a standalone modifier) to run.
+        /// A verb (or a standalone modifier) to run, or the one action of a
+        /// grammar without domains.
         case run(Invocation)
     }
 
-    /// Why argv is not a command. Every case is exit 2.
+    /// Why argv is not a command. Every case is exit 2. `domain` is empty, not
+    /// nil, in every error of a grammar without domains.
     enum UsageError: Error, Sendable, Equatable {
         /// A token that is not flag-shaped where a flag belongs, or anything
         /// after a top-level `--help` / `--version` (`domain` is nil there).
@@ -66,6 +70,7 @@ public extension CLIKit {
     /// Resolve `argv` (without the binary name) against `grammar`. Pure, so a
     /// test can pin an app's whole command line without running a handler.
     static func resolve(_ argv: [String], _ grammar: Grammar) -> Result<Resolution, UsageError> {
+        if let unnamed = grammar.unnamedDomain { return resolve(argv, in: unnamed) }
         guard let head = argv.first else { return .success(.bare) }
         let rest = argv.dropFirst()
 
@@ -93,7 +98,8 @@ public extension CLIKit {
     /// unknown-flag hint.
     private static let topLevelFlags = ["--help", "--version"]
 
-    /// The domain half: tokens left to right, then the verb rules.
+    /// The domain half: tokens left to right, then the verb rules. For a grammar
+    /// without domains it is the whole of it, and there are no verb rules.
     private static func resolve(_ argv: [String], in d: Domain) -> Result<Resolution, UsageError> {
         var flags: [String: [String]] = [:]
         var order: [String] = []
@@ -101,7 +107,8 @@ public extension CLIKit {
         while i < argv.count {
             let token = argv[i]
             guard isFlagShaped(token) else { return .failure(.unexpectedArgument(token, domain: d.name)) }
-            if token == "--help" || token == "-h" { return .success(.help(domain: d.name)) }
+            if token == "--help" || token == "-h" { return .success(.help(domain: d.isUnnamed ? nil : d.name)) }
+            if d.isUnnamed, token == "--version" || token == "-V" { return .success(.version) }
             guard let arity = d.arity(of: token) else {
                 return .failure(.unknownFlag(token, domain: d.name, suggestion: nearestFlag(token, in: d.flags)))
             }
@@ -123,6 +130,8 @@ public extension CLIKit {
             order.append(token)
             i = j
         }
+
+        if d.isUnnamed { return .success(.run(Invocation(domain: "", verb: "", flags: flags))) }
 
         let verbs = order.filter { d.verb($0) != nil }
         guard verbs.count <= 1 else { return .failure(.incompatibleVerbs(verbs, domain: d.name)) }
@@ -152,7 +161,7 @@ extension CLIKit.UsageError {
     func message(in g: CLIKit.Grammar) -> String {
         let tool = g.tool
         let seeTool = "See `\(tool) --help`."
-        func see(_ domain: String) -> String { "See `\(tool) \(domain) --help`." }
+        func see(_ domain: String) -> String { domain.isEmpty ? seeTool : "See `\(tool) \(domain) --help`." }
         func hint(_ s: String?) -> String { s.map { " (did you mean '\($0)'?)" } ?? "" }
         let domainList = "Domains: " + g.domains.map(\.name).joined(separator: " ") + "."
         /// The commands `flag` could be typed as: with each domain that knows
@@ -178,10 +187,12 @@ extension CLIKit.UsageError {
             let hint = suggestion.map { " (did you mean \(commands($0))?)" } ?? ""
             return "unknown flag '\(flag)'\(hint). \(domainList) \(seeTool)"
         case let .unknownFlag(flag, domain?, suggestion):
-            return "unknown flag '\(flag)' for `\(tool) \(domain)`\(hint(suggestion)). \(see(domain))"
+            let place = domain.isEmpty ? "" : " for `\(tool) \(domain)`"
+            return "unknown flag '\(flag)'\(place)\(hint(suggestion)). \(see(domain))"
 
         case let .missingValue(flag, domain, expected, got):
-            let labels = g.domain(named: domain)?.arity(of: flag)?.required.joined(separator: " ") ?? ""
+            let home = g.unnamedDomain ?? g.domain(named: domain)
+            let labels = home?.arity(of: flag)?.required.joined(separator: " ") ?? ""
             return "'\(flag)' needs \(expected) value\(expected == 1 ? "" : "s") (\(labels)), got \(got). \(see(domain))"
 
         case let .duplicateFlag(flag, domain):

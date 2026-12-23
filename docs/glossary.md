@@ -108,9 +108,10 @@ proposal cannot be stated as mechanism, it belongs in the app.
 `<tool> <domain> --<verb> [--<modifier> …]`. A domain takes exactly one verb, the
 action; a modifier changes how that verb runs and applies only to the verbs that
 list it. A *standalone* modifier may also be given alone, in place of a verb
-(perch `overlay --theme NAME`). Distinguish from **arity** — how many values a
-flag consumes, each with the label help prints (`.takes("X", "Y")`).
-[`clikit.md`](clikit.md).
+(perch `overlay --theme NAME`). A tool with one action (glance) has a grammar
+without domains: it has no verb, and every flag is a modifier of that action.
+Distinguish from **arity** — how many values a flag consumes, each with the label
+help prints (`.takes("X", "Y")`). [`clikit.md`](clikit.md).
 
 **glob** — a pattern in which `*` is any run of characters and `?` is exactly one.
 It matches the whole text, ignores case, and has no escape. The `!` prefix that

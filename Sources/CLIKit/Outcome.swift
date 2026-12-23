@@ -39,7 +39,7 @@ public extension CLIKit {
     }
 
     /// Resolve `argv` and act on it: nil for a bare argv (the app runs its
-    /// daemon), help or the version as an `ok`, a usage error as exit 2 with
+    /// daemon; never nil in a grammar without domains), help or the version as an `ok`, a usage error as exit 2 with
     /// `<tool>: <reason>` on stderr, otherwise whatever the handler returns.
     /// Never exits, so a test can call it with any argv. In a debug build it
     /// stops on an exit 3 that help does not list (`needsDaemon` missing).
@@ -81,7 +81,8 @@ extension CLIKit.Grammar {
     /// Why help is wrong about `outcome`: it is an exit 3 from a command that
     /// does not declare `needsDaemon`, and `exitCodes` gives 3 no meaning of
     /// the app's own (wand: `cast --record` refuses while a daemon runs). nil
-    /// when the table and the handler agree.
+    /// when the table and the handler agree, and in a grammar without domains,
+    /// which cannot declare `needsDaemon`.
     func undeclaredDaemonExit(_ outcome: CLIKit.Outcome, of invocation: CLIKit.Invocation) -> String? {
         let code = CLIKit.ExitCode.daemonNotRunning
         guard outcome.exitCode == code, exitCodes[code] == nil, let d = domain(named: invocation.domain),
@@ -94,6 +95,7 @@ extension CLIKit.Grammar {
     /// The handler a resolved invocation names. `resolve` only ever returns
     /// invocations of this grammar, so a miss is a programming error.
     func handler(for invocation: CLIKit.Invocation) -> CLIKit.Handler {
+        if let run { return run }
         guard let d = domain(named: invocation.domain) else {
             preconditionFailure("CLIKit: '\(invocation.domain)' is not a domain of \(tool)")
         }

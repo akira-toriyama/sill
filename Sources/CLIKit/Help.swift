@@ -30,6 +30,16 @@ public extension CLIKit {
     /// under each one. A summary's own `\n`
     /// breaks continue in the summary column. `domain` must name a domain of
     /// `grammar`.
+    ///
+    /// Without domains, USAGE has one line for the action, and one FLAGS block
+    /// takes the place of the domains:
+    ///
+    ///     USAGE
+    ///       <tool> [--<flag> …]          <bare>
+    ///       …
+    ///
+    ///     FLAGS
+    ///       --<modifier> VALUE           <summary>
     static func help(_ grammar: Grammar, domain: String? = nil) -> String {
         var blocks: [[Row]] = []
         if let name = domain {
@@ -42,14 +52,21 @@ public extension CLIKit {
         } else {
             let t = grammar.tool
             blocks.append([.text("\(t) — \(grammar.summary)")])
-            blocks.append([
-                .text("USAGE"),
+            let hasDomains = grammar.unnamedDomain == nil
+            let commands: [Row] = hasDomains ? [
                 .pair("  \(t)", grammar.bare),
                 .pair("  \(t) <domain> --<verb> [--<modifier> …]", "a domain takes one verb"),
                 .pair("  \(t) <domain> --help, -h", "help for one domain"),
+            ] : [.pair("  \(t) [--<flag> …]", grammar.bare)]
+            blocks.append([.text("USAGE")] + commands + [
                 .pair("  \(t) --help, -h", "this help"),
                 .pair("  \(t) --version, -V", "print the version"),
             ])
+            if !hasDomains {
+                blocks.append([.text("FLAGS")] + grammar.modifiers.map {
+                    .pair("  " + cell($0.flag, $0.arity), $0.summary)
+                })
+            }
             for d in grammar.domains {
                 blocks.append([.text("\(d.name) — \(d.summary)")] + verbRows(d, tool: t))
             }
@@ -78,10 +95,12 @@ extension CLIKit {
     static let summaryColumnCap = 44
     static let codeColumn = 6
 
+    /// A flag with the labels of its values.
+    private static func cell(_ flag: String, _ arity: Arity) -> String {
+        arity.usage.isEmpty ? flag : "\(flag) \(arity.usage)"
+    }
+
     static func verbRows(_ d: Domain, tool: String) -> [Row] {
-        func cell(_ flag: String, _ arity: Arity) -> String {
-            arity.usage.isEmpty ? flag : "\(flag) \(arity.usage)"
-        }
         let standalone = d.modifiers.filter { $0.standalone != nil }
         // A standalone modifier every verb accepts is said once, on its own line.
         let everywhere = Set(standalone.map(\.flag).filter { m in d.verbs.allSatisfy { $0.accepts(m) } })

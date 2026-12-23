@@ -7,9 +7,15 @@
 //     <tool> [<domain>] --help | -h             help, for the tool or one domain
 //     <tool> --version | -V                     the version
 //
+// A tool with one action (glance) has no domain. Bare `<tool>` is that action,
+// and every flag modifies it:
+//
+//     <tool> [--<modifier> [VALUE …] …]         run the action
+//
 // An app declares that shape once, as data — a `Grammar` of `Domain`s, each
-// holding `Verb`s (with their handlers) and `Modifier`s — and CLIKit derives
-// everything else from the one table:
+// holding `Verb`s (with their handlers) and `Modifier`s, or, without domains,
+// the `Modifier`s and one handler — and CLIKit derives everything else from the
+// one table:
 //
 //   • `resolve` (pure) turns argv into a `Resolution` or a `UsageError`;
 //   • `dispatch` runs the chosen verb's handler and returns its `Outcome`;
@@ -49,6 +55,10 @@
 //      token is not flag-shaped.
 //   8. Every usage error exits 2 with one `<tool>: …` line on stderr that ends
 //      by pointing at the help that answers it.
+//   9. In a grammar WITHOUT DOMAINS, rules 4, 7 and 8 hold unchanged, and an
+//      unknown flag is `unknownFlag` with the nearest flag as a hint. `--help` /
+//      `-h` and `--version` / `-V` answer wherever a flag belongs, as `--help`
+//      does after a domain. No argument at all runs the handler, with no flags.
 //
 // The resolution order, so a test can predict which error wins: the top-level
 // token first (rules 5–6), then the domain's tokens left to right (unknown flag,

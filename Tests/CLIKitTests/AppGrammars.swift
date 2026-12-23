@@ -15,6 +15,10 @@
 // is `facet query --status`. The spelling facet ships is its adoption task's
 // call (projects t-jxd2); what this table proves is that the shape fits.
 //
+// glance, the last table, is the one grammar without domains: its flags are the
+// ones of glance 75d4e1a (2026-12-23). It is not in `apps`, whose tests walk
+// domains.
+//
 // Every handler is `Fixture.echo`, which prints what it received, so a
 // dispatch test can see which verb ran and with what.
 
@@ -26,7 +30,7 @@ enum Fixture {
     /// brackets: `tome --open --at[-1,2] --items[m.toml] --open[]`.
     static let echo: CLIKit.Handler = { inv in
         let flags = inv.flags.keys.sorted().map { "\($0)[\(inv.values($0).joined(separator: ","))]" }
-        return .ok(([inv.domain, inv.verb] + flags).joined(separator: " "))
+        return .ok(([inv.domain, inv.verb].filter { !$0.isEmpty } + flags).joined(separator: " "))
     }
 
     static func verb(_ flag: String, _ summary: String,
@@ -271,4 +275,29 @@ enum Fixture {
         ])
 
     static let apps: [CLIKit.Grammar] = [chord, perch, wand, facet, halo]
+
+    // MARK: glance — no domains
+
+    static let glance = CLIKit.Grammar(
+        tool: "glance", version: "1.0.0",
+        summary: "display stdin in a non-activating macOS popover",
+        bare: "show stdin in a panel",
+        modifiers: [
+            modifier("--title", .takes("TEXT"), "window title"),
+            modifier("--at", .takes("X", "Y"), "the panel's top-left (Cocoa screen point, Y-up)\n"
+                        + "(default: screen center)"),
+            modifier("--markdown", "render stdin as Markdown"),
+            modifier("--copy", "also copy stdin to the clipboard"),
+            modifier("--auto-close", .takes("SECONDS"), "dismiss after SECONDS (> 0)"),
+            modifier("--width", .takes("PT"), "panel width (> 0)"),
+            modifier("--height", .takes("PT"), "panel height, title bar not included (> 0)"),
+            modifier("--font-size", .takes("PT"), "body font size (> 0)"),
+            modifier("--hud", "borderless rounded-corner mode"),
+            modifier("--sticky", "only the close button dismisses the panel"),
+        ],
+        footer: """
+        EXAMPLES
+          printf 'Hello world' | glance --title 'Greeting'
+        """,
+        run: echo)
 }
