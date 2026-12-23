@@ -330,8 +330,9 @@ public struct ShellFade {
 @MainActor
 public final class ShellDismissMonitor {
     /// A click in another app, on the desktop, in the Dock or in the menu bar, with
-    /// any mouse button. A shell that never takes key needs it: `didResignKey`, the
-    /// other sign that the user went elsewhere, does not come. Default `false`.
+    /// any mouse button. A press on the shell's own title bar is not one. A shell that
+    /// never takes key needs it: `didResignKey`, the other sign that the user went
+    /// elsewhere, does not come. Default `false`.
     ///
     /// This knob and the two below are properties, not `start` labels: the API
     /// differ reads a changed label set as the old method being removed.
@@ -381,9 +382,10 @@ public final class ShellDismissMonitor {
                 }
         }
         if onOtherAppClick {
-            // A global monitor sees only the events that go to other apps.
             otherAppClickMon = NSEvent.addGlobalMonitorForEvents(
-                matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in dismiss() }
+                matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] ev in
+                    if self?.landedOnTheShell(ev) == false { dismiss() }
+                }
         }
         if onCloseButton {
             assert(panel is ShellPanel, "onCloseButton needs a panel from makeWindowShell")
@@ -394,6 +396,13 @@ public final class ShellDismissMonitor {
                 return false
             }
         }
+    }
+
+    /// A global monitor sees the events that go to other apps, and also a press on the
+    /// title bar of a shell whose app is inactive: that event carries the shell's own
+    /// window number (macOS 26, 2026-12-23).
+    func landedOnTheShell(_ ev: NSEvent) -> Bool {
+        ev.windowNumber == panel?.windowNumber
     }
 
     private static func isCommandW(_ ev: NSEvent) -> Bool {

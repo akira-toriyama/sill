@@ -32,6 +32,8 @@ monitor.start(panel: panel) { monitor.stop(); ShellFade().fadeOut(panel) }
 
 - A shell that is not key gets no keys, so Esc and ⌘W work only after a click in it.
   A click in another app is the way out that always works.
+- A press on the shell's title bar is not a click in another app, though a global event
+  monitor reports it like one. The user can drag the shell and it stays up.
 - With `onCloseButton` off, AppKit closes the panel and the host is not told.
 - With `onCloseButton` on, the panel must come from `makeWindowShell`. If its delegate
   implements `windowShouldClose`, AppKit asks the delegate and not the shell.
