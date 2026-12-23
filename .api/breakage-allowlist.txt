@@ -17,3 +17,8 @@
 # initializer, because the differ does not look at ColorBridge (it has no
 # product).
 API breakage: constructor NSColor.init(_:) has been removed
+
+# why: `package` access, so no consumer could call it: it was the seam that drew
+# prism's filter samples. `previewContent(_:filter:palette:_:)` took its place,
+# with a closure that sets the menu up. The differ reports `package` names too.
+API breakage: func ThemedMenu.previewFiltering(_:filter:palette:) has been removed

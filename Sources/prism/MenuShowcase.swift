@@ -161,7 +161,8 @@ private struct PopUpMenuDemo: View {
         m.palette = p
         setUpPopUpMenu(m)
         m.title = row
-        m.items = popUpMenuItems { last = $0 }
+        m.items = popUpMenuItems { last = $0; prismLog("ThemedMenu", "picked \($0)") }
+        m.onOpenChange = { prismLog("ThemedMenu", $0 ? "opened" : "closed") }
         m.present(at: window.convertPoint(fromScreen: point), in: window)
     }
 }
