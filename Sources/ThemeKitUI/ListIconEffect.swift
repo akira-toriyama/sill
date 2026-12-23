@@ -35,7 +35,7 @@ public enum ListIconEffect: String, Equatable, Sendable, CaseIterable {
         func eased(_ p: Double) -> Double { (1 - cos(.pi * p)) / 2 }
         switch self {
         case .bounce:
-            for (from, to) in zip(Self.bounceSizes, Self.bounceSizes.dropFirst()) where t > from.at && t < to.at {
+            for (from, to) in zip(Self.bounceSizes, Self.bounceSizes.dropFirst()) where t >= from.at && t < to.at {
                 return (from.scale + (to.scale - from.scale) * eased((t - from.at) / (to.at - from.at)), 1)
             }
             return (1, 1)

@@ -34,6 +34,7 @@ final class ListIconEffectTests: XCTestCase {
         let bounce = poses(.bounce), pulse = poses(.pulse)
         XCTAssertEqual(bounce.map(\.scale).max()!, 1.24, accuracy: 0.005)
         XCTAssertEqual(bounce.map(\.scale).min()!, 0.90, accuracy: 0.005)
+        XCTAssertEqual(ListIconEffect.bounce.pose(at: 0.18).scale, 1.24, "the turn itself, between two stretches")
         XCTAssertTrue(bounce.allSatisfy { $0.opacity == 1 })
         XCTAssertEqual(pulse.map(\.opacity).min()!, 0.30, accuracy: 0.001, "the image never goes away")
         XCTAssertTrue(pulse.allSatisfy { $0.scale == 1 })
