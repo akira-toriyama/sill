@@ -121,6 +121,19 @@ public struct ListItem<ID: Hashable & Sendable> {
         var c = self; c.accent = color; return c
     }
 
+    /// What the leading image does each time the pointer comes onto the row — once
+    /// per visit, whatever the image is (a Phosphor glyph, a favicon, an app icon).
+    /// nil (default) = nothing. In a `hosted` list whose highlight follows the
+    /// pointer, the highlight's arrival plays it. Not played under Reduce Motion.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var iconEffect: ListIconEffect?
+
+    /// A copy whose leading image plays `effect` (see ``iconEffect``).
+    public func animatingIcon(_ effect: ListIconEffect?) -> ListItem {
+        var c = self; c.iconEffect = effect; return c
+    }
+
     /// The pure shadow the cores see — no NSImage crosses into `ListCore`.
     public var asRow: ListRow<ID> {
         let rowKind: RowKind

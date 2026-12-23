@@ -26,6 +26,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     var isCollapsed: Bool = false      // collapsible-header caret state (binding- or Kind-driven)
     var dimmed: Bool = false           // lifted drag source / chunk member (M2c)
     var drop: RowDrop? = nil           // drop affordance this row draws (M2c)
+    var frozenIconEffect: FrozenFrame? = nil   // a preview's still of `item.iconEffect`
 
     private var rowSurface: NSColor? { style.surfaceColor ?? palette.background }
     /// The list's palette with `item.accent` in the place of `primary`, and of the
@@ -435,7 +436,14 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 Color.clear      // keep the column reserved even when this row has no image
             }
         }
+        .modifier(OptionalIconEffect(effect: item.iconEffect, isPointed: isPointed, frozen: frozenIconEffect))
         .frame(width: metrics.imageBox, height: metrics.imageBox)
+    }
+
+    /// Whether the pointer is on this row, for `iconEffect`. A `hosted` list gets no
+    /// hover of its own: there the highlight that follows the pointer stands for it.
+    private var isPointed: Bool {
+        isHovered || (style.hosted && style.highlightFollowsHover && isHighlighted)
     }
 
     @ViewBuilder private var textStack: some View {
@@ -572,6 +580,20 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     private var isSeparator: Bool {
         if case .separator = item.kind { return true }
         return false
+    }
+}
+
+/// `IconEffectPlayer` on a row that has an effect; nothing at all on one that has none.
+private struct OptionalIconEffect: ViewModifier {
+    let effect: ListIconEffect?
+    let isPointed: Bool
+    let frozen: FrozenFrame?
+    func body(content: Content) -> some View {
+        if let effect {
+            content.modifier(IconEffectPlayer(effect: effect, isPointed: isPointed, frozen: frozen))
+        } else {
+            content
+        }
     }
 }
 
