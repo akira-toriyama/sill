@@ -52,9 +52,9 @@ final class PopupFadeTests: XCTestCase {
         var picks = 0
         menu.items = [.init("Alpha") { picks += 1 }, .init("Beta") { picks += 1 }]
         menu.previewAnchor = anchor
-        menu.fade.reduceMotion = { false }
+        menu.fade.reduceMotion = false
         return Popup(name: "menu", panel: { menu.panel }, setFade: { menu.fade.duration = $0 },
-                     reduceMotion: { on in menu.fade.reduceMotion = { on } },
+                     reduceMotion: { menu.fade.reduceMotion = $0 },
                      open: { menu.present(from: anchor) }, close: { menu.dismiss() },
                      snapOpen: { menu.previewOpen = true }, picks: { picks })
     }
@@ -66,18 +66,18 @@ final class PopupFadeTests: XCTestCase {
         combo.onSelect = { _ in picks += 1 }
         host.addSubview(combo.field)
         combo.field.frame = host.bounds
-        combo.fade.reduceMotion = { false }
+        combo.fade.reduceMotion = false
         return Popup(name: "combo", panel: { combo.panel }, setFade: { combo.fade.duration = $0 },
-                     reduceMotion: { on in combo.fade.reduceMotion = { on } },
+                     reduceMotion: { combo.fade.reduceMotion = $0 },
                      open: { _ = combo.field.onMoveDown?() }, close: { _ = combo.field.onEscape?() },
                      snapOpen: { combo.previewOpen = true }, picks: { picks })
     }
 
     private func tooltip() -> Popup {
         let tip = ThemedTooltip(anchor: anchor(), text: "Add item", palette: theme())
-        tip.fade.reduceMotion = { false }
+        tip.fade.reduceMotion = false
         return Popup(name: "tooltip", panel: { tip.panel }, setFade: { tip.fade.duration = $0 },
-                     reduceMotion: { on in tip.fade.reduceMotion = { on } },
+                     reduceMotion: { tip.fade.reduceMotion = $0 },
                      open: { tip.show() }, close: { tip.hide() },
                      snapOpen: { tip.previewVisible = true }, picks: { 0 })
     }
@@ -235,7 +235,7 @@ final class PopupFadeTests: XCTestCase {
         var menu: ThemedMenu? = ThemedMenu(palette: theme())
         menu?.items = [.init("Alpha")]
         menu?.fade.duration = 0.2
-        menu?.fade.reduceMotion = { false }
+        menu?.fade.reduceMotion = false
         menu?.present(from: anchor)
         let panel = try XCTUnwrap(menu?.panel)
         XCTAssertTrue(reaches { panel.alphaValue == 1 })

@@ -669,7 +669,9 @@ public final class ThemedComboBox: NSObject {
         reframe()
     }
 
-    private var reduceMotion: Bool { fade.reduceMotion() }
+    private var reduceMotion: Bool {
+        fade.reduceMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     deinit {
         // The glue observers are torn down by `PopupGlue`'s own deinit; only the
