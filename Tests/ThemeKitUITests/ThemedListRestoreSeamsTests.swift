@@ -135,7 +135,7 @@ final class ThemedListRestoreSeamsTests: XCTestCase {
         let hot = raster(list(sectioned().map { $0.id == "B" ? $0.emphasized() : $0 }))
         // The "B" header is the 4th of six 24-40pt rows; compare the whole
         // raster and require the difference to carry the accent.
-        let d = diff(hot, plain, matches: theme.primary)
+        let d = hot.visibleDifference(from: plain, matching: theme.primary)
         XCTAssertGreaterThan(d.count, 0, "emphasis must change the drawn header")
         XCTAssertTrue(d.hitsColor, "an emphasized header must draw in `primary`")
     }
@@ -202,8 +202,8 @@ final class ThemedListRestoreSeamsTests: XCTestCase {
         let banded = ontoOnly.dropBand { _ in ["B", "b1", "b2"] }
 
         let base = raster(control)
-        let ring = diff(raster(ontoOnly), base, matches: theme.primary)
-        let area = diff(raster(banded), base, matches: theme.primary)
+        let ring = raster(ontoOnly).visibleDifference(from: base, matching: theme.primary)
+        let area = raster(banded).visibleDifference(from: base, matching: theme.primary)
 
         XCTAssertGreaterThan(ring.count, 0, "the control must actually differ from the ring shot")
         XCTAssertGreaterThan(area.count, 0, "the band must draw")
@@ -240,32 +240,8 @@ final class ThemedListRestoreSeamsTests: XCTestCase {
     private let width: CGFloat = 320
     private let height: CGFloat = 200
 
-    private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
-        let r = rasterizeHosted(view, width: width, height: height)
-        XCTAssertFalse(r.px.isEmpty, "the hosted view produced no bitmap")
-        return r
-    }
-
-    /// Differing pixel count over the whole raster, plus whether any differing
-    /// pixel in `a` lands within `tol`/channel of `color`.
-    private func diff(_ a: (px: [UInt8], w: Int, h: Int), _ b: (px: [UInt8], w: Int, h: Int),
-                      matches color: NSColor? = nil, tol: Int = 40) -> (count: Int, hitsColor: Bool) {
-        guard a.w == b.w, a.h == b.h, !a.px.isEmpty else { return (0, false) }
-        var cr = 0, cg = 0, cb = 0
-        if let c = color?.usingColorSpace(.sRGB) {
-            cr = Int(c.redComponent * 255); cg = Int(c.greenComponent * 255); cb = Int(c.blueComponent * 255)
-        }
-        var n = 0, hit = false
-        for i in stride(from: 0, to: a.px.count, by: 4) {
-            let dr = abs(Int(a.px[i]) - Int(b.px[i]))
-            let dg = abs(Int(a.px[i + 1]) - Int(b.px[i + 1]))
-            let db = abs(Int(a.px[i + 2]) - Int(b.px[i + 2]))
-            guard dr + dg + db > 12 else { continue }
-            n += 1
-            if color != nil, abs(Int(a.px[i]) - cr) <= tol,
-               abs(Int(a.px[i + 1]) - cg) <= tol, abs(Int(a.px[i + 2]) - cb) <= tol { hit = true }
-        }
-        return (n, hit)
+    private func raster<V: View>(_ view: V) -> Raster {
+        drawn(rasterizeHosted(view, width: width, height: height))
     }
 
 }

@@ -28,6 +28,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 import Palette
 import PaletteKit
 import Effects
@@ -80,20 +81,7 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
     }
 
     private func snapshot(_ host: NSHostingView<AnyView>) -> [UInt8] {
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep"); return []
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage else { XCTFail("no image"); return [] }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return buf
+        drawn(rasterize(host)).px
     }
 
     private func raster<V: View>(_ view: V) -> [UInt8] {

@@ -54,7 +54,7 @@ final class ListIconEffectTests: XCTestCase {
         }
     }
 
-    private func shot(_ effect: ListIconEffect?, _ preview: ListPreview<String>) -> (px: [UInt8], w: Int, h: Int) {
+    private func shot(_ effect: ListIconEffect?, _ preview: ListPreview<String>) -> Raster {
         let r = rasterizeHosted(ThemedListView(items: items(effect), palette: theme, preview: preview),
                                 width: width, height: 60)
         XCTAssertGreaterThan(r.w, 0, "the hosted view produced no bitmap")
@@ -63,7 +63,7 @@ final class ListIconEffectTests: XCTestCase {
 
     /// The icon of the row at `row`: how wide its ink is in points, and how far its
     /// strongest pixel is from the background.
-    private func icon(_ r: (px: [UInt8], w: Int, h: Int), row: Int) -> (width: CGFloat, strength: Int) {
+    private func icon(_ r: Raster, row: Int) -> (width: CGFloat, strength: Int) {
         let s = CGFloat(r.w) / width
         var lo = Int.max, hi = Int.min, strength = 0
         for y in Int(CGFloat(row) * 30 * s) ..< Int(CGFloat(row + 1) * 30 * s) {
