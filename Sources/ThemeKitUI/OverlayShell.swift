@@ -14,7 +14,8 @@
 //   * `orderFrontRegardless`, never `makeKey`/`orderFront`: shows while its app is
 //     inactive (always, for an `.accessory` app) without activating it;
 //   * the shadow, when on, is re-traced whenever the frame or content changes —
-//     a borderless window caches its silhouette.
+//     a borderless window caches its silhouette;
+//   * line-pets in it stop walking while the window cannot be seen (`OverlaySight`).
 //
 // Free-standing overlays place themselves with `show(at:)`. One that rides a
 // parent window instead goes through ThemeKit's `ChildOverlayGlue` with `panel`.
@@ -31,7 +32,7 @@ public final class OverlayShell<Content: View> {
     /// (`ShellFade`) or the window number; the overlay properties are not meant to
     /// be changed on it.
     public let panel: ShellPanel
-    private let host: NSHostingView<Content>
+    private let host: NSHostingView<OverlayContent<Content>>
 
     /// - Parameters mirror `WindowShellSpec.overlay(level:collectionBehavior:hasShadow:)`.
     public init(level: NSWindow.Level = .statusBar,
@@ -41,7 +42,7 @@ public final class OverlayShell<Content: View> {
         panel = makeWindowShell(.overlay(level: level,
                                          collectionBehavior: collectionBehavior,
                                          hasShadow: hasShadow))
-        host = NSHostingView(rootView: rootView)
+        host = NSHostingView(rootView: OverlayContent(content: rootView, sight: OverlaySight(of: panel)))
         host.sizingOptions = []
         host.safeAreaRegions = []
         panel.contentView = host
@@ -50,9 +51,9 @@ public final class OverlayShell<Content: View> {
     /// The hosted SwiftUI view. Setting it re-renders the overlay in place (and
     /// re-traces a shadow when the overlay is on screen).
     public var rootView: Content {
-        get { host.rootView }
+        get { host.rootView.content }
         set {
-            host.rootView = newValue
+            host.rootView.content = newValue
             if panel.isVisible { retraceShadow() }
         }
     }

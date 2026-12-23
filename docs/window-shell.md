@@ -125,6 +125,20 @@ frame, so the tree panel, whose height follows its rows, keeps its lap time and 
 pets keep their place on the lap through a resize. The same formula for the AppKit
 `drawLinePets` is `linePetSpeed(around:lapSeconds:)` (Effects).
 
+The clock costs CPU for as long as it runs, so two things bound it. It draws at most
+`maxFramesPerSecond` frames, 30 by default. In an `OverlayShell` it draws none while
+AppKit reports that the window cannot be seen: ordered out, gone with its parent, or
+wholly covered. A SwiftUI clock in any other window goes on in all three cases.
+
+Two pets in an 800 × 500 pt `OverlayShell` on a 60 Hz display, four runs of each
+(macOS 26 VM, release build, 2026-12-23):
+
+| | CPU, per cent of a core |
+|---|---|
+| 60 frames per second | 11.4 to 13.4, median 11.9 |
+| 30 frames per second | 5.7 to 11.3, median 6.7 |
+| ordered out | 0.1 to 0.2 |
+
 ## The blurred background
 
 A shell's window is clear, so its content draws the background.

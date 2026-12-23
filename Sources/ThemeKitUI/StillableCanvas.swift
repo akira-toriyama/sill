@@ -13,6 +13,9 @@ import SwiftUI
 /// `ReduceMotionStill.loop` under Reduce Motion. An explicit frame wins;
 /// Reduce Motion only supplies one when the caller supplied none.
 ///
+/// The live clock is paused while the `OverlayShell` around it cannot be seen
+/// (`OverlaySight`).
+///
 /// Internal. `PixelSpriteView` follows the same clock rule but draws an `Image`
 /// through three modes rather than a `Canvas` through two, and keeps its own
 /// branch.
@@ -27,6 +30,7 @@ struct StillableCanvas: View {
 
     @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isOverlaySeen) private var isOverlaySeen
 
     private var stillFrame: FrozenFrame? {
         frozen ?? (reduceMotion ? ReduceMotionStill.loop : nil)
@@ -38,7 +42,8 @@ struct StillableCanvas: View {
                 paint(&ctx, size, f.clock(run: run(size)))
             }
         } else {
-            TimelineView(.animation(minimumInterval: 1 / maxFramesPerSecond)) { timeline in
+            TimelineView(.animation(minimumInterval: 1 / maxFramesPerSecond,
+                                    paused: !isOverlaySeen)) { timeline in
                 Canvas { ctx, size in
                     paint(&ctx, size, timeline.date.timeIntervalSince(start))
                 }

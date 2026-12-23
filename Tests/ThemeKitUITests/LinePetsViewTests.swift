@@ -138,4 +138,40 @@ final class LinePetsViewTests: XCTestCase {
         XCTAssertLessThanOrEqual(slow, 6, "at most 10 a second")
         XCTAssertGreaterThan(frames(maxFramesPerSecond: 1000), slow, "the cap is what held it back")
     }
+
+    // MARK: - Out of sight
+
+    /// A window whose occlusion the test decides.
+    private final class Occludable: NSWindow {
+        var seen = true {
+            didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
+        }
+        override var occlusionState: NSWindow.OcclusionState { seen ? .visible : [] }
+    }
+
+    func testTheClockRestsWhileTheOverlayIsNotSeen() {
+        let drawn = Counter()
+        let window = Occludable(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+                                styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: OverlayContent(content: counted(drawn, maxFramesPerSecond: 60),
+                                                                    sight: OverlaySight(of: window)))
+        defer { window.contentView = nil }
+        XCTAssertGreaterThan(draws(drawn, during: 0.3), 0, "seen until AppKit says otherwise")
+        window.seen = false
+        XCTAssertEqual(draws(drawn, during: 0.3), 0, "nobody sees it")
+        window.seen = true
+        XCTAssertGreaterThan(draws(drawn, during: 0.3), 0, "it walks on")
+    }
+
+    /// The shell tells its content. AppKit posts the notification from an app's event
+    /// loop, which a test does not run, so the test posts it.
+    func testAnOverlayShellRestsItsContentWhenOrderedOut() {
+        let drawn = Counter()
+        let shell = OverlayShell(rootView: counted(drawn, maxFramesPerSecond: 60))
+        shell.show(at: CGRect(x: 100, y: 100, width: 100, height: 100))
+        XCTAssertGreaterThan(draws(drawn, during: 0.3), 0)
+        shell.hide()
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: shell.panel)
+        XCTAssertEqual(draws(drawn, during: 0.3), 0)
+    }
 }
