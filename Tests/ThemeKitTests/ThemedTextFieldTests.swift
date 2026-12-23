@@ -145,6 +145,22 @@ final class ThemedTextFieldTests: XCTestCase {
         XCTAssertEqual(editor?.selectedRange(), NSRange(location: 0, length: 6))
     }
 
+    /// macOS 26 opens its one-time-code AutoFill window, which takes key, under
+    /// an editable field whose content type is nil or empty. The headless suite
+    /// cannot show that window, so this pins what keeps it away: a type that is
+    /// not empty and not one AppKit fills, on the field and on its live editor.
+    func testContentTypeKeepsOneTimeCodeAutoFillAway() throws {
+        let (f, win) = fieldInKeyWindow()
+        defer { win.orderOut(nil) }
+        let inner = try XCTUnwrap(f.subviews.compactMap { $0 as? NSTextField }.first)
+        XCTAssertTrue(f.focus())
+        let editor = try XCTUnwrap(inner.currentEditor() as? NSTextView)
+        for type in [inner.contentType, editor.contentType] {
+            XCTAssertFalse((type?.rawValue ?? "").isEmpty)
+            XCTAssertFalse([.oneTimeCode, .username, .password].contains(type))
+        }
+    }
+
     /// Clear-button parity: clearText empties the field AND notifies onChange,
     /// unlike the silent `stringValue` setter — so a bound search list refreshes.
     func testClearTextFiresOnChange() {
