@@ -76,4 +76,66 @@ final class LinePetsViewTests: XCTestCase {
         let view = LinePetsView(pets: [.chomp], inset: inset, scale: 1, lapSeconds: 0, frozen: .seconds(1))
         XCTAssertNil(leaderX(view, width: 200))
     }
+
+    // MARK: - The chase
+
+    /// The pets walk the top edge at a lap position of 40 and 40 − gap: a wider gap
+    /// puts the second pet further back, and nil is 24 × `scale`.
+    func testChaseGapPlacesTheNextPet() {
+        func shot(_ gap: CGFloat?) -> [UInt8] {
+            var v = LinePetsView(pets: [.chomp, .ghost], inset: inset, scale: 1, speed: 40, frozen: .seconds(1))
+            v.chaseGap = gap
+            return rasterizeHosted(v, width: 200, height: height).px
+        }
+        XCTAssertFalse(shot(nil).isEmpty)
+        XCTAssertEqual(shot(nil), shot(24))
+        XCTAssertNotEqual(shot(24), shot(28))
+
+        // One pet, drawn `gap` behind where the leader is.
+        func lone(_ v: LinePetsView) -> CGFloat? { leaderX(v, width: 200) }
+        var pair = LinePetsView(pets: [.ghost, .ghost], inset: inset, scale: 1, speed: 100, frozen: .seconds(1))
+        pair.chaseGap = 60
+        let leader = LinePetsView(pets: [.ghost], inset: inset, scale: 1, speed: 100, frozen: .seconds(1))
+        // Their centre is the leader's, half the gap back.
+        XCTAssertEqual(lone(pair) ?? 0, (lone(leader) ?? 0) - 30, accuracy: 2)
+    }
+
+    // MARK: - The clock
+
+    private final class Counter { var n = 0 }
+
+    /// The pets' canvas, counting the frames it draws.
+    private func counted(_ drawn: Counter, maxFramesPerSecond: Double) -> some View {
+        StillableCanvas(frozen: nil, maxFramesPerSecond: maxFramesPerSecond, run: { _ in 1 }) { ctx, _, now in
+            drawn.n += 1
+            ctx.fill(Path(CGRect(x: now, y: 0, width: 10, height: 10)), with: .color(.red))
+        }
+        .frame(width: 100, height: 100)
+        .environment(\._accessibilityReduceMotion, false)
+    }
+
+    private func draws(_ drawn: Counter, during seconds: TimeInterval) -> Int {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))     // let the last change land
+        let before = drawn.n
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+        return drawn.n - before
+    }
+
+    /// Frames a live canvas draws in half a second, in an unordered window.
+    private func frames(maxFramesPerSecond: Double) -> Int {
+        let drawn = Counter()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: counted(drawn, maxFramesPerSecond: maxFramesPerSecond))
+        defer { window.contentView = nil }
+        return draws(drawn, during: 0.5)
+    }
+
+    func testTheFrameCapHoldsTheClockBack() {
+        XCTAssertEqual(LinePetsView().maxFramesPerSecond, 30)
+        let slow = frames(maxFramesPerSecond: 10)
+        XCTAssertGreaterThan(slow, 0, "the clock runs")
+        XCTAssertLessThanOrEqual(slow, 6, "at most 10 a second")
+        XCTAssertGreaterThan(frames(maxFramesPerSecond: 1000), slow, "the cap is what held it back")
+    }
 }

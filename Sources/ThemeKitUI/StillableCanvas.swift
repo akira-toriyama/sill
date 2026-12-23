@@ -3,9 +3,9 @@ import SwiftUI
 /// The clock `LinePetsView` draws against, and the one place that decides
 /// whether it runs.
 ///
-/// Live = `TimelineView(.animation)` with a birth-relative clock
-/// (`timeline.date.timeIntervalSince(start)`; `start` is `@State` that is only
-/// ever read). Still = a static `Canvas` at the clock value of one `FrozenFrame`.
+/// Live = `TimelineView(.animation)`, at most `maxFramesPerSecond`, with a
+/// birth-relative clock (`timeline.date.timeIntervalSince(start)`; `start` is
+/// `@State` that is only ever read). Still = a static `Canvas` at the clock value of one `FrozenFrame`.
 /// `paint` must stay a PURE function of `now` — nothing in it may write
 /// `@State` — so the same frame can be drawn any number of times.
 ///
@@ -18,6 +18,8 @@ import SwiftUI
 /// branch.
 struct StillableCanvas: View {
     let frozen: FrozenFrame?
+    /// The most frames the live clock draws in a second.
+    let maxFramesPerSecond: Double
     /// Seconds one run takes in a canvas of the given size — what a frozen
     /// fraction is a share of.
     let run: (CGSize) -> TimeInterval
@@ -36,7 +38,7 @@ struct StillableCanvas: View {
                 paint(&ctx, size, f.clock(run: run(size)))
             }
         } else {
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation(minimumInterval: 1 / maxFramesPerSecond)) { timeline in
                 Canvas { ctx, size in
                     paint(&ctx, size, timeline.date.timeIntervalSince(start))
                 }
