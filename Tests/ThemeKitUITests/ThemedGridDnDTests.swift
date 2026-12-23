@@ -70,13 +70,11 @@ final class ThemedGridDnDTests: XCTestCase {
 
     // MARK: render (freeze seams — comparators as in FreezeSeamRenderTests)
 
-    private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
-        let r = rasterizeHosted(view, width: width, height: height)
-        XCTAssertFalse(r.px.isEmpty, "the hosted view produced no bitmap")
-        return r
+    private func raster<V: View>(_ view: V) -> Raster {
+        drawn(rasterizeHosted(view, width: width, height: height))
     }
 
-    private func diff(_ a: (px: [UInt8], w: Int, h: Int), _ b: (px: [UInt8], w: Int, h: Int),
+    private func diff(_ a: Raster, _ b: Raster,
                       matches color: NSColor? = nil, tol: Int = 40) -> (count: Int, hitsColor: Bool) {
         var cr = 0, cg = 0, cb = 0
         if let c = color?.usingColorSpace(.sRGB) {

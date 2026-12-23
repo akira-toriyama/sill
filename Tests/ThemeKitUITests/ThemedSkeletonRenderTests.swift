@@ -16,6 +16,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -34,60 +35,12 @@ final class ThemedSkeletonRenderTests: XCTestCase {
         setPalette(cobalt)
     }
 
-    // MARK: - raster helpers (the ThemedDividerRenderTests idiom)
-
-    private let scale: CGFloat = 2
-
     private func render<V: View>(_ view: V, width: CGFloat, height: CGFloat) -> Raster {
-        let renderer = ImageRenderer(content: view.frame(width: width, height: height))
-        renderer.scale = scale
-        guard let img = renderer.cgImage else {
-            XCTFail("ImageRenderer produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
-    }
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-
-        /// Unpremultiplied sRGB at a DEVICE-pixel coordinate.
-        func at(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
-            let i = (y * w + x) * 4
-            let a = Double(px[i + 3]) / 255
-            guard a > 0 else { return (0, 0, 0, 0) }
-            return (Double(px[i]) / 255 / a, Double(px[i + 1]) / 255 / a,
-                    Double(px[i + 2]) / 255 / a, a)
-        }
-    }
-
-    private func sRGB(_ c: NSColor) -> (r: Double, g: Double, b: Double, a: Double) {
-        let s = c.usingColorSpace(.sRGB)!
-        return (Double(s.redComponent), Double(s.greenComponent),
-                Double(s.blueComponent), Double(s.alphaComponent))
+        TestSupport.render(view.frame(width: width, height: height))
     }
 
     /// The wash a palette paints — `muted` at the `.subtle` ink tier.
-    private func tint(_ p: ResolvedPalette) -> (r: Double, g: Double, b: Double, a: Double) {
-        sRGB(p.ink(.subtle, of: .muted))
-    }
-
-    private func assertHue(_ got: (r: Double, g: Double, b: Double, a: Double),
-                           is expected: (r: Double, g: Double, b: Double, a: Double),
-                           _ message: String, tolerance: Double = 0.03,
-                           file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(got.r, expected.r, accuracy: tolerance, "\(message) (r)", file: file, line: line)
-        XCTAssertEqual(got.g, expected.g, accuracy: tolerance, "\(message) (g)", file: file, line: line)
-        XCTAssertEqual(got.b, expected.b, accuracy: tolerance, "\(message) (b)", file: file, line: line)
-    }
+    private func tint(_ p: ResolvedPalette) -> NSColor { p.ink(.subtle, of: .muted) }
 
     // MARK: - the wash is the canonical role, at the canonical tier
 
@@ -97,7 +50,7 @@ final class ThemedSkeletonRenderTests: XCTestCase {
         let e = tint(dracula)
         let got = r.at(r.w / 2, r.h / 2)
         assertHue(got, is: e, "wash hue = muted role")
-        XCTAssertEqual(got.a, e.a, accuracy: 0.02, "wash alpha = the .subtle ink tier")
+        XCTAssertEqual(got.a, sRGB(e).a, accuracy: 0.02, "wash alpha = the .subtle ink tier")
     }
 
     func testRectangularFillsItsCorners() {
@@ -143,7 +96,7 @@ final class ThemedSkeletonRenderTests: XCTestCase {
         let edge = r.at(6, r.h / 2).a
         XCTAssertGreaterThan(centre, edge + 0.03,
                              "the frozen wave parks its highlight band mid-cell")
-        XCTAssertEqual(edge, tint(dracula).a, accuracy: 0.03,
+        XCTAssertEqual(edge, sRGB(tint(dracula)).a, accuracy: 0.03,
                        "clear of the band the wash is the plain tint")
     }
 

@@ -26,6 +26,25 @@ final class TrailTests: XCTestCase {
         XCTAssertEqual(m.map { $0.point.x }, [0, 30, 60, 90, 100])
     }
 
+    /// The walk adds `interval` up, so on a length that the interval divides it
+    /// can stop a rounding error short of the end (16.8 × 5 ⇒ 83.99999999999999).
+    func testResampleMarksTheEndOnceWhenTheIntervalDividesTheLength() {
+        for tenths in 5...200 {
+            let interval = Double(tenths) / 10
+            for count in 1...60 {
+                let length = interval * Double(count)
+                for angle in [0.0, 0.7, 2.5] {
+                    let end = (x: 3 + length * cos(angle), y: -7 + length * sin(angle))
+                    let m = resampleAlongPolyline([(x: 3, y: -7), end], interval: interval)
+                    guard m.count == count + 1, let last = m.last, last.point == end else {
+                        return XCTFail("interval \(interval) × \(count) at \(angle): \(m.count) marks, "
+                                       + "ending at \(m.suffix(2).map(\.point)) instead of once at \(end)")
+                    }
+                }
+            }
+        }
+    }
+
     func testResampleCarriesAcrossCorner() {
         // L-shape: right 50 then up 50, interval 25. Spacing must carry through
         // the join: 0,25,50 (corner) along x, then 25,50 up y → y = 25, 50.

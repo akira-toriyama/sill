@@ -15,6 +15,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -39,8 +40,6 @@ final class ThemedMenuTriggerRenderTests: XCTestCase {
     // MARK: - raster helpers (hosting + cacheDisplay — see header; 1x scale,
     // an offscreen view has no window to inherit a backing scale from)
 
-    private let scale: CGFloat = 1
-
     private func render<V: View>(_ view: V) -> Raster {
         let h = NSHostingView(rootView: view.fixedSize())
         h.frame = NSRect(x: 0, y: 0, width: 400, height: 100)
@@ -48,58 +47,12 @@ final class ThemedMenuTriggerRenderTests: XCTestCase {
         let fit = h.fittingSize
         h.frame = NSRect(origin: .zero, size: fit)
         h.layoutSubtreeIfNeeded()
-        guard let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds) else {
-            XCTFail("no caching rep")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        h.cacheDisplay(in: h.bounds, to: rep)
-        guard let img = rep.cgImage else {
-            XCTFail("cacheDisplay produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
+        return drawn(rasterize(h))
     }
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-        func at(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
-            let i = (y * w + x) * 4
-            let a = Double(px[i + 3]) / 255
-            guard a > 0 else { return (0, 0, 0, 0) }
-            return (Double(px[i]) / 255 / a, Double(px[i + 1]) / 255 / a,
-                    Double(px[i + 2]) / 255 / a, a)
-        }
-    }
-
-    private func sRGB(_ c: NSColor) -> (r: Double, g: Double, b: Double, a: Double) {
-        let s = c.usingColorSpace(.sRGB)!
-        return (Double(s.redComponent), Double(s.greenComponent),
-                Double(s.blueComponent), Double(s.alphaComponent))
-    }
-
-    private func assertHue(_ got: (r: Double, g: Double, b: Double, a: Double),
-                           is expected: NSColor, _ message: String,
-                           tolerance: Double = 0.03,
-                           file: StaticString = #filePath, line: UInt = #line) {
-        let e = sRGB(expected)
-        XCTAssertEqual(got.r, e.r, accuracy: tolerance, "\(message) (r)", file: file, line: line)
-        XCTAssertEqual(got.g, e.g, accuracy: tolerance, "\(message) (g)", file: file, line: line)
-        XCTAssertEqual(got.b, e.b, accuracy: tolerance, "\(message) (b)", file: file, line: line)
-    }
-
-    private func dpx(_ pt: CGFloat) -> Int { Int(pt * scale) }
 
     /// The outlined resting stroke: strokeBorder puts the 1 pt stroke fully
     /// inside the edge — at 1x that is the top pixel row, at centre-x.
-    private func edge(_ r: Raster) -> (r: Double, g: Double, b: Double, a: Double) {
+    private func edge(_ r: Raster) -> RGBA {
         r.at(r.w / 2, 0)
     }
 

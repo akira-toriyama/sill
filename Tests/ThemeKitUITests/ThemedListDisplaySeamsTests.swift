@@ -54,7 +54,7 @@ final class ThemedListDisplaySeamsTests: XCTestCase {
     }
 
     func testDimmedFadesTheRowButKeepsTheSelectionVisible() {
-        func shot(_ items: [ListItem<String>], selection: Set<String> = []) -> (px: [UInt8], w: Int, h: Int) {
+        func shot(_ items: [ListItem<String>], selection: Set<String> = []) -> Raster {
             var style = ThemedListStyle()
             style.selectionMode = .single
             return raster(ThemedListView<String>(items: items, style: style, palette: theme,
@@ -64,11 +64,11 @@ final class ThemedListDisplaySeamsTests: XCTestCase {
                      ListItem<String>(id: "b", primary: "Second")]
         let dimmedItems = items.map { $0.id == "b" ? $0.dimmed() : $0 }
 
-        XCTAssertGreaterThan(diff(shot(dimmedItems), shot(items)).count, 0,
+        XCTAssertGreaterThan(shot(dimmedItems).visibleDifference(from: shot(items)).count, 0,
                              "the dim must change the drawn row")
         // Selected + dimmed still shows the selection wash: it must differ from
         // the same dimmed list with NOTHING selected.
-        XCTAssertGreaterThan(diff(shot(dimmedItems, selection: ["b"]), shot(dimmedItems)).count, 0,
+        XCTAssertGreaterThan(shot(dimmedItems, selection: ["b"]).visibleDifference(from: shot(dimmedItems)).count, 0,
                              "a dimmed row's selection must remain visible")
     }
 
@@ -81,7 +81,7 @@ final class ThemedListDisplaySeamsTests: XCTestCase {
         return [h, ListItem<String>(id: "r", primary: "row")]
     }
 
-    private func shot(_ items: [ListItem<String>]) -> (px: [UInt8], w: Int, h: Int) {
+    private func shot(_ items: [ListItem<String>]) -> Raster {
         raster(ThemedListView<String>(items: items, style: ThemedListStyle(), palette: theme,
                                       preview: ListPreview()))
     }
@@ -89,14 +89,14 @@ final class ThemedListDisplaySeamsTests: XCTestCase {
     func testHeaderDrawsItsGlyph() {
         let glyph = phosphorImage("funnel", pt: 14)
         XCTAssertNotNil(glyph)
-        let d = diff(shot(header(glyph)), shot(header(nil)))
+        let d = shot(header(glyph)).visibleDifference(from: shot(header(nil)))
         XCTAssertGreaterThan(d.count, 0, "a header with an image must draw it — it used to be dropped")
     }
 
     func testEmphasizedHeaderGlyphRidesTheAccent() {
         let glyph = phosphorImage("funnel", pt: 14)
-        let d = diff(shot(header(glyph, emphasized: true)), shot(header(nil, emphasized: true)),
-                     matches: theme.primary)
+        let d = shot(header(glyph, emphasized: true))
+            .visibleDifference(from: shot(header(nil, emphasized: true)), matching: theme.primary)
         XCTAssertGreaterThan(d.count, 0)
         XCTAssertTrue(d.hitsColor, "an emphasized header's glyph must tint `primary` with the title")
     }
@@ -127,36 +127,12 @@ final class ThemedListDisplaySeamsTests: XCTestCase {
         XCTAssertNil(rowFor(sep, tooltips: true).helpText)
     }
 
-    // MARK: raster helpers (comparators mirror ThemedListRestoreSeamsTests)
+    // MARK: raster helpers
 
     private let width: CGFloat = 320
     private let height: CGFloat = 200
 
-    private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
-        let r = rasterizeHosted(view, width: width, height: height)
-        XCTAssertFalse(r.px.isEmpty, "the hosted view produced no bitmap")
-        return r
-    }
-
-    /// Differing pixel count over the whole raster, plus whether any differing
-    /// pixel in `a` lands within `tol`/channel of `color`.
-    private func diff(_ a: (px: [UInt8], w: Int, h: Int), _ b: (px: [UInt8], w: Int, h: Int),
-                      matches color: NSColor? = nil, tol: Int = 40) -> (count: Int, hitsColor: Bool) {
-        guard a.w == b.w, a.h == b.h, !a.px.isEmpty else { return (0, false) }
-        var cr = 0, cg = 0, cb = 0
-        if let c = color?.usingColorSpace(.sRGB) {
-            cr = Int(c.redComponent * 255); cg = Int(c.greenComponent * 255); cb = Int(c.blueComponent * 255)
-        }
-        var n = 0, hit = false
-        for i in stride(from: 0, to: a.px.count, by: 4) {
-            let dr = abs(Int(a.px[i]) - Int(b.px[i]))
-            let dg = abs(Int(a.px[i + 1]) - Int(b.px[i + 1]))
-            let db = abs(Int(a.px[i + 2]) - Int(b.px[i + 2]))
-            guard dr + dg + db > 12 else { continue }
-            n += 1
-            if color != nil, abs(Int(a.px[i]) - cr) <= tol,
-               abs(Int(a.px[i + 1]) - cg) <= tol, abs(Int(a.px[i + 2]) - cb) <= tol { hit = true }
-        }
-        return (n, hit)
+    private func raster<V: View>(_ view: V) -> Raster {
+        drawn(rasterizeHosted(view, width: width, height: height))
     }
 }

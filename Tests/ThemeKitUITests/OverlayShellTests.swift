@@ -12,6 +12,7 @@
 import XCTest
 import AppKit
 import SwiftUI
+import TestSupport
 import ThemeKit
 @testable import ThemeKitUI
 
@@ -97,10 +98,10 @@ final class OverlayShellTests: XCTestCase {
 
         let host = try XCTUnwrap(shell.panel.contentView)
         XCTAssertEqual(host.bounds.size, overlay.size)
-        XCTAssertTrue(isRed(try pixel(host, at: CGPoint(x: 30, y: 30))), "inside the square")
-        XCTAssertFalse(isRed(try pixel(host, at: CGPoint(x: 30, y: 70))),
+        XCTAssertTrue(isRed(pixel(host, at: CGPoint(x: 30, y: 30))), "inside the square")
+        XCTAssertFalse(isRed(pixel(host, at: CGPoint(x: 30, y: 70))),
                        "the square must not land in the overlay's bottom half (an unflipped y)")
-        XCTAssertFalse(isRed(try pixel(host, at: CGPoint(x: 150, y: 50))), "the rest stays empty")
+        XCTAssertFalse(isRed(pixel(host, at: CGPoint(x: 150, y: 50))), "the rest stays empty")
     }
 
     /// Updating `rootView` re-renders in place.
@@ -112,8 +113,8 @@ final class OverlayShellTests: XCTestCase {
         shell.rootView = Marker(at: CGRect(x: 150, y: 60, width: 20, height: 20))
         pump()
         let host = try XCTUnwrap(shell.panel.contentView)
-        XCTAssertFalse(isRed(try pixel(host, at: CGPoint(x: 10, y: 10))), "old position cleared")
-        XCTAssertTrue(isRed(try pixel(host, at: CGPoint(x: 160, y: 70))), "new position drawn")
+        XCTAssertFalse(isRed(pixel(host, at: CGPoint(x: 10, y: 10))), "old position cleared")
+        XCTAssertTrue(isRed(pixel(host, at: CGPoint(x: 160, y: 70))), "new position drawn")
     }
 
     // MARK: - helpers
@@ -136,28 +137,16 @@ final class OverlayShellTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
     }
 
-    private func isRed(_ px: (r: UInt8, g: UInt8, b: UInt8, a: UInt8)) -> Bool {
-        px.r > 200 && px.g < 60 && px.b < 60 && px.a > 200
+    private func isRed(_ c: RGBA) -> Bool {
+        c.r > 0.8 && c.g < 0.25 && c.b < 0.25 && c.a > 0.8
     }
 
-    /// The RGBA8 (sRGB, premultiplied) of `view` at point `p` — top-left origin,
-    /// points — read from its own cached display.
-    private func pixel(_ view: NSView, at p: CGPoint) throws -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8) {
+    /// The colour of `view` at point `p` — top-left origin, points — read from
+    /// its own cached display.
+    private func pixel(_ view: NSView, at p: CGPoint) -> RGBA {
         view.layoutSubtreeIfNeeded()
-        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: rep)
-        let img = try XCTUnwrap(rep.cgImage)
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        let scale = CGFloat(img.width) / view.bounds.width
-        let x = Int(p.x * scale), y = Int(p.y * scale)                     // row 0 = top
-        let i = (y * img.width + x) * 4
-        return (buf[i], buf[i + 1], buf[i + 2], buf[i + 3])
+        let r = drawn(rasterize(view))
+        let scale = CGFloat(r.w) / view.bounds.width
+        return r.at(Int(p.x * scale), Int(p.y * scale))
     }
 }

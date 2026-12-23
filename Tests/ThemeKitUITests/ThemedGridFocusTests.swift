@@ -10,6 +10,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -30,17 +31,7 @@ final class ThemedGridFocusTests: XCTestCase {
     }
 
     private func raster<V: View>(_ view: V) -> [UInt8] {
-        let host = NSHostingView(rootView: AnyView(view))
-        host.frame = NSRect(x: 0, y: 0, width: 200, height: 120)
-        host.layoutSubtreeIfNeeded()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep"); return []
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage, let data = img.dataProvider?.data else {
-            XCTFail("no image"); return []
-        }
-        return [UInt8](data as Data)
+        drawn(rasterizeHosted(view, width: 200, height: 120)).px
     }
 
     /// The opt-out must not change what the unfocused grid DRAWS — it only
