@@ -39,8 +39,9 @@ public extension CLIKit {
     }
 
     /// Resolve `argv` and act on it: nil for a bare argv (the app runs its
-    /// daemon; never nil in a grammar without domains), help or the version as an `ok`, a usage error as exit 2 with
+    /// daemon), help or the version as an `ok`, a usage error as exit 2 with
     /// `<tool>: <reason>` on stderr, otherwise whatever the handler returns.
+    /// Never nil in a grammar without domains, which runs its handler instead.
     /// Never exits, so a test can call it with any argv. In a debug build it
     /// stops on an exit 3 that help does not list (`needsDaemon` missing).
     @MainActor
