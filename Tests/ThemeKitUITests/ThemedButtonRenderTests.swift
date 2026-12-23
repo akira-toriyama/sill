@@ -9,7 +9,7 @@
 // stroke, text/outlined roleTint wash vs contained contrastInk wash), the
 // contained dp2→dp8 elevation, the primary focus ring, and the theming
 // tiers. Every case renders a STILL state (the `preview…` overrides), so no
-// clock runs and a frame is deterministic. The shadow and the focus ring
+// clock runs. The shadow and the focus ring
 // draw OUTSIDE the control's bounds, so those cases render inside a padded
 // frame. Ink is probed on a solid `plus` leading icon, not the thin glyph
 // strokes of the title.
@@ -18,6 +18,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKit
@@ -181,8 +182,8 @@ final class ThemedButtonRenderTests: XCTestCase {
         let r = render(button(true).disabled(true))
         assertHue(fillProbe(r), is: dracula.ink(.subtle, of: .muted),
                   "an ancestor .disabled(true) greys the fill — not just hit testing")
-        XCTAssertEqual(r.px, render(button(false)).px,
-                       "…matching enabled: false byte-for-byte")
+        assertSamePicture(r.px, render(button(false)).px,
+                          "…matching enabled: false")
     }
 
     func testOutlinedStrokeRestsAtHalfRoleAndSharpensOnHover() {

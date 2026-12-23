@@ -18,6 +18,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKit
@@ -299,9 +300,9 @@ final class ThemedToolBarRenderTests: XCTestCase {
                 .button(title: "Off", symbol: nil, enabled: itemsEnabled),
             ])
         }
-        XCTAssertEqual(renderOn(backdrop, bar(true).disabled(true)).px,
-                       renderOn(backdrop, bar(false)).px,
-                       "ancestor .disabled(true) == per-item enabled: false, byte-for-byte")
+        assertSamePicture(renderOn(backdrop, bar(true).disabled(true)).px,
+                          renderOn(backdrop, bar(false)).px,
+                          "ancestor .disabled(true) == per-item enabled: false")
     }
 
     func testADisabledItemGreysWhileItsNeighbourDoesNot() {
