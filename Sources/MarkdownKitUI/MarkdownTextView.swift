@@ -71,6 +71,8 @@ struct MarkdownTextView: NSViewRepresentable {
             MarkdownRenderer(style: rendererStyle, highlighter: nil).renderPlain(text)
         }
         textView.textStorage?.setAttributedString(rendered)
+        // The view draws a link in these attributes, over the ones in the text.
+        textView.linkTextAttributes?[.foregroundColor] = palette.primary
         (textView.layoutManager as? InlineCodePillLayoutManager)?.cornerRadius = style.pillCornerRadius
     }
 }

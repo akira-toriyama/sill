@@ -70,3 +70,103 @@ struct MockThemedPill: View {
         .padding(10)
     }
 }
+
+/// prism showcase for `ThemedPillCanvas`: 200 pills in one canvas over a striped
+/// backdrop, with one blur cut to the outline of all of them behind it.
+struct MockThemedPillCanvas: View, ShowcaseBench {
+    let p: ResolvedPalette
+    let themeName: String
+
+    private static let columns = 16
+    private static let step = CGSize(width: 44, height: 30)
+
+    /// Two-letter labels, as a hint overlay has. The first row is matched and half
+    /// typed, the second carries effect rims, and one pill each shows a miss, a
+    /// badge and a transform.
+    private var pills: [ThemedPillCanvasView.Pill] {
+        let letters = Array("ASDFGHJKLQWERTYUIOP")
+        return (0..<200).map { i in
+            let row = i / Self.columns
+            var pill = ThemedPillCanvasView.Pill(
+                label: String([letters[i / letters.count], letters[i % letters.count]]),
+                position: CGPoint(x: (CGFloat(i % Self.columns) + 0.5) * Self.step.width,
+                                  y: (CGFloat(row) + 0.5) * Self.step.height),
+                anchor: .center)
+            switch row {
+            case 0: pill.state = .matched; pill.typedCount = 1
+            case 1: pill.borderEffect = borderEffectFor(themeName) ?? .neon
+            default: break
+            }
+            switch i {
+            case 40: pill.state = .miss; pill.typedCount = 1
+            case 43: pill.badge = "⌘"
+            case 46: pill.transform = CGAffineTransform(scaleX: 1.4, y: 1.4); pill.opacity = 0.5
+            default: break
+            }
+            return pill
+        }
+    }
+
+    /// The pill as perch draws it (perch's `docs/capabilities.md`, §3).
+    private var perchStyle: PillStyle {
+        var style = PillStyle(fontSize: 15)
+        style.padding = EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12)
+        style.fitsFontBox = true
+        style.cornerRadius = 10
+        style.missAlpha = 0.55
+        style.badgeOffset = .zero
+        return style
+    }
+
+    private var stripes: some View {
+        Canvas { ctx, size in
+            for x in stride(from: 0, to: size.width, by: 12) {
+                ctx.fill(Path(CGRect(x: x, y: 0, width: 6, height: size.height)),
+                         with: .color(Color(nsColor: p.foreground).opacity(0.6)))
+            }
+        }
+        .background(Color(nsColor: p.background ?? .windowBackgroundColor))
+    }
+
+    private func field(shape: ThemedPillView.Shape, style: PillStyle, pills: [ThemedPillCanvasView.Pill],
+                       elevated: Bool = true, height: CGFloat) -> some View {
+        let outline = ThemedPillCanvasView.outline(of: pills, shape: shape, style: style, palette: p)
+        return ZStack {
+            stripes
+            Rectangle().fill(.ultraThinMaterial).clipShape(outline)
+            ThemedPillCanvasView(palette: p, pills: pills, shape: shape, style: style, surfaceAlpha: 0.3,
+                                 elevated: elevated)
+        }
+        .frame(width: CGFloat(Self.columns) * Self.step.width, height: height)
+    }
+
+    var body: some View {
+        let rows = (200 + Self.columns - 1) / Self.columns
+        VStack(alignment: .leading, spacing: 14) {
+            cell("200 pills, one canvas, one blur cut to outline(of:)") {
+                field(shape: .pill, style: PillStyle(), pills: pills,
+                      height: CGFloat(rows) * Self.step.height)
+            }
+            cell("PillStyle: fontSize 20, rimWidth 6 · tag") {
+                field(shape: .tag, style: PillStyle(fontSize: 20, rimWidth: 6),
+                      pills: ["AS", "DF", "GH", "JK"].enumerated().map { i, label in
+                          .init(label: label, position: CGPoint(x: 60 + CGFloat(i) * 110, y: 30),
+                                anchor: .center, typedCount: i,
+                                borderEffect: i > 1 ? borderEffectFor(themeName) ?? .neon : nil)
+                      }, height: 60)
+            }
+            cell("PillStyle with perch's values · not elevated · idle, matched, miss, badge") {
+                field(shape: .pill, style: perchStyle,
+                      pills: [
+                          .init(label: "SD", position: CGPoint(x: 60, y: 30), anchor: .center),
+                          .init(label: "SD", position: CGPoint(x: 170, y: 30), anchor: .center,
+                                typedCount: 1, state: .matched),
+                          .init(label: "SD", position: CGPoint(x: 280, y: 30), anchor: .center,
+                                typedCount: 1, state: .miss),
+                          .init(label: "SD", position: CGPoint(x: 390, y: 30), anchor: .center, badge: "⌘"),
+                      ], elevated: false, height: 60)
+            }
+        }
+        .padding(10)
+    }
+}

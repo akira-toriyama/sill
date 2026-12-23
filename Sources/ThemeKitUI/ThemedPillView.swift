@@ -81,6 +81,9 @@ public struct ThemedPillView: View {
     public var previewFrozen: Bool
     /// The phase held when `previewFrozen`.
     public var previewPhase: CGFloat
+    /// The sizes, the corners, the miss fill and the badge's place. A `var` outside
+    /// the init: the API differ reads a changed init label set as a removal.
+    public var style = PillStyle()
 
     public init(palette: ResolvedPalette? = nil,
                 label: String,
@@ -120,148 +123,111 @@ public struct ThemedPillView: View {
         self.previewPhase = previewPhase
     }
 
-    // Colours (canonical roles only — never invent role names).
-    private var accentColor: Color { accent ?? Color(nsColor: palette.primary) }
-    private var foreground: Color { Color(nsColor: palette.foreground) }
-    private var errorColor: Color { Color(nsColor: palette.error) }
-    private var prefixColor: Color { PillLogic.prefixUsesError(state) ? errorColor : accentColor }
-    private var labelFont: Font { Font(palette.uiFont(.body) as CTFont).weight(.semibold) }
-
-    /// Two-color typed-prefix label: first `typedCount` chars in `prefixColor`,
-    /// the rest in `foreground`.
-    private var labelView: some View {
-        let parts = PillLogic.splitLabel(label, typedCount: typedCount)
-        return Text("\(Text(parts.prefix).foregroundColor(prefixColor))\(Text(parts.suffix).foregroundColor(foreground))")
-            .font(labelFont)
-            .lineLimit(1)
-            .fixedSize()
+    private var look: PillLook {
+        PillLook(palette: palette, style: style, accent: accent, surfaceAlpha: surfaceAlpha)
     }
 
     /// The shape actually drawn (`.circle` degrades to `.pill` for multi-glyph).
     private var kind: Shape { PillLogic.resolvedShape(shape, label: label) }
 
-    /// Type-erased SwiftUI shape for the surface + border (macOS 13+ `AnyShape`).
-    private var pillShape: AnyShape {
-        switch kind {
-        case .pill:      return AnyShape(Capsule())
-        case .square:    return AnyShape(RoundedRectangle(cornerRadius: 1, style: .continuous))
-        case .circle:    return AnyShape(Circle())
-        case .tag:       return AnyShape(TagShape())
-        case .underline: return AnyShape(Rectangle())   // never drawn as a surface
-        }
-    }
-
     public var body: some View {
-        content
+        let look = look
+        content(look)
             .compositingGroup()
-            .modifier(PillShadow(palette: palette, enabled: elevated && kind != .underline))
+            .modifier(PillShadow(look: look, enabled: elevated && kind != .underline))
             .transformEffect(transform)
             .opacity(opacity)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if kind == .underline { underlineContent } else { filledContent }
+    private func labelView(_ look: PillLook) -> some View {
+        var text = AttributedString()
+        for part in look.labelParts(label, typedCount: typedCount, state: state) {
+            var run = AttributedString(part.text)
+            run.foregroundColor = part.color
+            text.append(run)
+        }
+        return Text(text)
+            .font(look.labelFont)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(height: look.labelBoxHeight)
+            .padding(look.padding(kind))
     }
 
-    /// Filled/bordered shapes: a scrim surface (+ optional Material frost) under
-    /// the two-color label, a state-driven border, and an optional corner badge.
-    private var filledContent: some View {
-        labelView
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background {
-                ZStack {
-                    if frosted { pillShape.fill(.ultraThinMaterial) }
-                    ThemedBackdropView(palette: palette, in: pillShape,
-                                       fill: .scrim(opacity: surfaceAlpha ?? 1))
-                    // miss tints the surface with an error wash (perch parity:
-                    // a miss swaps the fill, not just the border/prefix).
-                    if state == .miss { pillShape.fill(errorColor.opacity(0.20)) }
+    /// Filled shapes: a scrim surface (+ optional Material frost) under the
+    /// two-color label and a state-driven border. Underline: no surface and no
+    /// border — an accent bar under the label. Either with an optional badge.
+    private func content(_ look: PillLook) -> some View {
+        labelView(look)
+            .background { if look.labelAboveRim { edge(look) } }
+            .background { if kind != .underline { surface(look) } }
+            .overlay { if !look.labelAboveRim { edge(look) } }
+            .overlay(alignment: .topTrailing) { badgeView(look) }
+    }
+
+    private func surface(_ look: PillLook) -> some View {
+        let outline = look.outline(kind)
+        return ZStack {
+            if frosted { outline.fill(.ultraThinMaterial) }
+            outline.fill(look.surface(state))
+            if let wash = look.wash(state) { outline.fill(wash) }
+        }
+    }
+
+    /// The border, or the underline's bar. With an effect set (and not a miss)
+    /// the animated rim REPLACES either — it already glows, so the idle hairline
+    /// and the matched glow would only double it.
+    @ViewBuilder
+    private func edge(_ look: PillLook) -> some View {
+        let rim = PillLogic.showsEffectRim(hasEffect: borderEffect != nil, state: state)
+        if kind == .underline {
+            ZStack(alignment: .bottom) {
+                Color.clear
+                if rim {
+                    // The underline has no closed surface to stroke, so it
+                    // borrows the rim engine as a glowing bar.
+                    effectRim(look, in: HBarShape())
+                        .frame(height: PillLook.rimBarHeight)
+                } else {
+                    Rectangle().fill(look.bar(state)).frame(height: PillLook.barHeight)
                 }
             }
-            .overlay { borderOverlay }
-            .overlay(alignment: .topTrailing) { badgeView }
-    }
-
-    /// Underline: no surface/border — a 2pt accent bar under the label, or (with
-    /// an effect set) a neon bar.
-    private var underlineContent: some View {
-        labelView
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
-            .overlay(alignment: .bottom) { underlineBar }
-            .overlay(alignment: .topTrailing) { badgeView }
-    }
-
-    /// The underline bar. With an effect set (and not a miss) the SAME
-    /// `AnimatedBorderView` engine strokes a flat horizontal line (`HBarShape`),
-    /// so the bar itself cycles colour and blooms — the underline has no closed
-    /// surface to stroke, so it borrows the rim engine as a glowing bar. The
-    /// frame is taller than the 2pt line to give the bloom vertical room. A miss
-    /// (or no effect) keeps the static accent/error bar.
-    @ViewBuilder
-    private var underlineBar: some View {
-        if PillLogic.showsEffectRim(hasEffect: borderEffect != nil, state: state) {
-            effectRim(in: HBarShape())
-                .frame(height: 8)
-                .padding(.horizontal, 4)
+            .padding(.horizontal, PillLook.barInset)
+        } else if rim {
+            effectRim(look, in: look.outline(kind))
         } else {
-            Rectangle()
-                .fill(state == .miss ? errorColor : accentColor)
-                .frame(height: 2)
-                .padding(.horizontal, 4)
+            let border = look.border(state)
+            look.outline(kind).stroke(border.color, lineWidth: border.width)
+                .shadow(color: border.glow?.color ?? .clear, radius: border.glow?.radius ?? 0)
         }
     }
 
-    /// Border. With an effect set (and not a miss) the animated neon/effect rim
-    /// REPLACES the static stroke — the rim already glows, so the idle hairline
-    /// and the matched native shadow would only double it. Else the tri-state
-    /// static border: matched = accent stroke + a native glow (fill UNCHANGED);
-    /// miss = error stroke; idle = accent hairline.
-    @ViewBuilder
-    private var borderOverlay: some View {
-        if PillLogic.showsEffectRim(hasEffect: borderEffect != nil, state: state) {
-            effectRim(in: pillShape)
-        } else {
-            switch state {
-            case .idle:
-                pillShape.stroke(accentColor.opacity(0.55), lineWidth: 1)
-            case .matched:
-                pillShape.stroke(accentColor, lineWidth: 2)
-                    .shadow(color: accentColor.opacity(0.5), radius: 7)
-            case .miss:
-                pillShape.stroke(errorColor, lineWidth: 2)
-            }
-        }
-    }
-
-    /// The animated neon/effect rim stroked along `shape` — the perch-deferred
-    /// #17k capability, built entirely on the SwiftUI-native `AnimatedBorderView`
-    /// (#17d). Fixed-width (no breathing) on a tight pill: the liveliness is the
-    /// colour cycle + bloom, not a fattening stroke.
-    private func effectRim<SH: SwiftUI.Shape>(in shape: SH) -> some View {
-        AnimatedBorderView(palette: palette,
-                           effect: borderEffect,
-                           in: shape,
-                           lineWidth: 1.5,
-                           breathTo: 1.5,
-                           cycleSeconds: borderCycleSeconds,
-                           glow: borderGlow,
-                           flashToken: flashToken,
-                           previewFrozen: previewFrozen,
-                           previewPhase: previewPhase)
+    /// The animated neon/effect rim stroked along `shape`, built on the
+    /// SwiftUI-native `AnimatedBorderView` (#17d). Fixed-width (no breathing) on a
+    /// tight pill: the liveliness is the colour cycle + bloom, not a fattening
+    /// stroke.
+    private func effectRim<SH: SwiftUI.Shape>(_ look: PillLook, in shape: SH) -> some View {
+        var rim = AnimatedBorderView(palette: palette,
+                                     effect: borderEffect,
+                                     in: shape,
+                                     lineWidth: look.rimWidth,
+                                     breathTo: look.rimWidth,
+                                     cycleSeconds: borderCycleSeconds,
+                                     glow: borderGlow,
+                                     flashToken: flashToken,
+                                     previewFrozen: previewFrozen,
+                                     previewPhase: previewPhase)
+        if look.labelAboveRim { rim.glowWidth = look.rimGlowWidth }
+        return rim.padding(-look.rimOverflow)
     }
 
     @ViewBuilder
-    private var badgeView: some View {
+    private func badgeView(_ look: PillLook) -> some View {
         if let badge {
-            Text(badge)
-                .font(Font(palette.uiFont(.caption) as CTFont).weight(.semibold))
-                .foregroundColor(accentColor)
-                .padding(.horizontal, 3)
-                .padding(.vertical, 1)
-                .offset(x: 4, y: -4)
+            look.badge(badge)
+                .padding(.horizontal, PillLook.badgePadding.width)
+                .padding(.vertical, PillLook.badgePadding.height)
+                .offset(look.badgeOffset)
         }
     }
 }
@@ -269,14 +235,13 @@ public struct ThemedPillView: View {
 // MARK: - Themed drop shadow (Elevation.dp2 token)
 
 private struct PillShadow: ViewModifier {
-    let palette: ResolvedPalette
+    let look: PillLook
     let enabled: Bool
     @ViewBuilder
     func body(content: Content) -> some View {
         if enabled {
-            let s = palette.shadow(.dp2)   // (opacity: Float, radius: CGFloat, offsetY: CGFloat)
-            content.shadow(color: .black.opacity(Double(s.opacity)),
-                           radius: s.radius, x: 0, y: s.offsetY)
+            let s = look.shadow
+            content.shadow(color: s.color, radius: s.radius, x: 0, y: s.y)
         } else {
             content
         }
@@ -308,9 +273,10 @@ struct TagShape: SwiftUI.Shape {
                           width: max(0, rect.width - notch), height: rect.height)
         p.addRoundedRect(in: body, cornerSize: CGSize(width: radius, height: radius))
         var tri = Path()
-        tri.move(to: CGPoint(x: body.minX, y: rect.midY - 4))
+        // The body's direction: against it, the point cuts a hole in a pill under it.
+        tri.move(to: CGPoint(x: body.minX, y: rect.midY + 4))
         tri.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
-        tri.addLine(to: CGPoint(x: body.minX, y: rect.midY + 4))
+        tri.addLine(to: CGPoint(x: body.minX, y: rect.midY - 4))
         tri.closeSubpath()
         p.addPath(tri)
         return p

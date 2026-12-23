@@ -6,9 +6,10 @@ import AppKit
 /// markdown stays natively selectable while inline code rounds (a SwiftUI
 /// `textRenderer` pill cannot coexist with `.textSelection`; see the #17f spec).
 ///
-/// `NSTextTable` cell backgrounds (code blocks / blockquotes / GFM tables) are drawn
-/// via `paragraphStyle.textBlocks`, a separate path that does NOT route through here,
-/// so those stay rectangular — only inline code rounds.
+/// AppKit sends every other background through the same method: the washes and the rules
+/// of the `NSTextTable` boxes (code blocks / blockquotes / GFM tables), and the selection.
+/// Those are drawn as AppKit draws them, because the outset that gives a pill room makes
+/// a 1pt rule 7pt wide.
 ///
 /// TextKit 1 only: the host builds the `NSTextStorage`/`NSTextContainer` stack
 /// explicitly so this override is in effect (a plain `NSTextView(frame:)` would pick
@@ -28,10 +29,27 @@ final class InlineCodePillLayoutManager: NSLayoutManager {
                                           count rectCount: Int,
                                           forCharacterRange charRange: NSRange,
                                           color: NSColor) {
+        guard isInlineCode(charRange, filledWith: color) else {
+            super.fillBackgroundRectArray(rectArray, count: rectCount,
+                                          forCharacterRange: charRange, color: color)
+            return
+        }
         color.set()
         for i in 0..<rectCount {
             let rect = rectArray[i].insetBy(dx: horizontalInset, dy: verticalInset)
             NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
         }
+    }
+
+    /// The color alone cannot tell: the frame of a table has the color of the pill. But a
+    /// box is filled for all of its characters, and the newline that ends it is never code.
+    private func isInlineCode(_ charRange: NSRange, filledWith color: NSColor) -> Bool {
+        guard let textStorage, charRange.length > 0, NSMaxRange(charRange) <= textStorage.length else {
+            return false
+        }
+        var run = NSRange()
+        let background = textStorage.attribute(.backgroundColor, at: charRange.location,
+                                               longestEffectiveRange: &run, in: charRange)
+        return run == charRange && (background as? NSColor) == color
     }
 }

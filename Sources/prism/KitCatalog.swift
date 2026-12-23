@@ -323,7 +323,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
         name: "ThemedPill", module: "ThemeKitUI",
         kind: "Display/indicator pill — perch's universal hint pill in ONE SwiftUI surface (tag/badge/status/search-indicator)",
         summary: "Pure-SwiftUI display pill: 5 shapes, two-color typed-prefix label, idle/matched/miss, frost, drop shadow, corner badge. Non-interactive (use ThemedChip for clickable tokens).",
-        consumes: "A SwiftUI View: ThemedPillView(palette:label:…). Composes ThemedBackdropView for the surface; hit-test passes through (host in any SwiftUI hierarchy, e.g. a perch overlay via NSHostingView).",
+        consumes: "A SwiftUI View: ThemedPillView(palette:label:…); hit-test passes through (host in any SwiftUI hierarchy). For an overlay of tens or hundreds of pills use ThemedPillCanvasView, which draws the same look.",
         keyAPI: [
                  "palette: ResolvedPalette — theme (canonical roles only)",
                  "label: String + typedCount: Int — two-color typed-prefix (first N chars in accent/miss colour, rest in foreground)",
@@ -332,6 +332,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "accent: Color? — override palette.primary (perch [overlay].accent); surfaceAlpha: Double? + frosted: Bool — translucency + .ultraThinMaterial",
                  "badge: String? — optional top-right corner badge; elevated: Bool — themed drop shadow; transform/opacity — app-driven motion passthrough",
                  "borderEffect: EffectSpec? — animated neon/effect rim across ALL shapes (#17k, built on AnimatedBorderView; nil = static tri-state border). borderGlow / borderCycleSeconds / flashToken tune it",
+                 "style: PillStyle — a var, not in the init: fontSize (nil = theme body) / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / rimWidth (1.5); the defaults give the look above",
              ],
         variants: [
                  "shape: pill (capsule) / square (r1) / circle (single-glyph, else pill) / underline (body-less + accent bar) / tag (rounded + left triangle)",
@@ -347,6 +348,38 @@ ThemedToolBarView(palette: palette, items: items) { index in
   ThemedPillView(palette: palette, label: "GH")
 """,
         sourcePath: "ThemeKitUI/ThemedPillView.swift"),
+    KitComponent(
+        name: "ThemedPillCanvas", module: "ThemeKitUI",
+        kind: "Hundreds of themed pills in ONE SwiftUI Canvas — the hint overlay that labels everything on screen (perch)",
+        summary: "ThemedPill's look for many pills at once: one Canvas draws them all and one clock drives every effect rim, so a key press redraws 200 pills in one frame. Non-interactive.",
+        consumes: "A SwiftUI View that fills its frame: ThemedPillCanvasView(palette:pills:…), each Pill placed at a point. In an overlay, host it in OverlayShell and pass positions through overlayLocalRect. Use ThemedPillView for a few pills that take part in layout.",
+        keyAPI: [
+                 "palette: ResolvedPalette — theme (canonical roles only)",
+                 "pills: [Pill] — label + position + anchor (.topLeading / .center), typedCount, state, badge, borderEffect, transform (about the pill's centre), opacity; later pills are drawn over earlier ones",
+                 "shape / accent / surfaceAlpha / elevated / borderGlow / borderCycleSeconds — as on ThemedPillView, for all pills",
+                 "cyclesColors: Bool — false rests the rims on their steady colour, with no clock",
+                 "style: PillStyle — the same as on ThemedPillView: fontSize / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / rimWidth",
+                 "static frame(of:shape:style:palette:) → CGRect — where a pill is drawn, for clamping it or for a particle burst's centre",
+                 "static outline(of:shape:style:palette:) → Path — every surface as one path (a Shape), to cut ONE blur to behind the pills",
+             ],
+        variants: [
+                 "shape: pill / square / circle (one character, else pill) / underline / tag",
+                 "state per pill: idle / matched / miss",
+                 "rims: none / per pill, on one shared clock (none runs without a moving rim, or under Reduce Motion)",
+             ],
+        family: .action,
+        defaultType: "ThemedPillCanvasView",
+        imports: [ "import ThemeKitUI   // ThemedPillCanvasView, PillStyle", "import PaletteKit   // resolve(_:) → ResolvedPalette" ],
+        initSnippet: """
+  let palette = resolve(themeSpec)
+  let pills: [ThemedPillCanvasView.Pill] = [.init(label: "GH", position: CGPoint(x: 40, y: 20))]
+  ZStack {
+      Rectangle().fill(.ultraThinMaterial)
+          .clipShape(ThemedPillCanvasView.outline(of: pills, palette: palette))
+      ThemedPillCanvasView(palette: palette, pills: pills, surfaceAlpha: 0.3)
+  }
+""",
+        sourcePath: "ThemeKitUI/ThemedPillCanvasView.swift"),
     KitComponent(
         name: "ThemedCheckbox", module: "ThemeKit",
         kind: "MUI <Checkbox> (basic, tri-state) — outline-box ↔ primary-filled box with a draw-in checkmark/dash",
@@ -461,8 +494,8 @@ ThemedDividerView(
     KitComponent(
         name: "AnimatedBorderView", module: "ThemeKitUI",
         kind: "Themed surface border — universal: static primary stroke ↔ live effect rim (glow/breathe/cycle), SwiftUI-native (#17d)",
-        summary: "The family's ONE themed surface outline; a `Shape` stroked in `primary` by default, the shared `resolveBorder` animator (glowing/breathing/cycling neon/rainbow rim) when given an effect with effects ON. Pure SwiftUI (TimelineView(.animation)+Canvas, two-stop Canvas bloom). Themed by assigning a ResolvedPalette.",
-        consumes: "Overlay it on the surface: `surface.overlay(AnimatedBorderView(palette:, effect:, in: shape, lineWidth:))`, or the DRY `.animatedBorder(…)` modifier. It owns its TimelineView(.animation) clock; reduce-motion (SwiftUI `@Environment`) rests on the steady hue. Generic over `Shape` (rounded rect / square / circle). Resolve the effect from a theme name via `borderEffectFor(_:)` (Effects). Bump `flashToken` to roll a focus/WS-switch blink burst.",
+        summary: "The family's ONE themed surface outline; a `Shape` stroked in `primary` by default, the shared `resolveBorder` animator (glowing/breathing/cycling neon/rainbow rim) when given an effect with effects ON. Pure SwiftUI (TimelineView+Canvas, two-stop Canvas bloom). Themed by assigning a ResolvedPalette.",
+        consumes: "Overlay it on the surface: `surface.overlay(AnimatedBorderView(palette:, effect:, in: shape, lineWidth:))`, or the DRY `.animatedBorder(…)` modifier. It owns its TimelineView clock, which ticks only while the rim moves: an effect that neither cycles nor breathes redraws during a flash and is still between flashes. Reduce-motion (SwiftUI `@Environment`) rests on the steady hue. Generic over `Shape` (rounded rect / square / circle). Resolve the effect from a theme name via `borderEffectFor(_:)` (Effects). Bump `flashToken` to roll a focus/WS-switch blink burst.",
         keyAPI: [
                  "palette: ResolvedPalette — theme; the static stroke + cycle fallback resolve from `primary`",
                  "effect: EffectSpec? — nil = static primary border; set = the live effect rim (resolve via borderEffectFor(themeName))",
@@ -470,10 +503,11 @@ ThemedDividerView(
                  "in shape: S: Shape — the stroked mask (default continuous rounded rect r=10); pass RoundedRectangle/Rectangle/Circle to match the host surface",
                  "lineWidth / breathTo: CGFloat — resting width; the effect breathes lineWidth…breathTo (nil ⇒ ×2.5; pass ==lineWidth for no breath, e.g. wand/perch)",
                  "cycleSeconds: Double — one full colour cycle (default 5; wand 4)",
-                 "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only)",
+                 "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only, unless glowsWithoutEffect)",
                  "flashToken: Int — bump to roll a focus/WS-switch blink burst (rolled internally on the view's own clock so the epoch matches); a view born with a non-zero token rolls it at entrance, anchored at attach so a slow cold summon cannot expire it before the first frame (0 = never flashed, no entrance blink)",
                  "previewFrozen: Bool + previewPhase: CGFloat — hold a fixed-phase frame for deterministic capture",
                  "cyclesColors: Bool (var, default true) — false rests a NON-cycles effect on its steady hue instead of looping its flash palette (colour cycling as an explicit opt-in, facet's `[border]` contract); rainbow still rotates",
+                 "glowsWithoutEffect: Bool (var, default false) — true lights the static primary stroke with `glow` too (halo's effect = \"off\" with glow = true). The glow is drawn inside the view's frame: inset the line with `shape` to leave it room",
              ],
         variants: [
                  "mode: static primary stroke (no effect / effects off) vs live effect rim (effect + effects on)",
@@ -607,8 +641,8 @@ ThemedBackdropView(
                  "ShellPanel: NSPanel — canBecomeKey driven by keyMode (never⇒false, onDemand/always⇒true), a live var a host may switch at run time to gate key (facet's tree panel: .never passive, .onDemand in keyboard nav); canBecomeMain stays NSPanel default (false)",
                  "unionFrame(of:[CGRect]) -> CGRect (pure, unit-testable) + screenUnionFrame() -> CGRect (all attached displays) + ScreenReconfigGlue.start(onChange:) — re-evaluate on display attach/detach",
                  "sizeShellToContent(_:max:) — fit the panel to its content's fittingSize, top-left pinned, invalidateShadow",
-                 "ShellFade(duration:) — fadeIn/fadeOut the WHOLE window (animator().alphaValue); fadeOut gated by a monotonic shouldOrderOut token (quick re-show safe)",
-                 "ShellDismissMonitor.start(panel:onEscape:onOutsideClick:dismiss:) — Esc (key 53) + same-app outside-click dismissal; cross-app (resign-key) is the caller's to wire",
+                 "ShellFade(duration:) — fadeIn/fadeOut the WHOLE window (animator().alphaValue); fadeOut gated by a monotonic shouldOrderOut token (quick re-show safe) and ended by a timer, so it also ends with the display asleep",
+                 "ShellDismissMonitor.start(panel:onEscape:onOutsideClick:dismiss:) — Esc (key 53) + same-app outside-click dismissal. Settable vars, default false, set before start: onOtherAppClick (another app, the desktop, the Dock) · onCommandW (⌘W while the shell is key) · onCloseButton (the title bar's button asks dismiss instead of closing the panel unannounced). docs/window-shell.md has the table",
                  "OVERLAY SHAPE (t-srfy): WindowShellSpec.overlay(level: = .statusBar, collectionBehavior: = WindowShellSpec.overlayCollectionBehavior [all Spaces · stationary · fullScreenAuxiliary · ignoresCycle], hasShadow: = false) — never key, click-through, non-activating, clear, NOT hidden while the app is inactive. Property table: docs/window-shell.md",
                  "OverlayShell<Content: View>(level:collectionBehavior:hasShadow:rootView:) (ThemeKitUI) — the overlay window + its SwiftUI host (sizingOptions [] · safeAreaRegions [] — the window's frame is the caller's); show(at: screenRect) (orderFrontRegardless, never key, re-traces the shadow) · hide() · isVisible · rootView (set to re-render) · panel",
                  "overlayLocalRect(_ screenRect:in overlayFrame:) -> CGRect — AppKit global screen space (bottom-left) → the overlay content's top-left space; pure, so a hosted view can draw at screen positions",
@@ -619,7 +653,7 @@ ThemedBackdropView(
                  "chrome: borderless (overlays/popovers/launchers) / titled(resizable:closable:) / hud (.hudWindow). nonactivating toggles .nonactivatingPanel; resizable adds the OS edge resize to any chrome (borderless · resizable = facet's tree panel)",
                  "click-through (ignoresMouseEvents) — pure pass-through overlay; the named shape is WindowShellSpec.overlay / OverlayShell (facet hover preview · DnD veil · line-pets, perch hint canvases, halo ring, wand cast trail + bursts)",
                  "screen-union contentRect spanning every display; live hotplug reflow needs real multi-display hardware (union MATH is unit-tested)",
-                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, borderless-resizable, click-through, blurred backdrop, titled-resizable, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window at a fixed lap time) for single-display verification",
+                 "prism: inline mocks of a shell surface + an overlay card, and live triggers spawning the REAL shell (key-on-demand typing, borderless-resizable, click-through, blurred backdrop, titled-resizable, a popover with every way to close, HUD, screen-union, overlay card with shadow, veil from screen rects, pets riding a host window at a fixed lap time) for single-display verification",
              ],
         family: .feedback,
         imports: [
@@ -656,6 +690,7 @@ ThemedBackdropView(
                  "onActivate(ID) — click/Enter on a row (host's 実処理); onHover(ID?) — hovered row OR section-header id (nil on exit; the veil lights rows only — a host anchors its header hover-preview from this + onRowRects)",
                  "emptyActionRow: ((query:String)->String?)? + query + onEmptyAction — actionable empty state (else noOptionsText)",
                  "hosted popups: ListController<ID> (@Observable) re-vends the imperative contract (moveHighlight/activateHighlight/clearHighlight, items/highlight/selection mutation from key monitors) + sync measurement (contentHeight()/fittingWidth(maxWidth:palette:)/rowRectOnScreen(_:) — menu sizing + submenu anchoring); onRowRects reports per-row viewport frames for the host's mouseUp hit-test",
+                 "sizing a host to the rows: ListItem.contentHeight(of:collapsed:metrics:) + laidOutHeight(_:) for one row, with ListMetrics.forDensity(style.density) — the list is a ScrollView and reports no height of its own",
                  "DRAG LAYER (opt-in): style.draggable=true + style.dragMode (.dropOnto/.reorderBetween/.both) + onDrop((DragContext<ID>,DropTarget<ID>)->Void) (host's 実処理 move; the kit pre-rejects onto-self / no-move / separator / chunk-internal via ListCore resolvers). DragContext = { sourceID, memberIDs } — memberIDs always filled ([sourceID] solo, [header,…children] for a chunk). DropPlacement = .onto(id:) / .between(beforeID:) (nil beforeID = end gap). The floating ghost is a SwiftUI OVERLAY (the AppKit child-window ghost died with the widget); keyboard drag: Space lift · ↑↓ aim · ⏎ commit · Esc cancel",
                  "CHUNK REORDER (standard once draggable): lifting a section HEADER carries the header + its child rows as ONE unit; onDrop's memberIDs is the whole chunk and the host decides reorder-vs-swap. A chunk can't land inside itself (auto-rejected); keyboard arrows aim by SECTION boundary. style.showsReorderGrip=true (default) draws a 2×3 grip on each draggable header",
                  "SECONDARY CLICK (copy-method): .onSecondaryClick((ID, CGPoint) -> Void) — a right mouse-down on the hovered enabled row or section header reports its id + the click in screen coordinates (for a themed context menu); observe-only, standalone lists only, changes no list state",
@@ -714,6 +749,8 @@ ThemedBackdropView(
                  "density: Density (ThemeKitUI) — .compact (26pt) or .comfortable (30pt)",
                  "highlightsFirstOnOpen: Bool — pre-light first enabled row on open (default false)",
                  "surfaceColor: NSColor? — override opaque menu surface (defaults to palette.background)",
+                 "filtersByTyping: Bool — a filter box above the rows of a vertical root; typing narrows them and lights the first match, Backspace edits, Esc closes, every key stays in the menu (default false; ThemedMenuTriggerView(…).filtersByTyping()). filterPlaceholder / noMatchText set its two texts",
+                 "level: NSWindow.Level — the window level of the menu and its submenus (default .popUpMenu); raise it when the host window sits at .popUpMenu itself",
                  "presentation: .vertical (default) / .toolbar (icon-only bar) / .labeledToolbar (icon+label bar) — a horizontal root composes the real ThemedToolBar; a folder bar-item opens its vertical submenu BELOW it; children stay vertical (menu bar)",
              ],
         variants: [
@@ -752,7 +789,7 @@ ThemedMenuTriggerView(palette: resolve(themeSpec), title: "Actions", items: item
         keyAPI: [
                  "items: [ThumbnailItem] — id: String, image: NSImage?, label: String?; nil image renders a SwiftUI shimmer placeholder (no AppKit)",
                  "selection: Binding<Set<String>>? (multi-select init) or Binding<String?> (single-select convenience) — nil ⇒ uncontrolled (internal @State)",
-                 "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt)",
+                 "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt); GridLayout.gap / .padding are the spacing between and around the cells",
                  "axis: Axis — .vertical (LazyVGrid, default) / .horizontal (LazyHGrid)",
                  "aspectRatio: CGFloat? — fixes each cell's w/h ratio; nil = natural cell sizing",
                  "palette: ResolvedPalette — theme; drives fill/stroke/shadow/focus-ring canonical roles (selection/hover/muted/border/primary/foreground)",
@@ -802,7 +839,7 @@ ThemedThumbnailGridView(items, palette: palette)
                  "ThemedTransition.Easing — a Sendable f(t)->value (input clamped 0…1, output not). Power: .linear/.easeOutQuad/.easeOutCubic(default)/.easeOutQuint/.easeInOutCubic. Material bezier (exact solver): .standard/.decelerate/.accelerate/.sharp. .spring(zeta:omega:) overshoots. .cubicBezier(x1,y1,x2,y2) for a custom curve",
                  "ThemedTransition.Tween(start:duration:delay:easing:) — the (when, how-long, delay, curve) value every app re-derives. value(at:now) / value(at:from:to:) / rawProgress(at:) / isComplete(at:)",
                  "ThemedTransition.progress(now:start:duration:delay:) -> 0…1 clamped; .eased(now:…:easing:) runs it through a curve",
-                 "ThemedTransition.lerp(a,b,t) — Double + (CoreGraphics) CGFloat/CGPoint/CGSize/CGRect overloads. spring(t,zeta:omega:) underdamped step. dampedSine(p,frequency:decay:) shake/vibrate envelope",
+                 "ThemedTransition.lerp(a,b,t) — Double + (CoreGraphics) CGFloat/CGPoint/CGSize/CGRect overloads. spring(t,zeta:omega:) underdamped step. dampedSine(p,frequency:decay:) shake/vibrate envelope, with a phase: overload that starts inside the wave",
                  "ThemedTransition.frameStep(now:hz:frames:[T]) -> T — DISCRETE sprite-swap sampler (the counterpart to the continuous curves): index = floor(now·hz·count) wrapped, so frames cycle hz complete times/sec. Hard cuts, not blends — the chomp mouth [0,0.5,1,0.5]@5Hz, a 2-pose ghost waddle, a blinking caret. Negative-now total; frames must be non-empty",
                  "ThemedTransition.autoDuration(forExtent:) — MUI's size→duration heuristic (sublinear). scaled(_:by:) — clamp+multiply for an app speed knob (perch duration-scale)",
              ],
@@ -829,6 +866,48 @@ let tween = ThemedTransition.Tween(
 let x = tween.value(at: now, from: x0, to: x1)   // eased lerp, this frame
 """,
         sourcePath: "Motion/ThemedTransition.swift",
+        isAtom: true),
+    KitComponent(
+        name: "TransitionFrame", module: "Effects",
+        kind: "Exit and entrance effects — the motion behind the config words fade / explode / drop / rise / slide-left / slide-right / vibrate / fireworks / confetti and pop / cascade / fade-in / drop-in / bloom",
+        summary: "One pure function per direction: a word, a progress and the app's tuning in, a frame (dx, dy, scale, alpha) out. The words live in Palette, so a Core validates its config without AppKit; the app keeps its distances and curves in a tuning value, its clock and its duration.",
+        consumes: "Pure functions — nothing to retain. `import Effects` (and `Motion` for the curves). When the effect starts, keep `effect.rolled()`; each frame, turn `now` into a progress with `ThemedTransition.progress` and apply the resolved frame to the view.",
+        keyAPI: [
+                 "ExitEffect (Palette) — off, fade, explode, drop, rise, slide-left, slide-right, vibrate, fireworks, confetti, random. EntranceEffect (Palette) — off, pop, cascade, fade-in, drop-in, bloom, random",
+                 "rolled() — `random` replaced by a kind that moves; call it once per start, not per frame",
+                 "resolveExit(_:progress:tuning:intensity:yUp:) -> TransitionFrame — progress is clamped to 0…1",
+                 "resolveEntrance(_:progress:tuning:intensity:yUp:) -> TransitionFrame",
+                 "ExitTuning — a Move (amount, easing, fade) for explode, drop, rise and slide, a Jitter for vibrate, a fade curve for fade and for the surface under a burst",
+                 "EntranceTuning — the starting scales, the drop distance and the shared curve",
+                 "Jitter + resolveJitter(_:progress:intensity:yUp:) — a damped shake on one or both axes that is not an exit",
+                 "entranceDelay(_:index:step:) — the stagger of cascade, passed as the delay of ThemedTransition.progress",
+             ],
+        variants: [
+                 "dy grows down; pass yUp: true for a view that is not flipped",
+                 "Intensity: multiplies distances, growth and shake, not fades or starting scales",
+                 "fireworks / confetti: the frame fades the surface; the particles are ParticleBurst",
+             ],
+        family: .motion,
+        imports: [
+            "import Effects   // resolveExit / resolveEntrance + the tunings; re-exports Palette's words",
+            "import Motion    // ThemedTransition.progress and the easing curves",
+        ],
+        initSnippet: """
+let shake = Jitter(x: .init(amplitude: 3, frequency: 6), endAlpha: 0.4)
+let tuning = ExitTuning(
+    fade: .easeOutCubic,
+    explode: .init(0.4, easing: .easeOutCubic, fade: .easeOutCubic),
+    drop: .init(120, easing: .easeOutCubic, fade: .easeOutCubic),
+    rise: .init(120, easing: .easeOutCubic, fade: .easeOutCubic),
+    slide: .init(160, easing: .easeOutCubic, fade: .easeOutCubic),
+    vibrate: shake,
+    burst: .easeOutCubic
+)
+let t = ThemedTransition.progress(now: now, start: startedAt, duration: 0.18)
+let frame = resolveExit(.drop, progress: t, tuning: tuning, intensity: .normal)
+// SwiftUI: .scaleEffect(frame.scale).offset(x: frame.dx, y: frame.dy).opacity(frame.alpha)
+""",
+        sourcePath: "Effects/Transitions.swift",
         isAtom: true),
     KitComponent(
         name: "ParticleBurst", module: "Effects",
@@ -969,9 +1048,9 @@ PixelSpriteView(sprite: CanonicalSprite.ghost, cell: 6)
                  "highlighter: MarkdownHighlighter? — optional syntax-highlight hook (AttributedString) bridged to NSColor runs; nil ⇒ plain themed mono",
              ],
         variants: [
-                 "Block elements: heading (h1–h6, h1/h2 underline) / paragraph / blockquote (NSTextTable left bar) / fenced code block (NSTextTable bg + lang label + highlight) / bullet list / ordered list / task list (☑/☐) / GFM table (NSTextTable, column alignment) / thematic break (hr)",
+                 "Block elements: heading (h1–h6, h1/h2 underline) / paragraph / blockquote (NSTextTable left bar) / fenced code block (NSTextTable bg + lang label + highlight) / bullet list (•/◦/⁃ by depth) / ordered list / task list (☑/☐), each nested list one step further in / GFM table (NSTextTable, column alignment) / thematic break (hr)",
                  "Inline elements: bold / italic / strikethrough / inline code (rounded pill) / link (primary, underline) / image stub / raw-HTML passthrough",
-                 "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, pillCornerRadius — all in pt, scalable",
+                 "MarkdownStyle: baseFontSize, headingScales, bodyLineSpacing, listIndent (one step of a list), codeBlockIndent, blockquoteIndent, pillCornerRadius — all in pt, scalable",
                  "Natively selectable + ⌘C copy + ⌘F find bar (the NSTextView handles both itself, so they work in a menu-less / non-activating host; the find bar sits in the enclosing ScrollView, so ⌘F needs one)",
                  "PlainTextView(palette:text:style:) — the same text view for text that is not markdown: shown verbatim, in the body type of `style`",
              ],

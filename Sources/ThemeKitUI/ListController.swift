@@ -19,6 +19,8 @@ public final class ListController<ID: Hashable & Sendable> {
     public var query: String = ""
     public var noOptionsText: String = "No options"
     public var style = ThemedListStyle()
+    /// The identity of the hosted list. A new value rebuilds it, scrolled to the top.
+    var listID = 0
     /// When set, an empty `items` offers ONE synthetic actionable row (the combo's
     /// "create ‹query›"). Returns the row's label, or nil to keep the empty state inert.
     public var emptyActionRow: ((String) -> String?)?
@@ -94,7 +96,10 @@ public final class ListController<ID: Hashable & Sendable> {
 
     /// Total content height — the sum of every row's height. An empty list keeps one
     /// synthetic row (matching the AppKit widget). The host adds its own border / vpad.
-    public func contentHeight() -> CGFloat {
+    public func contentHeight() -> CGFloat { contentHeight(of: items) }
+
+    /// The same measure for rows this controller is not showing.
+    func contentHeight(of items: [ListItem<ID>]) -> CGFloat {
         guard !items.isEmpty else { return metrics.singleRow }
         return items.reduce(0) { $0 + $1.laidOutHeight(metrics) }
     }
@@ -106,6 +111,12 @@ public final class ListController<ID: Hashable & Sendable> {
     /// the caller's palette (the value-typed list root owns colour; the host has it).
     public func fittingWidth(maxWidth: CGFloat = .greatestFiniteMagnitude,
                              palette: ResolvedPalette) -> CGFloat {
+        fittingWidth(of: items, maxWidth: maxWidth, palette: palette)
+    }
+
+    /// The same measure for rows this controller is not showing.
+    func fittingWidth(of items: [ListItem<ID>], maxWidth: CGFloat,
+                      palette: ResolvedPalette) -> CGFloat {
         let m = metrics
         let textXBase = style.reservesLeadingImageColumn ? m.textXOrigin : m.leadingInset
         var w: CGFloat = 0
@@ -134,7 +145,9 @@ public final class ListController<ID: Hashable & Sendable> {
                 textW = max(textW, measure(sub, font: palette.uiFont(.caption)))
             }
             let trailing = isHeader ? 0 : trailingClusterWidth(item, palette: palette, m: m)
-            let rowW = textX + textW + (trailing > 0 ? trailing + m.budgetMargin : 0) + m.trailingInset
+            // The row keeps `budgetMargin` after its title even with nothing trailing.
+            let margin = isHeader ? 0 : m.budgetMargin
+            let rowW = textX + textW + margin + trailing + m.trailingInset
             w = max(w, rowW)
         }
         return min(maxWidth, ceil(w))

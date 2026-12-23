@@ -48,6 +48,9 @@ struct MockBorder: View {
                 cell("effect · steady colour") {
                     steadyColorBorder
                 }
+                cell("primary · static glow") {
+                    staticGlowBorder
+                }
                 cell("entrance flash · frozen") {
                     // BORN with a non-zero token (t-e2bn) — frozen 0.1 s in, so
                     // the entrance blink (random flash-palette colour, +1.5 pt
@@ -67,6 +70,14 @@ struct MockBorder: View {
     private var steadyColorBorder: AnimatedBorderView<RoundedRectangle> {
         var v = AnimatedBorderView(palette: p, effect: demo, effectsEnabled: true)
         v.cyclesColors = false
+        return v
+    }
+
+    /// `glowsWithoutEffect = true` — the static `primary` stroke with the effect
+    /// rim's bloom (halo's `effect = "off"` with `glow = true`).
+    private var staticGlowBorder: AnimatedBorderView<RoundedRectangle> {
+        var v = AnimatedBorderView(palette: p, effect: nil)
+        v.glowsWithoutEffect = true
         return v
     }
 

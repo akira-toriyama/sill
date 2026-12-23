@@ -7,14 +7,15 @@ version — the swift-collections layout.
 ```swift
 import Palette      // pure, Sendable, no AppKit — the ThemeSpec + presets
 import PaletteKit   // AppKit — resolve(ThemeSpec) -> NSColors, `pal`, fonts
-import Effects      // dynamic, color-only — EffectSpec, animated themes
+import Effects      // dynamic — EffectSpec, animated themes, exit and entrance motion
 ```
 
 | module | what | layer |
 |---|---|---|
 | `Palette` | `HexColor` · `FontKind` · `BackgroundMode` · `ThemeSpec` · presets · `paletteFor` · `parseColorToken` | pure (any `*Core`) |
 | `PaletteKit` | `resolve` + derive recipe · `pal` · `ink`/`onPrimary` · `uiFont` · `NSColor(hex:)` · `NSColor.parseToken` | AppKit / `@MainActor` |
-| `Effects` | `EffectSpec` · `borderEffectFor` · `blendThrough` · `animatedPalette` | dynamic atom (color-only) |
+| `Effects` | `EffectSpec` · `borderEffectFor` · `blendThrough` · `animatedPalette` · `rollBurst` · `resolveExit` · `resolveEntrance` | dynamic atom |
+| `ColorBridge` | `NSColor(_: HexColor)`; no product of its own, `PaletteKit` and `Effects` both re-export it | AppKit |
 
 A consumer that depends on **only `Palette`** links zero AppKit.
 
@@ -40,8 +41,8 @@ for the full design, decisions, and per-app migration plan.
 ## Build
 
 ```sh
-swift build          # fast compile check (CommandLineTools)
-scripts/test.sh      # XCTest suite — runs locally via an installed Xcode; also in CI
+swift build          # compile check; CommandLineTools is enough
+swift test           # the test suite; needs Xcode
 ```
 
 macOS 26+ · Swift 6.

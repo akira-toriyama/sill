@@ -1002,10 +1002,10 @@ public func hueDistance(_ a: HexColor, _ b: HexColor) -> Double {
 /// Parse a config-edge color token into a `HexColor`, or `nil` if it
 /// isn't a recognized literal. Accepts a small named-color set plus
 /// `#rgb` / `#rrggbb` / `#rrggbbaa` (the leading `#` optional). Opt-in:
-/// an app wanting a stricter grammar (halo's 6-digit-only) keeps its own
-/// parser. The names are fixed sRGB values (`red` = `#FF0000`); an app whose
-/// names mean the macOS system colors uses PaletteKit's
-/// `NSColor.parseToken(_:)`, which hands every other token to this function.
+/// an app wanting a stricter grammar keeps its own parser. The names are fixed
+/// sRGB values (`red` = `#FF0000`); an app whose names mean the macOS system
+/// colors uses PaletteKit's `NSColor.parseToken(_:)`, which hands every other
+/// token to this function.
 /// Semantic tokens like `primary` / `system` are NOT handled here — they are
 /// app-level sentinels, not literal colors.
 public func parseColorToken(_ raw: String) -> HexColor? {

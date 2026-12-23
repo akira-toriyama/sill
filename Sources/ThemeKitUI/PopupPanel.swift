@@ -15,12 +15,12 @@
 //   * placement is a per-case enum so the combo's 1-D below/above flip and the
 //     tooltip's 4-side arrow placement each reproduce byte-for-byte.
 //
-// INTERNAL again (#17b M5): M3/M4 made this surface `public` only because the
-// widgets crossed the ThemeKit→ThemeKitUI module edge ahead of it. At the M5
-// retire the last consumers (tooltip + this file) moved up too, so the scaffold
-// is module-private once more — apps consume the WIDGETS, never this. The window
-// SHELL for long-lived panels is separate (`ThemeKit.WindowShell`, #17i); the two
-// share only the tiny `removeMonitorSafely` idea (each module keeps its own copy).
+// INTERNAL, except the two `popupFrame` functions: apps consume the WIDGETS, and an
+// app that builds a popup window of its own (facet's inline editors, on a
+// `ThemeKit.WindowShell`) takes only the frame arithmetic from here, so that it
+// opens where a themed menu would. The shell for long-lived panels is separate
+// (#17i); the two share only the tiny `removeMonitorSafely` idea (each module keeps
+// its own copy).
 
 import AppKit
 import QuartzCore
@@ -160,14 +160,25 @@ let popupScreenMargin: CGFloat = 4
 ///      #1 bug in this widget class, so it is BAKED IN here).
 /// Returns nil (without touching the panel) when no screen can be resolved — the
 /// caller then leaves the popup where it was, exactly as the hand-written code did.
+///
+/// `shownHeight` shows only the top of the placed frame: a menu whose filter hides
+/// rows is placed at its full size, so it neither moves nor flips as it shrinks.
 @MainActor
 func placePopup(_ panel: NSPanel, anchorRectOnScreen onScreen: CGRect,
-                _ placement: PopupPlacement) -> PopupPlacementResult? {
-    let centre = CGPoint(x: onScreen.midX, y: onScreen.midY)
-    let screen = NSScreen.screens.first { $0.frame.contains(centre) }
-        ?? NSScreen.main ?? NSScreen.screens.first
-    guard let vf = screen?.visibleFrame else { return nil }
+                _ placement: PopupPlacement, shownHeight: CGFloat? = nil) -> PopupPlacementResult? {
+    guard let vf = popupVisibleFrame(around: CGPoint(x: onScreen.midX, y: onScreen.midY)) else { return nil }
     let m = popupScreenMargin
+
+    func commit(_ placed: CGRect) -> CGRect {
+        var frame = placed
+        if let shownHeight {
+            frame.origin.y = placed.maxY - shownHeight
+            frame.size.height = shownHeight
+        }
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
+        return frame
+    }
 
     switch placement {
     case let .anchorWidthBelow(gap, height):
@@ -180,10 +191,7 @@ func placePopup(_ panel: NSPanel, anchorRectOnScreen onScreen: CGRect,
         }
         let size = CGSize(width: width, height: height)
         origin = clampPopupOrigin(origin, size: size, into: vf, margin: m)
-        let frame = CGRect(origin: origin, size: size)
-        panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
-        return .anchorWidthBelow(frame: frame, flippedAbove: flippedAbove)
+        return .anchorWidthBelow(frame: commit(CGRect(origin: origin, size: size)), flippedAbove: flippedAbove)
 
     case let .sideRelative(preferred, fillSize, gap, arrowLen):
         var side = preferred
@@ -198,10 +206,7 @@ func placePopup(_ panel: NSPanel, anchorRectOnScreen onScreen: CGRect,
         size = popupPanelSize(side, fill: fillSize, arrowLen: arrowLen)
         origin = popupOriginFor(side, onScreen: onScreen, size: size, gap: gap)
         origin = clampPopupOrigin(origin, size: size, into: vf, margin: m)
-        let frame = CGRect(origin: origin, size: size)
-        panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
-        return .sideRelative(frame: frame, side: side)
+        return .sideRelative(frame: commit(CGRect(origin: origin, size: size)), side: side)
 
     case let .anchorCorner(size, gap):
         // Prefer the menu's top-leading at the anchor's bottom-leading (drop below,
@@ -219,29 +224,11 @@ func placePopup(_ panel: NSPanel, anchorRectOnScreen onScreen: CGRect,
             corner = (corner == .topLeading) ? .topTrailing : .bottomTrailing
         }
         let origin = clampPopupOrigin(CGPoint(x: x, y: y), size: size, into: vf, margin: m)
-        let frame = CGRect(origin: origin, size: size)
-        panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
-        return .anchorCorner(frame: frame, corner: corner)
+        return .anchorCorner(frame: commit(CGRect(origin: origin, size: size)), corner: corner)
 
     case let .point(p, size):
-        // Grow down-right from the cursor; flip up / left on overflow.
-        var corner = PopupCorner.topLeading
-        var x = p.x
-        var y = p.y - size.height
-        if x + size.width > vf.maxX - m {
-            x = p.x - size.width
-            corner = .topTrailing
-        }
-        if y < vf.minY + m {
-            y = p.y
-            corner = (corner == .topLeading) ? .bottomLeading : .bottomTrailing
-        }
-        let origin = clampPopupOrigin(CGPoint(x: x, y: y), size: size, into: vf, margin: m)
-        let frame = CGRect(origin: origin, size: size)
-        panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
-        return .point(frame: frame, corner: corner)
+        let placed = pointPopupPlacement(p, size: size, into: vf)
+        return .point(frame: commit(placed.frame), corner: placed.corner)
 
     case let .submenu(size, gap):
         // Child to the RIGHT of the parent row, its top aligned with the row's top
@@ -255,11 +242,66 @@ func placePopup(_ panel: NSPanel, anchorRectOnScreen onScreen: CGRect,
             corner = .topTrailing
         }
         let origin = clampPopupOrigin(CGPoint(x: x, y: y), size: size, into: vf, margin: m)
-        let frame = CGRect(origin: origin, size: size)
-        panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
-        return .submenu(frame: frame, corner: corner)
+        return .submenu(frame: commit(CGRect(origin: origin, size: size)), corner: corner)
     }
+}
+
+/// The visible frame of the screen holding `point`, else of the main screen.
+@MainActor
+private func popupVisibleFrame(around point: CGPoint) -> CGRect? {
+    let screen = NSScreen.screens.first { $0.frame.contains(point) }
+        ?? NSScreen.main ?? NSScreen.screens.first
+    return screen?.visibleFrame
+}
+
+/// The `.point` placement: down-right from the point, flipping up / left on overflow.
+func pointPopupPlacement(_ p: CGPoint, size: CGSize,
+                         into vf: CGRect) -> (frame: CGRect, corner: PopupCorner) {
+    let m = popupScreenMargin
+    var corner = PopupCorner.topLeading
+    var x = p.x
+    var y = p.y - size.height
+    if x + size.width > vf.maxX - m {
+        x = p.x - size.width
+        corner = .topTrailing
+    }
+    if y < vf.minY + m {
+        y = p.y
+        corner = (corner == .topLeading) ? .bottomLeading : .bottomTrailing
+    }
+    let origin = clampPopupOrigin(CGPoint(x: x, y: y), size: size, into: vf, margin: m)
+    return (CGRect(origin: origin, size: size), corner)
+}
+
+/// `frame` at another height, its top edge kept unless that leaves the visible frame.
+func topPinnedPopupFrame(_ frame: CGRect, height: CGFloat, into vf: CGRect) -> CGRect {
+    let m = popupScreenMargin
+    // The upper bound wins on a screen too short for it: the top is what stays readable.
+    let y = min(max(frame.maxY - height, vf.minY + m), vf.maxY - m - height)
+    return CGRect(x: frame.minX, y: y, width: frame.width, height: height)
+}
+
+/// Where a popup of `size` opened at the screen point `point` goes: its top-left at
+/// the point, flipped up or left where it would leave the visible frame, then kept a
+/// margin inside it. It is the placement of `ThemedMenu.present(at:in:)`, for a popup
+/// window the app builds itself. AppKit screen coordinates (y up).
+@MainActor
+public func popupFrame(at point: CGPoint, size: CGSize) -> CGRect {
+    guard let vf = popupVisibleFrame(around: point) else {
+        return CGRect(origin: CGPoint(x: point.x, y: point.y - size.height), size: size)
+    }
+    return pointPopupPlacement(point, size: size, into: vf).frame
+}
+
+/// The frame of a shown popup whose content changed height: the top edge stays where
+/// it is, unless the new height would leave the visible frame. It never flips, so a
+/// popup that opened upward stays up.
+@MainActor
+public func popupFrame(resizing frame: CGRect, toHeight height: CGFloat) -> CGRect {
+    guard let vf = popupVisibleFrame(around: CGPoint(x: frame.midX, y: frame.midY)) else {
+        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+    return topPinnedPopupFrame(frame, height: height, into: vf)
 }
 
 /// Clamp an origin so a `size` box stays `margin` inside the visible frame

@@ -60,4 +60,58 @@ final class PopupPanelTests: XCTestCase {
         XCTAssertTrue(panelFlag(under: .regular),
                       "a regular host keeps the hide-on-deactivate it needs")
     }
+
+    // MARK: - Placement arithmetic (pure — no screen)
+
+    private let visible = CGRect(x: 0, y: 40, width: 1000, height: 800)      // y 40…840
+    private let size = CGSize(width: 200, height: 300)
+
+    func testPointPlacementHangsDownRightFromThePoint() {
+        let placed = pointPopupPlacement(CGPoint(x: 100, y: 700), size: size, into: visible)
+        XCTAssertEqual(placed.frame, CGRect(x: 100, y: 400, width: 200, height: 300))
+        XCTAssertEqual(placed.corner, .topLeading)
+    }
+
+    func testPointPlacementFlipsUpAtTheBottomEdge() {
+        let placed = pointPopupPlacement(CGPoint(x: 100, y: 200), size: size, into: visible)
+        XCTAssertEqual(placed.frame.minY, 200, "the bottom edge sits at the point")
+        XCTAssertEqual(placed.corner, .bottomLeading)
+    }
+
+    func testPointPlacementFlipsLeftAtTheRightEdge() {
+        let placed = pointPopupPlacement(CGPoint(x: 950, y: 700), size: size, into: visible)
+        XCTAssertEqual(placed.frame.maxX, 950, "the right edge sits at the point")
+        XCTAssertEqual(placed.corner, .topTrailing)
+    }
+
+    func testPointPlacementStaysAMarginInsideTheVisibleFrame() {
+        let above = pointPopupPlacement(CGPoint(x: 0, y: 860), size: size, into: visible)
+        XCTAssertEqual(above.frame.maxY, 836, "a point above the visible frame (the menu bar)")
+        XCTAssertEqual(above.frame.minX, 4)
+    }
+
+    func testResizingKeepsTheTopEdge() {
+        let shown = CGRect(x: 100, y: 400, width: 200, height: 300)
+        XCTAssertEqual(topPinnedPopupFrame(shown, height: 120, into: visible),
+                       CGRect(x: 100, y: 580, width: 200, height: 120))
+        XCTAssertEqual(topPinnedPopupFrame(shown, height: 350, into: visible).maxY, 700)
+    }
+
+    func testResizingMovesUpOnlyAsFarAsTheBottomEdgeNeeds() {
+        let low = CGRect(x: 100, y: 60, width: 200, height: 300)              // top 360
+        XCTAssertEqual(topPinnedPopupFrame(low, height: 400, into: visible).minY, 44, "never flips above")
+    }
+
+    func testResizingPastTheScreenKeepsTheTopVisible() {
+        let shown = CGRect(x: 100, y: 400, width: 200, height: 300)
+        XCTAssertEqual(topPinnedPopupFrame(shown, height: 900, into: visible).maxY, 836)
+    }
+
+    func testPublicPlacementIsTheMenusOwn() throws {
+        guard let vf = NSScreen.main?.visibleFrame else { throw XCTSkip("no screen") }
+        let point = CGPoint(x: vf.midX, y: vf.minY + 10)
+        XCTAssertEqual(popupFrame(at: point, size: size), pointPopupPlacement(point, size: size, into: vf).frame)
+        let opened = popupFrame(at: point, size: size)
+        XCTAssertEqual(popupFrame(resizing: opened, toHeight: 100).maxY, opened.maxY)
+    }
 }

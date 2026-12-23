@@ -12,8 +12,8 @@
 // #17f re-architected the renderer onto a selectable NSTextView (AppKit floor-3) — the
 // rounded inline-code pill (fillBackgroundRectArray), content-sized NSTextTable tables/
 // code-blocks/blockquotes, and native drag-select + ⌘C all match glance. The residual
-// glance-side bits are app-essential behaviour (cursor anchoring, cross-app dismiss, the
-// Highlightr adapter — prism injects StubSwiftHighlighter to exercise the hook). See
+// glance-side bits are app-essential behaviour (cursor anchoring, what dismisses it).
+// glance passes no highlighter; prism injects StubSwiftHighlighter to exercise the hook. See
 // docs/superpowers/specs/2026-06-30-17f-markdown-nstextview-design.md.
 
 import SwiftUI
@@ -26,9 +26,9 @@ import MarkdownKitUI   // MarkdownView, MarkdownStyle, MarkdownHighlighter (the 
 /// faux text "selection" so it reads as a cursor popover (not a flat doc). Stages
 /// the full element range MarkdownKitUI covers — h1–h6, bold/italic/strike, inline
 /// code, link, image placeholder, raw-HTML passthrough, fenced code (themed mono +
-/// the injected-highlighter path), nested blockquote, bullet/ordered/task lists,
-/// GFM table with column alignment, and a rule — so the live card proves glance's
-/// chrome rebuilds from sill parts on every theme. The card's palette drives `p`,
+/// the injected-highlighter path), blockquotes with boxes inside, nested
+/// bullet/ordered/task lists, GFM table with column alignment, and a rule — so the
+/// live card proves glance's chrome rebuilds from sill parts on every theme. The card's palette drives `p`,
 /// so on an animatable theme the prose re-themes live with the rest of the bench.
 struct MockGlancePopover: View {
     let p: ResolvedPalette
@@ -71,13 +71,27 @@ struct MockGlancePopover: View {
 
     > A blockquote, GitHub left-bar styled.
     > > nested one level deeper
+    >
+    > | In | a quote |
+    > |:---|--------:|
+    > | a  | table   |
+    >
+    > ```
+    > and a fence
+    > ```
 
     - bullet one
     - [ ] an open task
     - [x] a done task
-        - a nested item
+        - a nested item, long enough to wrap onto a second line
+            - one level deeper
+    - ```
+      a fence right after the marker
+      ```
+    - > and a quote
 
     1. first
+        1. a nested step
     2. second
 
     ```
@@ -166,10 +180,9 @@ struct MockGlancePopover: View {
 }
 
 /// A tiny bench-only syntax highlighter so prism exercises `MarkdownView`'s
-/// `highlighter` HOOK live: glance ships the real Highlightr adapter (app-essential,
-/// stays in glance), but without ANY highlighter injected the bench never showed
-/// that an injected, themed `AttributedString` flows through `CodeBlockView` and
-/// re-themes per card. This proves the SILL side of that seam. It is a naive
+/// `highlighter` HOOK live: no app passes one (glance shows its code in one colour), so
+/// without it the bench never showed that an injected, themed `AttributedString` flows
+/// through the code block and re-themes per card. It is a naive
 /// token recolor keyed off the palette (keyword=primary, string=secondary,
 /// comment=muted) — NOT a real language parser, and only for the `swift` fence;
 /// every other fence returns nil → plain themed monospaced (also staged).

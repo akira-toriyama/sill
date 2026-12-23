@@ -39,4 +39,16 @@ final class ListItemProjectionTests: XCTestCase {
         let visible = ListItem.visibleRows(items, collapsed: ["h"]).map(\.id)
         XCTAssertEqual(visible, ["h", "h2", "c"])
     }
+
+    func testContentHeightSumsTheRowsLeftAfterACollapse() {
+        let m = ListMetrics.forDensity(.comfortable)
+        var twoLine = item("a"); twoLine.secondary = "second line"
+        let items = [item("h", kind: .sectionHeader(collapsed: false)), twoLine, item("s", kind: .separator),
+                     item("h2", kind: .sectionHeader(subtitle: "2")), item("b")]
+        XCTAssertEqual(ListItem.contentHeight(of: items, collapsed: [], metrics: m),
+                       m.header1 + m.twoLineRow + m.separatorBand + m.header2 + m.singleRow)
+        XCTAssertEqual(ListItem.contentHeight(of: items, collapsed: ["h"], metrics: m),
+                       m.header1 + m.header2 + m.singleRow)
+        XCTAssertEqual(ListItem.contentHeight(of: [ListItem<String>](), collapsed: [], metrics: m), 0)
+    }
 }
