@@ -121,6 +121,19 @@ public struct ListItem<ID: Hashable & Sendable> {
         var c = self; c.accent = color; return c
     }
 
+    /// `tint` colours the whole row in the place of the 3pt bar: the title, a template
+    /// leading image, and the fill, wash and ring of a selected or highlighted row. A
+    /// section header takes it for its title and glyph. Badges, the trailing accessory
+    /// and the second line keep their own colours. No effect while `tint` is `.none`.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var tintsContent: Bool = false
+
+    /// A copy whose `tint` colours the whole row (see ``tintsContent``).
+    public func tintingContent(_ on: Bool = true) -> ListItem {
+        var c = self; c.tintsContent = on; return c
+    }
+
     /// What the leading image does each time the pointer comes onto the row — once
     /// per visit, whatever the image is (a Phosphor glyph, a favicon, an app icon).
     /// nil (default) = nothing. In a `hosted` list whose highlight follows the

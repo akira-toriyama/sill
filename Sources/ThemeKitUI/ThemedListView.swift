@@ -237,6 +237,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// every read, so a test could never see the hover it fed).
     private var secondaryClick: ListSecondaryClick<ID> { injectedSecondaryClick ?? secondaryClickState }
     @State private var scrollPos = ScrollPosition(edge: .top)   // frozen-preview + keyboard scroll
+    @State private var openedOnHighlight = false     // the first scroll to the highlight is done
     @FocusState private var focused: Bool            // standalone keyboard focus (.onKeyPress)
 
     // Drag/reorder (M2c) — the live lift + the per-row geometry the pure resolvers consume.
@@ -306,8 +307,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     private var dividerMap: [ID: CGFloat] {
         guard style.showsDividers else { return [:] }
         return dividerInsets(rows: visible.map(\.asRow),
-                             textXBase: style.reservesLeadingImageColumn ? metrics.textXOrigin
-                                                                         : metrics.leadingInset,
+                             textXBase: metrics.rowTextX(style),
                              indentStep: metrics.indentStep)
     }
 
@@ -530,6 +530,13 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         } action: { _, new in
             scrollGeom = new
             flashScrollIndicators()
+            // The follow below hears only of changes, so the row that is lit when the list
+            // appears is scrolled to here. Not in `onAppear`: a popup's list appears
+            // before it has a size, and a scroll asked for then is lost.
+            if !openedOnHighlight, new.container.height > 0 {
+                openedOnHighlight = true
+                if let h = effectiveHighlight, !previewPinsScroll { scrollPos.scrollTo(id: h) }
+            }
         }
         .overlay { scrollIndicatorLayer }
         // The viewport FOLLOWS the keyboard: the cursor and the drop aim scroll

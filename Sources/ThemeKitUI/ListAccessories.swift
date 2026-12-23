@@ -8,16 +8,29 @@
 
 import AppKit
 import Palette
+import PaletteKit
 
 /// The role a `Badge` paints in — resolved to a palette colour at draw time.
 public enum BadgeRole: Equatable, Sendable { case neutral, primary, secondary, error }
 
-/// A leading accent intent for a whole row — a 3pt bar in the resolved colour.
-/// Role-based (re-themes on a palette switch); `.custom` carries a pure
-/// `HexColor` (Sendable) for an app-specific tint the roles can't express.
+/// A colour intent for a whole row — a 3pt leading bar in the resolved colour, or the
+/// row's content with `ListItem.tintsContent`. Role-based (re-themes on a palette
+/// switch); `.custom` carries a pure `HexColor` (Sendable) for an app-specific tint the
+/// roles can't express.
 public enum ListTint: Equatable, Sendable {
     case none, primary, secondary, error
     case custom(HexColor)
+
+    /// nil for `.none`.
+    @MainActor func color(in palette: ResolvedPalette) -> NSColor? {
+        switch self {
+        case .none:            return nil
+        case .primary:         return palette.primary
+        case .secondary:       return palette.secondary
+        case .error:           return palette.error
+        case let .custom(hex): return NSColor(hex)
+        }
+    }
 }
 
 /// The single trailing affordance on a row (right of any badges). One-of — a row

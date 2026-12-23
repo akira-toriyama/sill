@@ -33,13 +33,25 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     /// `selection` wash at the theme's strength. The drop affordances read `palette`:
     /// they mark a place in the LIST, and a band runs across rows.
     private var rowPalette: ResolvedPalette {
+        if let tint = contentTint {
+            // A strength of its own: the title is in the tint too, and a theme may
+            // give its `selection` any strength.
+            return palette.with(primary: tint, selection: tint.withAlphaComponent(0.16))
+        }
         guard let accent = item.accent.map({ NSColor($0) }) else { return palette }
         return palette.with(primary: accent,
                             selection: accent.withAlphaComponent(palette.selection.alphaComponent))
     }
+    /// The colour of `item.tint`. `.primary` is the row's own accent when it has one.
+    private var tint: NSColor? {
+        if item.tint == .primary, let accent = item.accent { return NSColor(accent) }
+        return item.tint.color(in: palette)
+    }
+    /// The colour the whole row is drawn in (`item.tintsContent`), nil for none.
+    private var contentTint: NSColor? { item.tintsContent ? tint : nil }
     /// This row's content text x (for a depth-aligned insertion line).
     private var contentTextX: CGFloat {
-        (style.reservesLeadingImageColumn ? metrics.textXOrigin : metrics.leadingInset) + indentWidth
+        metrics.rowTextX(style) + indentWidth
     }
 
     // MARK: draw decisions (mirror ThemedList.highlightFillAndAccent :1261)
@@ -50,10 +62,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     private var paintsZebra: Bool {
         style.zebra && surfaceOpaque && !isSelected && !fillsHighlight && zebraOdd
     }
-    private var showsTintBar: Bool {
-        if case .none = item.tint { return false }
-        return !onAccent
-    }
+    private var showsTintBar: Bool { tint != nil && !item.tintsContent && !onAccent }
 
     private var indentWidth: CGFloat { CGFloat(max(0, item.indentLevel)) * metrics.indentStep }
 
@@ -77,6 +86,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     private var primaryColor: Color {
         if onAccent { return Color(nsColor: rowPalette.onPrimary(1)) }
         if item.isDisabled { return Color(nsColor: palette.disabledInk) }
+        if let contentTint { return Color(nsColor: contentTint) }
         // `isEmphasized` = "this is the active one" → the accent, the same word
         // every other surface uses for active. Loses to `onAccent`/disabled,
         // which are states of this row rather than statements about it.
@@ -110,14 +120,9 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     private var flattenedSelection: NSColor {
         palette.flatten(rowPalette.selection, over: rowSurface ?? .textBackgroundColor)
     }
-    private var tintColor: Color {
-        switch item.tint {
-        case .none:            return .clear
-        case .primary:         return Color(nsColor: rowPalette.primary)
-        case .secondary:       return Color(nsColor: palette.secondary)
-        case .error:           return Color(nsColor: palette.error)
-        case let .custom(hex): return Color(nsColor: NSColor(hex))
-        }
+    /// The ink of a section header's title and glyph; `plain` is the header kind's own.
+    private func headerInk(_ plain: NSColor) -> Color {
+        Color(nsColor: contentTint ?? (item.isEmphasized ? rowPalette.primary : plain))
     }
 
     var body: some View {
@@ -251,6 +256,9 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         case .row:
             HStack(spacing: 0) {
                 Color.clear.frame(width: metrics.leadingInset + indentWidth)
+                if style.showsCheckColumn {
+                    checkmark.frame(width: metrics.checkColumn, alignment: .leading)
+                }
                 if style.reservesLeadingImageColumn {
                     leadingImage
                     Color.clear.frame(width: metrics.gapImageToText)
@@ -347,8 +355,9 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         }
     }
 
-    @ViewBuilder private func templateGlyph(_ name: String, pt: CGFloat, color: Color) -> some View {
-        if let img = phosphorImage(name, pt: pt) {
+    @ViewBuilder private func templateGlyph(_ name: String, pt: CGFloat, weight: PhosphorWeight = .regular,
+                                            color: Color) -> some View {
+        if let img = phosphorImage(name, pt: pt, weight: weight) {
             Image(nsImage: img).renderingMode(.template).resizable().scaledToFit()
                 .frame(width: pt, height: pt)
                 .foregroundColor(color)
@@ -404,16 +413,25 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         if let image = item.image {
             let side = image.isTemplate ? metrics.iconGlyph : metrics.imageBox
             if image.isTemplate {
-                let ink: NSColor = item.isEmphasized ? rowPalette.primary
-                    : (hasSubtitle ? palette.foreground : palette.muted)
                 Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                     .frame(width: side, height: side)
-                    .foregroundColor(Color(nsColor: ink))
+                    .foregroundColor(headerInk(hasSubtitle ? palette.foreground : palette.muted))
             } else {
                 Image(nsImage: image).renderingMode(.original).interpolation(.high)
                     .resizable().scaledToFit()
                     .frame(width: side, height: side)
             }
+        }
+    }
+
+    /// `style.showsCheckColumn`'s mark, in the theme's own `primary` whatever the row's
+    /// tint is: it says which row is current, not what kind of row it is.
+    @ViewBuilder private var checkmark: some View {
+        if item.axChecked {
+            templateGlyph("check", pt: metrics.checkPt, weight: .bold,
+                          color: Color(nsColor: onAccent ? rowPalette.onPrimary(1) : palette.primary))
+        } else {
+            Color.clear.frame(width: metrics.checkPt, height: metrics.checkPt)
         }
     }
 
@@ -426,7 +444,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 if image.isTemplate {
                     Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                         .frame(width: side, height: side)
-                        .foregroundColor(Color(nsColor: onAccent ? rowPalette.onPrimary(1) : palette.foreground))
+                        .foregroundColor(Color(nsColor: leadingImageInk))
                 } else {
                     Image(nsImage: image).renderingMode(.original).interpolation(.high)
                         .resizable().scaledToFit()
@@ -438,6 +456,12 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         }
         .modifier(OptionalIconEffect(effect: item.iconEffect, isPointed: isPointed, frozen: frozenIconEffect))
         .frame(width: metrics.imageBox, height: metrics.imageBox)
+    }
+
+    private var leadingImageInk: NSColor {
+        if onAccent { return rowPalette.onPrimary(1) }
+        guard let contentTint else { return palette.foreground }
+        return item.isDisabled ? palette.disabledInk : contentTint
     }
 
     /// Whether the pointer is on this row, for `iconEffect`. A `hosted` list gets no
@@ -466,7 +490,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             VStack(alignment: .leading, spacing: metrics.lineGap) {
                 Text(item.primary)
                     .font(rowFont(TypeRole.sectionTitle))
-                    .foregroundColor(Color(nsColor: item.isEmphasized ? rowPalette.primary : palette.foreground))
+                    .foregroundColor(headerInk(palette.foreground))
                     .lineLimit(1)
                 Text(subtitle)
                     .font(font(.caption))
@@ -477,7 +501,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             Text(item.primary.uppercased())
                 .font(rowFont(TypeRole.sectionHeader))
                 .tracking(metrics.headerTracking)
-                .foregroundColor(Color(nsColor: item.isEmphasized ? rowPalette.primary : palette.muted))
+                .foregroundColor(headerInk(palette.muted))
                 .lineLimit(1)
         }
     }
@@ -491,13 +515,18 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 if paintsZebra {
                     Rectangle().fill(Color(nsColor: palette.hover).opacity(0.4))
                 }
-                if showsTintBar {
-                    Rectangle().fill(tintColor)
+                if showsTintBar, let tint {
+                    Rectangle().fill(Color(nsColor: tint))
                         .frame(width: metrics.accentBar)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if drawsFill {
                     selectionFill
+                }
+                if fillsHighlight, style.ringsHighlightFill {
+                    RoundedRectangle(cornerRadius: style.roundedSelection ? metrics.roundedRadius : 0)
+                        .strokeBorder(Color(nsColor: rowPalette.primary), lineWidth: 1.5)
+                        .padding(.horizontal, style.roundedSelection ? metrics.roundedHInset : 0)
                 }
                 if style.selectionInk == .wash, isSelected, isHovered {
                     selectionShape(Color(nsColor: palette.hover))

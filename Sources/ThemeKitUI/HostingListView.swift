@@ -50,8 +50,10 @@ public final class HostingListView<ID: Hashable & Sendable>: NSHostingView<Hoste
     public override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
+        // `.activeAlways`: the popup of an app that is not active takes clicks, so its rows
+        // light too. With `.activeInActiveApp` they stayed dark there.
         let ta = NSTrackingArea(rect: bounds,
-                                options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp],
+                                options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways],
                                 owner: self, userInfo: nil)
         addTrackingArea(ta)
         tracking = ta

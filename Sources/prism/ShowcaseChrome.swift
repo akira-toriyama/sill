@@ -11,6 +11,14 @@
 import SwiftUI
 import PaletteKit
 
+/// What a live specimen did, on stdout: off unless `PRISM_LOG` is set, for a run that is
+/// driven from outside.
+func prismLog(_ widget: String, _ msg: String) {
+    guard ProcessInfo.processInfo.environment["PRISM_LOG"] != nil else { return }
+    print("[\(widget)] \(msg)")
+    fflush(stdout)   // stdout is block-buffered when redirected to a file
+}
+
 extension View {
     /// The standard showcase panel: 12pt padding, full-width leading
     /// alignment, the theme background as a rounded card with a 1pt rim

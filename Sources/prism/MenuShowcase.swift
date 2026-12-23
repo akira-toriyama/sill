@@ -97,6 +97,76 @@ private let mockMenuContentHeight: CGFloat = 196
     ]
 }
 
+/// The menu facet opens on a workspace: headed groups in their own colours, the current
+/// layout checked. `picked` hears the title of the row that was chosen.
+@MainActor private func popUpMenuItems(picked: @escaping (String) -> Void = { _ in }) -> [ThemedMenu.MenuItem] {
+    func row(_ title: String, _ icon: String, isChecked: Bool = false, _ tint: ListTint) -> ThemedMenu.MenuItem {
+        ThemedMenu.MenuItem(id: title, title: title, icon: menuGlyph(icon), isChecked: isChecked) { picked(title) }
+            .tinted(tint)
+    }
+    return [
+        .header("Section").tinted(.secondary),
+        row("Rename", "pencil", .secondary),
+        .header("Layout").tinted(.primary),
+        row("Tile", "squares-four", .primary),
+        row("Stack", "stack", isChecked: true, .primary),
+        row("Float", "app-window", .primary),
+        .header("Window"),
+        row("Pin", "push-pin", .none),
+        row("Close", "trash", .error),
+    ]
+}
+
+/// What facet's menus do beyond the default ones.
+@MainActor private func setUpPopUpMenu(_ m: ThemedMenu) {
+    m.density = .comfortable
+    m.title = "Desktop 1"
+    m.showsCheckColumn = true
+    m.highlightLook = .tinted
+    m.highlightsCheckedOnOpen = true
+    m.wrapsHighlight = false
+    m.widthRange = 180...360
+    m.ownsKeyboard = true
+    m.dismissesFromOtherApps = true
+}
+
+/// Right-click a row and the pop-up menu opens at the pointer.
+private struct PopUpMenuDemo: View {
+    let p: ResolvedPalette
+    @State private var menu: ThemedMenu?
+    @State private var last = "—"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ThemedListView(items: ["Desktop 1", "Desktop 2"].map { ThemeKitUI.ListItem(id: $0, primary: $0) },
+                           style: makeStyle { $0.selectionMode = .none; $0.reservesLeadingImageColumn = false },
+                           palette: p)
+                .onSecondaryClick(open)
+                .frame(width: 200, height: 60)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color(nsColor: p.border), lineWidth: 1))
+            Text("picked: \(last)")
+                .font(sysFont(8, design: .monospaced))
+                .foregroundColor(Color(nsColor: p.muted))
+        }
+        .onDisappear { menu?.invalidate(); menu = nil }
+    }
+
+    private func open(_ row: String, at point: CGPoint) {
+        let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard let window = NSApp.window(withWindowNumber: number) else { return }
+        let m = menu ?? ThemedMenu(palette: p)
+        menu = m
+        m.palette = p
+        setUpPopUpMenu(m)
+        m.title = row
+        m.items = popUpMenuItems { last = $0; prismLog("ThemedMenu", "picked \($0)") }
+        m.onOpenChange = { prismLog("ThemedMenu", $0 ? "opened" : "closed") }
+        m.present(at: window.convertPoint(fromScreen: point), in: window)
+    }
+}
+
 struct MockMenu: View, ShowcaseBench {
     var cellSpacing: CGFloat { 6 }
     let p: ResolvedPalette
@@ -133,14 +203,29 @@ struct MockMenu: View, ShowcaseBench {
             }
 
             HStack(alignment: .top, spacing: 24) {
+                cell("live · right-click a row") {
+                    PopUpMenuDemo(p: p)
+                }
+                cell("pop-up · opens on the checked row") {
+                    ThemedMenu.previewContent(popUpMenuItems(), palette: p, setUpPopUpMenu)
+                }
+                cell("pop-up · typed \"i\"") {
+                    ThemedMenu.previewContent(popUpMenuItems(), filter: "i", palette: p) {
+                        setUpPopUpMenu($0); $0.filtersByTyping = true
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 24) {
                 cell("filter · nothing typed") {
-                    ThemedMenu.previewFiltering(filterMenuItems(), filter: "", palette: p)
+                    ThemedMenu.previewContent(filterMenuItems(), palette: p) { $0.filtersByTyping = true }
                 }
                 cell("filter · typed \"lo\"") {
-                    ThemedMenu.previewFiltering(filterMenuItems(), filter: "lo", palette: p)
+                    ThemedMenu.previewContent(filterMenuItems(), filter: "lo", palette: p) { $0.filtersByTyping = true }
                 }
                 cell("filter · no match") {
-                    ThemedMenu.previewFiltering(filterMenuItems(), filter: "xyz", palette: p)
+                    ThemedMenu.previewContent(filterMenuItems(), filter: "xyz", palette: p) { $0.filtersByTyping = true }
                 }
                 cell("live trigger · type to filter") {
                     ThemedMenuTriggerView(palette: p, title: "Filter", items: filterMenuItems())
