@@ -60,9 +60,10 @@ final class ThemedMenuTests: XCTestCase {
     /// A synthetic keyDown for routing through the menu's `_handleKey` seam
     /// (`handleKeyDown` reads only `keyCode`; `chars` is non-empty so `keyEvent` is
     /// never nil).
-    private func keyDown(_ keyCode: UInt16, chars: String = " ") -> NSEvent {
-        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                         windowNumber: 0, context: nil, characters: chars,
+    private func keyDown(_ keyCode: UInt16, chars: String = " ", _ modifiers: NSEvent.ModifierFlags = [],
+                         in window: NSWindow? = nil) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                         windowNumber: window?.windowNumber ?? 0, context: nil, characters: chars,
                          charactersIgnoringModifiers: chars, isARepeat: false, keyCode: keyCode)!
     }
 
@@ -916,6 +917,294 @@ final class ThemedMenuTests: XCTestCase {
         let letter = keyDown(0, chars: "a")
         XCTAssertTrue(m._handleKey(letter) === letter)
         XCTAssertEqual(m.menuProbe.filterText, "")
+        m.dismiss(animated: false)
+    }
+
+    // MARK: - What facet's PopupMenu does (each opt-in)
+
+    /// facet's menu of a workspace header.
+    private func layoutItems(current: String? = "Stack") -> [ThemedMenu.MenuItem] {
+        let icon = NSImage(size: NSSize(width: 8, height: 8))
+        return [.header("Section").tinted(.secondary),
+                ThemedMenu.MenuItem("Rename", icon: icon).tinted(.secondary),
+                .header("Layout").tinted(.primary)]
+            + ["Tile", "Stack", "Float"].map {
+                ThemedMenu.MenuItem(id: $0, title: $0, icon: icon, isChecked: $0 == current).tinted(.primary)
+            }
+    }
+
+    func testLettersMoveAndEveryKeyStaysInAMenuThatOwnsTheKeyboard() {
+        let (m, anchor) = anchoredMenu(layoutItems()) { $0.ownsKeyboard = true }
+        m.present(from: anchor)
+        let steps: [(NSEvent, String)] = [
+            (keyDown(38, chars: "j"), "Rename"), (keyDown(38, chars: "j"), "Tile"),
+            (keyDown(45, chars: "n", .control), "Stack"), (keyDown(40, chars: "k"), "Tile"),
+            (keyDown(35, chars: "p", .control), "Rename"),
+            (keyDown(0, chars: "a"), "Rename"), (keyDown(48, chars: "\t"), "Rename"),
+            (keyDown(13, chars: "w", .command), "Rename"), (keyDown(38, chars: "j", .command), "Rename"),
+            (keyDown(123, chars: "\u{F702}"), "Rename"), (keyDown(124, chars: "\u{F703}"), "Rename"),
+        ]
+        for (i, (key, lit)) in steps.enumerated() {
+            XCTAssertNil(m._handleKey(key), "step \(i) is swallowed")
+            XCTAssertEqual(m.menuProbe.highlightedID, lit, "step \(i)")
+        }
+        XCTAssertTrue(m.menuProbe.isOpen, "Tab does not close it")
+        XCTAssertNil(m._handleKey(keyDown(53)))
+        XCTAssertFalse(m.menuProbe.isOpen)
+    }
+
+    func testLettersMoveInTheSubmenuOfAMenuThatOwnsTheKeyboard() {
+        let (m, anchor) = anchoredMenu(cascadeItems()) { $0.ownsKeyboard = true }
+        m.present(from: anchor)
+        m._openSubmenu("more")
+        XCTAssertNil(m._handleKey(keyDown(38, chars: "j")))
+        XCTAssertEqual(m.menuProbe.childHighlightedID, "s2")
+        m.dismiss(animated: false)
+    }
+
+    /// Through the monitor itself: what it returns decides whether the host gets the key.
+    func testTheMonitorKeepsTheMenusKeysFromTheHost() {
+        final class Host: NSView {
+            var keys: [UInt16] = []
+            override var acceptsFirstResponder: Bool { true }
+            override func keyDown(with event: NSEvent) { keys.append(event.keyCode) }
+        }
+        final class KeyWindow: NSWindow { override var canBecomeKey: Bool { true } }
+        let win = KeyWindow(contentRect: NSRect(x: -5000, y: -5000, width: 100, height: 60),
+                            styleMask: [.borderless], backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false
+        let host = Host(frame: NSRect(x: 0, y: 0, width: 100, height: 60))
+        win.contentView = host
+        win.makeKeyAndOrderFront(nil)
+        win.makeFirstResponder(host)
+        defer { win.orderOut(nil) }
+        let m = ThemedMenu.make(palette: theme(), items: [.init("A"), .init("B")])
+        func send(_ codes: [UInt16]) -> [UInt16] {
+            host.keys = []
+            for code in codes { NSApplication.shared.sendEvent(keyDown(code, chars: "a", in: win)) }
+            return host.keys
+        }
+        XCTAssertEqual(send([125, 0]), [125, 0], "with the menu closed the host gets both")
+        m.present(from: host)
+        XCTAssertEqual(send([125, 0]), [0], "↓ is the menu's, the letter is not")
+        XCTAssertEqual(m.menuProbe.highlightedID, "A")
+        m.ownsKeyboard = true
+        XCTAssertEqual(send([125, 0]), [])
+        m.dismiss(animated: false)
+        XCTAssertEqual(send([125, 0]), [125, 0])
+    }
+
+    func testOtherAppsCloseTheMenuOnlyWhenAsked() {
+        let (plain, plainAnchor) = anchoredMenu([.init("A")])
+        plain.present(from: plainAnchor)
+        XCTAssertEqual(plain.menuProbe.hasOtherAppMonitors, [false, false])
+        plain.dismiss(animated: false)
+
+        let (m, anchor) = anchoredMenu(cascadeItems()) { $0.dismissesFromOtherApps = true }
+        m.present(from: anchor)
+        XCTAssertEqual(m.menuProbe.hasOtherAppMonitors, [true, true])
+        m.handleOtherAppKeyDown(keyDown(125))
+        XCTAssertNil(m.menuProbe.highlightedID, "the other app's ↓ is its own")
+        m._openSubmenu("more")
+        m.handleOtherAppKeyDown(keyDown(53))
+        XCTAssertFalse(m.menuProbe.childOpen, "Esc closes a level, as it does in the menu")
+        XCTAssertTrue(m.menuProbe.isOpen)
+        m.handleOtherAppKeyDown(keyDown(53))
+        XCTAssertFalse(m.menuProbe.isOpen)
+        XCTAssertEqual(m.menuProbe.hasOtherAppMonitors, [false, false])
+        m.present(from: anchor)
+        m.invalidate()
+        XCTAssertEqual(m.menuProbe.hasOtherAppMonitors, [false, false])
+    }
+
+    func testAContextMenuWatchesOtherAppsClicksFromTheNextTurn() throws {
+        let (m, anchor) = anchoredMenu([.init("A")]) { $0.dismissesFromOtherApps = true }
+        m.present(at: CGPoint(x: 40, y: 40), in: try XCTUnwrap(anchor.window))
+        XCTAssertEqual(m.menuProbe.hasOtherAppMonitors, [false, true])
+        pump()
+        XCTAssertEqual(m.menuProbe.hasOtherAppMonitors, [true, true])
+        m.dismiss(animated: false)
+    }
+
+    func testATitleTakesRoomOnlyWhenThereIsOne() {
+        let (m, anchor) = anchoredMenu([.init("A"), .init("B")])
+        m.present(from: anchor)
+        let untitled = m.menuProbe
+        XCTAssertEqual(untitled.headBand, 0)
+        m.title = "Desktop 1"
+        let titled = m.menuProbe
+        XCTAssertGreaterThan(titled.headBand, 20)
+        XCTAssertEqual(titled.menuFrame.height, untitled.menuFrame.height + titled.headBand)
+        m.title = "A title wider than any of the rows"
+        XCTAssertGreaterThan(m.menuProbe.menuFrame.width, titled.menuFrame.width, "it is measured too")
+        m.title = ""
+        XCTAssertEqual(m.menuProbe.menuFrame, untitled.menuFrame)
+        m.dismiss(animated: false)
+    }
+
+    func testATitleSitsAboveTheFilterBox() {
+        let (m, _) = filterMenu()
+        let filtering = m.menuProbe
+        m.title = "Window"
+        XCTAssertGreaterThan(m.menuProbe.headBand, filtering.headBand)
+        type("ren", into: m)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["Window", "Rename"])
+        m.dismiss(animated: false)
+    }
+
+    func testAHorizontalMenuHasNoTitle() {
+        let (m, anchor) = anchoredMenu(horizontalItems()) { $0.presentation = .toolbar }
+        m.present(from: anchor)
+        let before = m.menuProbe.menuFrame
+        m.title = "Desktop 1"
+        XCTAssertEqual(m.menuProbe.menuFrame, before)
+        m.dismiss(animated: false)
+    }
+
+    func testATintColoursTheWholeRowAndItsHeader() {
+        let m = ThemedMenu(palette: theme())
+        m.items = [.header("Tags").tinted(.secondary), .init("Tag").tinted(.secondary),
+                   .init("Close", isDestructive: true), .init("Quit", isDestructive: true).tinted(.primary),
+                   .init("Plain")]
+        let rows = m._controller.items
+        XCTAssertEqual(rows.map(\.tint), [.secondary, .secondary, .error, .primary, .none])
+        XCTAssertEqual(rows.map(\.tintsContent), [true, true, false, true, false],
+                       "isDestructive alone keeps its bar")
+    }
+
+    func testACheckColumnKeepsTheIconOfACheckedRow() {
+        let icon = NSImage(size: NSSize(width: 8, height: 8))
+        let m = ThemedMenu(palette: theme())
+        m.items = [.init(id: "a", title: "A", icon: icon, isChecked: true), .init("B", icon: icon),
+                   ThemedMenu.MenuItem(id: "c", title: "C", icon: icon, isChecked: true).tinted(.secondary)]
+        XCTAssertFalse(m._controller.items[0].image === icon, "by default the checkmark takes its place")
+        XCTAssertFalse(m._controller.items[0].isEmphasized)
+        m.showsCheckColumn = true
+        let rows = m._controller.items
+        XCTAssertTrue(rows.allSatisfy { $0.image === icon })
+        XCTAssertEqual(rows.map(\.axChecked), [true, false, true])
+        XCTAssertEqual(rows.map(\.isEmphasized), [true, false, true])
+        XCTAssertEqual(rows.map(\.tint), [.primary, .none, .secondary], "a tint of its own wins")
+        XCTAssertTrue(m._controller.style.reservesLeadingImageColumn)
+        m.items = [.init("Rename"), .init("Delete")]
+        XCTAssertFalse(m._controller.style.reservesLeadingImageColumn, "no icon, no icon column")
+        m.showsCheckColumn = false
+        XCTAssertTrue(m._controller.style.reservesLeadingImageColumn, "the one gutter of a plain menu stays")
+    }
+
+    func testOpeningOnTheCheckedRow() {
+        func lit(_ items: [ThemedMenu.MenuItem]) -> String? {
+            let (m, anchor) = anchoredMenu(items) { $0.highlightsCheckedOnOpen = true }
+            m.present(from: anchor)
+            defer { m.dismiss(animated: false) }
+            return m.menuProbe.highlightedID
+        }
+        XCTAssertEqual(lit(layoutItems()), "Stack")
+        XCTAssertEqual(lit(layoutItems(current: nil)), "Rename", "the first row, not its header")
+        XCTAssertEqual(lit([.init("A"), .init(id: "b", title: "B", isChecked: true, isEnabled: false)]), "A",
+                       "a disabled row cannot be lit")
+    }
+
+    func testTheArrowsStopAtTheEndsWhenAsked() {
+        let (m, anchor) = anchoredMenu(layoutItems(current: nil)) { $0.wrapsHighlight = false }
+        m.present(from: anchor)
+        for _ in 0..<6 { XCTAssertNil(m._handleKey(keyDown(125))) }
+        XCTAssertEqual(m.menuProbe.highlightedID, "Float")
+        for _ in 0..<6 { XCTAssertNil(m._handleKey(keyDown(126))) }
+        XCTAssertEqual(m.menuProbe.highlightedID, "Rename")
+        m.presentation = .toolbar
+        for _ in 0..<9 { _ = m._handleKey(keyDown(124)) }
+        XCTAssertEqual(m.menuProbe.highlightedID, "Float", "along a bar too")
+        m.dismiss(animated: false)
+    }
+
+    func testTheWidthStaysInItsRange() {
+        let long = String(repeating: "wide ", count: 30)
+        let (m, anchor) = anchoredMenu([.init("A")])
+        m.present(from: anchor)
+        XCTAssertEqual(m.menuProbe.menuFrame.width, 120, "the default")
+        m.widthRange = 180...360
+        XCTAssertEqual(m.menuProbe.menuFrame.width, 180)
+        m.items = [.init(long)]
+        XCTAssertEqual(m.menuProbe.menuFrame.width, 360)
+        m.items = [.init("A")]
+        m.title = long
+        XCTAssertEqual(m.menuProbe.menuFrame.width, 360, "a title past it is cut")
+        m.dismiss(animated: false)
+    }
+
+    func testASubmenuLooksLikeItsMenu() {
+        let (m, anchor) = anchoredMenu(cascadeItems()) {
+            $0.wrapsHighlight = false; $0.highlightLook = .tinted; $0.showsCheckColumn = true
+            $0.widthRange = 200...360; $0.title = "Title"
+        }
+        m.present(from: anchor)
+        m._openSubmenu("more")
+        let style = m._child?._controller.style
+        XCTAssertEqual(style?.wrapsHighlight, false)
+        XCTAssertEqual(style?.selectionInk, .wash)
+        XCTAssertEqual(style?.showsCheckColumn, true)
+        XCTAssertEqual(m._child?.menuProbe.menuFrame.width, 200)
+        XCTAssertEqual(m._child?.menuProbe.headBand, 0)
+        m.dismiss(animated: false)
+    }
+
+    // MARK: - The lit row is one that can be chosen, and in view
+
+    func testThePointerDoesNotLightARowThatCannotBeChosen() {
+        let (m, _) = filterMenu([.init("A"), .init("B", isEnabled: false), .header("H", id: "h")])
+        var reported: [String?] = []
+        m._controller.setHover("A")
+        m._controller.onHover = { reported.append($0) }
+        for id in ["B", "h", nil] as [String?] {
+            m._controller.setHover(id)
+            XCTAssertEqual(m.menuProbe.highlightedID, "A")
+        }
+        XCTAssertEqual(reported, ["B", "h", nil], "the host still hears where the pointer is")
+        type("xyz", into: m)
+        m._controller.setHover(m._controller.items[0].id)
+        XCTAssertNil(m.menuProbe.highlightedID, "No match")
+        m.dismiss(animated: false)
+    }
+
+    /// Whether `row` comes to lie whole inside the list, and where the list is scrolled to.
+    private func waitForRow(_ row: String, in m: ThemedMenu, _ place: (CGRect, CGFloat) -> Bool) -> Bool {
+        let height = m._controller.hostView?.bounds.height ?? 0
+        for _ in 0..<100 {                                      // SwiftUI lays out on a later turn
+            if let rect = m._controller.rowRects[row], place(rect, height) { return true }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        return false
+    }
+
+    func testAMenuOpensScrolledToTheRowItLights() {
+        let items = (0..<60).map { ThemedMenu.MenuItem(id: "\($0)", title: "row \($0)", isChecked: $0 == 45) }
+        let (m, anchor) = anchoredMenu(items) { $0.highlightsCheckedOnOpen = true }
+        for pass in ["opened", "opened again after scrolling away"] {
+            m.present(from: anchor)
+            XCTAssertTrue(waitForRow("45", in: m) { $0.minY >= 0 && $0.maxY <= $1 }, pass)
+            for _ in 0..<40 { _ = m._handleKey(keyDown(126)) }
+            XCTAssertTrue(waitForRow("5", in: m) { $0.minY >= 0 && $0.maxY <= $1 })
+            m.dismiss(animated: false)
+        }
+    }
+
+    func testTheFirstMatchScrollsIntoViewPastDisabledRows() {
+        let items = (0..<60).map { ThemedMenu.MenuItem(id: "\($0)", title: "row", isEnabled: $0 >= 30) }
+        let (m, _) = filterMenu(items)
+        type("r", into: m)
+        XCTAssertEqual(m.menuProbe.highlightedID, "30")
+        XCTAssertTrue(waitForRow("30", in: m) { $0.minY >= 0 && $0.maxY <= $1 })
+        m.dismiss(animated: false)
+    }
+
+    func testTheHeaderOfTheFirstMatchStaysInView() {
+        let rows = (0..<40).map { ThemedMenu.MenuItem("row \($0)") }
+        let (m, _) = filterMenu([.header("First", id: "h")] + rows + [.header("Second")] + [.init("other")])
+        type("row", into: m)
+        XCTAssertEqual(m.menuProbe.highlightedID, "row 0")
+        XCTAssertTrue(waitForRow("row 0", in: m) { rect, _ in rect.minY == 24 }, "under its header, 24 pt high")
+        XCTAssertEqual(m._controller.rowRects["h"]?.minY, 0)
         m.dismiss(animated: false)
     }
 
