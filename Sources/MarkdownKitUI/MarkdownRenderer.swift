@@ -380,8 +380,11 @@ private struct Visitor: MarkupVisitor {
             let p = content.mutableCopy() as! NSMutableParagraphStyle
             p.textBlocks.insert(block, at: 0)
             inner.addAttribute(.paragraphStyle, value: p, range: range)
+            // The quote dims its text. A code block keeps the colors of its highlighter.
+            if !(content.textBlocks.last is CodeBlockBox) {
+                inner.addAttribute(.foregroundColor, value: style.tertiary, range: range)
+            }
         }
-        inner.addAttribute(.foregroundColor, value: style.tertiary, range: r)
         return inner
     }
 

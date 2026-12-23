@@ -76,8 +76,8 @@ struct MockGlancePopover: View {
     > |:---|--------:|
     > | a  | table   |
     >
-    > ```
-    > and a fence
+    > ```swift
+    > let quoted = "keeps its colors"
     > ```
 
     - bullet one
