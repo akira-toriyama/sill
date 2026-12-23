@@ -66,7 +66,7 @@ final class ThemedListRowScaleTests: XCTestCase {
         ListItem(id: "b", image: phosphorImage("note", pt: 32), primary: "Notes", trailing: .chevron),
     ]
 
-    private func shot(_ s: ThemedListStyle, width: CGFloat, height: CGFloat) -> (px: [UInt8], w: Int, h: Int) {
+    private func shot(_ s: ThemedListStyle, width: CGFloat, height: CGFloat) -> Raster {
         let r = rasterizeHosted(ThemedListView(items: items, style: s, palette: theme, preview: ListPreview()),
                                 width: width, height: height)
         XCTAssertGreaterThan(r.w, 0, "the hosted view produced no bitmap")
@@ -74,7 +74,7 @@ final class ThemedListRowScaleTests: XCTestCase {
     }
 
     /// The rows' own background, so what differs from it is ink.
-    private func inkBox(_ r: (px: [UInt8], w: Int, h: Int), scale: CGFloat) -> CGRect {
+    private func inkBox(_ r: Raster, scale: CGFloat) -> CGRect {
         var box = CGRect.null
         for y in 0 ..< r.h {
             for x in 0 ..< r.w {

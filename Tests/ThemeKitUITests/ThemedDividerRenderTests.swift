@@ -15,9 +15,19 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
+
+private extension Raster {
+    /// Max alpha over a short vertical band around `y` — the rule is 1–2
+    /// device pixels thin and its exact row depends on the display scale
+    /// the renderer hands the view, so probe a band, not a single row.
+    func maxAlpha(x: Int, yBand y: Int, half: Int = 2) -> Double {
+        (max(0, y - half)...min(h - 1, y + half)).map { at(x, $0).a }.max() ?? 0
+    }
+}
 
 @MainActor
 final class ThemedDividerRenderTests: XCTestCase {
@@ -33,65 +43,11 @@ final class ThemedDividerRenderTests: XCTestCase {
         setPalette(cobalt)
     }
 
-    private let scale: CGFloat = 2
-
-    /// Rasterise `view` inside a fixed frame. The divider fixes its own thin
-    /// axis; the outer frame centres it, so the rule lands at the image centre.
+    /// The divider fixes its own thin axis and the frame centres it, so the
+    /// rule lands at the image centre.
     private func render<V: View>(_ view: V, width: CGFloat, height: CGFloat) -> Raster {
-        let renderer = ImageRenderer(content: view.frame(width: width, height: height))
-        renderer.scale = scale
-        guard let img = renderer.cgImage else {
-            XCTFail("ImageRenderer produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
+        TestSupport.render(view.frame(width: width, height: height))
     }
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-
-        /// Unpremultiplied sRGB at a DEVICE-pixel coordinate.
-        func at(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
-            let i = (y * w + x) * 4
-            let a = Double(px[i + 3]) / 255
-            guard a > 0 else { return (0, 0, 0, 0) }
-            return (Double(px[i]) / 255 / a, Double(px[i + 1]) / 255 / a,
-                    Double(px[i + 2]) / 255 / a, a)
-        }
-
-        /// Max alpha over a short vertical band around `y` — the rule is 1–2
-        /// device pixels thin and its exact row depends on the display scale
-        /// the renderer hands the view, so probe a band, not a single row.
-        func maxAlpha(x: Int, yBand y: Int, half: Int = 2) -> Double {
-            (max(0, y - half)...min(h - 1, y + half)).map { at(x, $0).a }.max() ?? 0
-        }
-    }
-
-    private func sRGB(_ c: NSColor) -> (r: Double, g: Double, b: Double) {
-        let s = c.usingColorSpace(.sRGB)!
-        return (Double(s.redComponent), Double(s.greenComponent), Double(s.blueComponent))
-    }
-
-    private func assertColor(_ got: (r: Double, g: Double, b: Double, a: Double),
-                             is expected: NSColor, _ message: String,
-                             tolerance: Double = 0.03,
-                             file: StaticString = #filePath, line: UInt = #line) {
-        let e = sRGB(expected)
-        XCTAssertEqual(got.r, e.r, accuracy: tolerance, "\(message) (r)", file: file, line: line)
-        XCTAssertEqual(got.g, e.g, accuracy: tolerance, "\(message) (g)", file: file, line: line)
-        XCTAssertEqual(got.b, e.b, accuracy: tolerance, "\(message) (b)", file: file, line: line)
-    }
-
-    /// Device-pixel x for a point coordinate.
-    private func dpx(_ pt: CGFloat) -> Int { Int(pt * scale) }
 
     // MARK: - geometry: the rule is where the AppKit widget put it
 
@@ -154,13 +110,7 @@ final class ThemedDividerRenderTests: XCTestCase {
             return abs(pa.r - b.r) + abs(pa.g - b.g) + abs(pa.b - b.b)
                  < abs(pc.r - b.r) + abs(pc.g - b.g) + abs(pc.b - b.b)
         }!
-        let border = dracula.border.usingColorSpace(.sRGB)!
-        let a = Double(border.alphaComponent)
-        let e = sRGB(dracula.border)
-        let expected = NSColor(srgbRed: e.r * a + b.r * (1 - a),
-                               green: e.g * a + b.g * (1 - a),
-                               blue: e.b * a + b.b * (1 - a), alpha: 1)
-        assertColor(r.at(midX, ruleY), is: expected, "rule = border role over the surface")
+        assertHue(r.at(midX, ruleY), is: blend(dracula.border, on: bg), "rule = border role over the surface")
     }
 
     // MARK: - the label gap (and the theming tiers, read through it)
@@ -168,7 +118,7 @@ final class ThemedDividerRenderTests: XCTestCase {
     /// Sample inside the gap but clear of the glyph: label "x" is ~6 pt wide,
     /// the gap runs to half-width + 11 pt (pad 10 + the +2 measure margin), so
     /// +8 pt from centre is surface fill in every catalog font.
-    private func gapProbe(_ r: Raster) -> (r: Double, g: Double, b: Double, a: Double) {
+    private func gapProbe(_ r: Raster) -> RGBA {
         r.at(r.w / 2 + dpx(8), r.h / 2)
     }
 
@@ -176,14 +126,14 @@ final class ThemedDividerRenderTests: XCTestCase {
         let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
         let r = render(ThemedDividerView(palette: dracula, label: "x", surface: red),
                        width: 320, height: 40)
-        assertColor(gapProbe(r), is: red, "explicit surface fills the gap")
+        assertHue(gapProbe(r), is: red, "explicit surface fills the gap")
         XCTAssertGreaterThan(r.maxAlpha(x: dpx(40), yBand: r.h / 2), 0.05,
                              "the rule still runs outside the gap")
     }
 
     func testGapDefaultsToTheThemeBackground() {
         let r = render(ThemedDividerView(palette: dracula, label: "x"), width: 320, height: 40)
-        assertColor(gapProbe(r), is: dracula.background!, "no surface ⇒ palette.background")
+        assertHue(gapProbe(r), is: dracula.background!, "no surface ⇒ palette.background")
     }
 
     // The three theming tiers — the PaletteEnvironmentTests contract, read off
@@ -191,18 +141,18 @@ final class ThemedDividerRenderTests: XCTestCase {
 
     func testFallsBackToTheProcessDefault() {
         let r = render(ThemedDividerView(label: "x"), width: 320, height: 40)
-        assertColor(gapProbe(r), is: cobalt.background!,
+        assertHue(gapProbe(r), is: cobalt.background!,
                     "no explicit argument and no ancestor theme ⇒ pal")
     }
 
     func testAmbientThemeBeatsTheProcessDefault() {
         let r = render(ThemedDividerView(label: "x").sillTheme(dracula), width: 320, height: 40)
-        assertColor(gapProbe(r), is: dracula.background!, "ambient .sillTheme wins over pal")
+        assertHue(gapProbe(r), is: dracula.background!, "ambient .sillTheme wins over pal")
     }
 
     func testExplicitArgumentBeatsTheAmbientTheme() {
         let r = render(ThemedDividerView(palette: gruvbox, label: "x").sillTheme(dracula),
                        width: 320, height: 40)
-        assertColor(gapProbe(r), is: gruvbox.background!, "explicit palette wins over ambient")
+        assertHue(gapProbe(r), is: gruvbox.background!, "explicit palette wins over ambient")
     }
 }

@@ -45,67 +45,7 @@ final class ThemedToolBarRenderTests: XCTestCase {
         setPalette(cobalt)
     }
 
-    // MARK: - raster helpers (the ThemedChipRenderTests idiom)
-
-    private let scale: CGFloat = 2
-
-    private func render<V: View>(_ view: V) -> Raster {
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = scale
-        guard let img = renderer.cgImage else {
-            XCTFail("ImageRenderer produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
-    }
-
-    private func renderOn<V: View>(_ bg: NSColor, _ view: V) -> Raster {
-        render(ZStack { Color(nsColor: bg); view })
-    }
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-        func at(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
-            let i = (y * w + x) * 4
-            let a = Double(px[i + 3]) / 255
-            guard a > 0 else { return (0, 0, 0, 0) }
-            return (Double(px[i]) / 255 / a, Double(px[i + 1]) / 255 / a,
-                    Double(px[i + 2]) / 255 / a, a)
-        }
-    }
-
-    private func sRGB(_ c: NSColor) -> (r: Double, g: Double, b: Double, a: Double) {
-        let s = c.usingColorSpace(.sRGB)!
-        return (Double(s.redComponent), Double(s.greenComponent),
-                Double(s.blueComponent), Double(s.alphaComponent))
-    }
-
-    private func assertHue(_ got: (r: Double, g: Double, b: Double, a: Double),
-                           is expected: NSColor, _ message: String,
-                           tolerance: Double = 0.03,
-                           file: StaticString = #filePath, line: UInt = #line) {
-        let e = sRGB(expected)
-        XCTAssertEqual(got.r, e.r, accuracy: tolerance, "\(message) (r)", file: file, line: line)
-        XCTAssertEqual(got.g, e.g, accuracy: tolerance, "\(message) (g)", file: file, line: line)
-        XCTAssertEqual(got.b, e.b, accuracy: tolerance, "\(message) (b)", file: file, line: line)
-    }
-
-    private func blend(_ over: NSColor, on bg: NSColor) -> NSColor {
-        let o = sRGB(over), b = sRGB(bg)
-        return NSColor(srgbRed: o.r * o.a + b.r * (1 - o.a),
-                       green: o.g * o.a + b.g * (1 - o.a),
-                       blue: o.b * o.a + b.b * (1 - o.a), alpha: 1)
-    }
-
-    private func dpx(_ pt: CGFloat) -> Int { Int(pt * scale) }
+    // MARK: - probes (device pixels)
 
     /// The centre of icon item `i` in `twoIcons` at regular density: gutter 24,
     /// two 36 pt squares with 8 pt between them.
@@ -114,22 +54,6 @@ final class ThemedToolBarRenderTests: XCTestCase {
     /// A wash probe INSIDE icon item `i` but clear of its ~20 pt glyph: 3 pt in
     /// from the square's leading edge.
     private func iconWashProbe(_ i: Int) -> Int { dpx(24 + CGFloat(i) * (36 + 8) + 3) }
-
-    /// The pixel in a pt-space band that is furthest from the bar's own surface
-    /// — a hairline / glyph probe that does not depend on sub-pixel placement.
-    private func mostDistinct(_ r: Raster, x: ClosedRange<CGFloat>,
-                              y: ClosedRange<CGFloat>) -> (r: Double, g: Double, b: Double, a: Double) {
-        let bar = sRGB(barSurface)
-        var best = (d: -1.0, c: (r: 0.0, g: 0.0, b: 0.0, a: 0.0))
-        for py in max(0, dpx(y.lowerBound)) ..< min(r.h, dpx(y.upperBound)) {
-            for px in max(0, dpx(x.lowerBound)) ..< min(r.w, dpx(x.upperBound)) {
-                let c = r.at(px, py)
-                let d = abs(c.r - bar.r) + abs(c.g - bar.g) + abs(c.b - bar.b)
-                if d > best.d { best = (d, c) }
-            }
-        }
-        return best.c
-    }
 
     /// The bar's OWN surface, composited over the test backdrop. Every item
     /// probe lands on this, not on the backdrop — a `.surface` bar fills with
@@ -281,12 +205,12 @@ final class ThemedToolBarRenderTests: XCTestCase {
         // gutter 24 + 36 + spacing 8 ⇒ the 1 pt rule starts at x = 68.
         XCTAssertEqual(r.w, dpx(24 + 36 + 8 + 1 + 8 + 36 + 24), "a divider costs 1 pt plus its spacing")
         // The rule sits in the 1 pt slot at x ∈ [68, 69).
-        let seam = mostDistinct(r, x: 67...71, y: 30...34)
+        let seam = r.mostDistinct(from: barSurface, x: 67...71, y: 30...34)
         let bar = sRGB(barSurface)
         XCTAssertGreaterThan(abs(seam.r - bar.r) + abs(seam.g - bar.g) + abs(seam.b - bar.b), 0.02,
                              "the divider is drawn at the seam")
         // dividerHeight = max(16, 64 × 0.5) = 32, centred ⇒ bare surface 4 pt down.
-        assertHue(mostDistinct(r, x: 67...71, y: 2...6), is: barSurface,
+        assertHue(r.mostDistinct(from: barSurface, x: 67...71, y: 2...6), is: barSurface,
                   "…and it is half the bar's height, not the full height")
     }
 
@@ -315,7 +239,7 @@ final class ThemedToolBarRenderTests: XCTestCase {
         // sits on the bar's own surface, so the ink is the pixel FURTHEST from
         // that surface, not the most opaque one.
         let bar = sRGB(barSurface)
-        func strongestInk(_ from: Int, _ to: Int) -> (r: Double, g: Double, b: Double, a: Double) {
+        func strongestInk(_ from: Int, _ to: Int) -> RGBA {
             var best = (d: -1.0, c: (r: 0.0, g: 0.0, b: 0.0, a: 0.0))
             for x in dpx(CGFloat(from)) ..< dpx(CGFloat(to)) {
                 for y in dpx(26) ..< dpx(38) {

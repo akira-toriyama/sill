@@ -21,6 +21,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -32,88 +33,6 @@ final class ThemedTooltipRenderTests: XCTestCase {
     private let backdrop = NSColor(srgbRed: 0.15, green: 0.16, blue: 0.20, alpha: 1)
 
     private let dracula = resolve(Theme.dracula.spec)
-
-    // MARK: - raster helpers (the ThemedChipRenderTests idiom)
-
-    private let scale: CGFloat = 2
-
-    private func render<V: View>(_ view: V) -> Raster {
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = scale
-        guard let img = renderer.cgImage else {
-            XCTFail("ImageRenderer produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
-    }
-
-    private func renderOn<V: View>(_ bg: NSColor, _ view: V) -> Raster {
-        render(ZStack(alignment: .topLeading) { Color(nsColor: bg); view })
-    }
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-
-        /// Unpremultiplied sRGB at a DEVICE-pixel coordinate.
-        func at(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
-            let i = (y * w + x) * 4
-            let a = Double(px[i + 3]) / 255
-            guard a > 0 else { return (0, 0, 0, 0) }
-            return (Double(px[i]) / 255 / a, Double(px[i + 1]) / 255 / a,
-                    Double(px[i + 2]) / 255 / a, a)
-        }
-    }
-
-    private func sRGB(_ c: NSColor) -> (r: Double, g: Double, b: Double, a: Double) {
-        let s = c.usingColorSpace(.sRGB)!
-        return (Double(s.redComponent), Double(s.greenComponent),
-                Double(s.blueComponent), Double(s.alphaComponent))
-    }
-
-    private func assertHue(_ got: (r: Double, g: Double, b: Double, a: Double),
-                           is expected: NSColor, _ message: String,
-                           tolerance: Double = 0.03,
-                           file: StaticString = #filePath, line: UInt = #line) {
-        let e = sRGB(expected)
-        XCTAssertEqual(got.r, e.r, accuracy: tolerance, "\(message) (r)", file: file, line: line)
-        XCTAssertEqual(got.g, e.g, accuracy: tolerance, "\(message) (g)", file: file, line: line)
-        XCTAssertEqual(got.b, e.b, accuracy: tolerance, "\(message) (b)", file: file, line: line)
-    }
-
-    /// Source-over `over` on the opaque `on`.
-    private func blend(_ over: NSColor, on bg: NSColor) -> NSColor {
-        let o = sRGB(over), b = sRGB(bg)
-        return NSColor(srgbRed: o.r * o.a + b.r * (1 - o.a),
-                       green: o.g * o.a + b.g * (1 - o.a),
-                       blue: o.b * o.a + b.b * (1 - o.a), alpha: 1)
-    }
-
-    private func dpx(_ pt: CGFloat) -> Int { Int(pt * scale) }
-
-    /// The pixel FURTHEST from `from` in a pt-space band — the ink probe over
-    /// an opaque fill (the ThemedToolBarRenderTests idiom).
-    private func mostDistinct(_ r: Raster, from: NSColor,
-                              x: ClosedRange<CGFloat>, y: ClosedRange<CGFloat>)
-        -> (r: Double, g: Double, b: Double, a: Double) {
-        let f = sRGB(from)
-        var best = (d: -1.0, c: (r: 0.0, g: 0.0, b: 0.0, a: 0.0))
-        for py in max(0, dpx(y.lowerBound))..<min(r.h, dpx(y.upperBound)) {
-            for px in max(0, dpx(x.lowerBound))..<min(r.w, dpx(x.upperBound)) {
-                let c = r.at(px, py)
-                let d = abs(c.r - f.r) + abs(c.g - f.g) + abs(c.b - f.b)
-                if d > best.d { best = (d, c) }
-            }
-        }
-        return best.c
-    }
 
     // MARK: - the bubble model under test
 
@@ -139,7 +58,7 @@ final class ThemedTooltipRenderTests: XCTestCase {
         let r = renderOn(backdrop, bubble(side: .bottom, cross: 40))
         assertHue(r.at(dpx(4), dpx(8 + 11)), is: fillOnBackdrop,
                   "the surface is foreground@0.92 over the host (inverted, theme-robust)")
-        assertHue(mostDistinct(r, from: fillOnBackdrop, x: 8...72, y: 12...26),
+        assertHue(r.mostDistinct(from: fillOnBackdrop, x: 8...72, y: 12...26),
                   is: dracula.bestContrast(on: dracula.foreground),
                   "the label inks best-contrast on the foreground")
     }

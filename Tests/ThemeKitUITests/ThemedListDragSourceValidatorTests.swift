@@ -92,7 +92,7 @@ final class ThemedListDragSourceValidatorTests: XCTestCase {
         let vetoedLift = list(veto: ["holding"],
                               preview: ListPreview(dragSource: "holding",
                                                    dropTarget: DropTarget(placement: .onto(id: "A"))))
-        let d = diff(raster(vetoedLift), raster(control))
+        let d = raster(vetoedLift).visibleDifference(from: raster(control))
         XCTAssertEqual(d.count, 0,
                        "a frozen lift on a vetoed row must draw NOTHING of the drag — no ghost, no dim, no target")
     }
@@ -101,7 +101,7 @@ final class ThemedListDragSourceValidatorTests: XCTestCase {
         let control = list(preview: ListPreview())
         let lift = list(preview: ListPreview(dragSource: "holding",
                                              dropTarget: DropTarget(placement: .onto(id: "A"))))
-        let d = diff(raster(lift), raster(control), matches: theme.primary)
+        let d = raster(lift).visibleDifference(from: raster(control), matching: theme.primary)
         XCTAssertGreaterThan(d.count, 0, "the reference lift must actually draw (else the veto test proves nothing)")
         XCTAssertTrue(d.hitsColor, "the un-vetoed lift must paint the `primary` target affordance")
     }
@@ -111,40 +111,16 @@ final class ThemedListDragSourceValidatorTests: XCTestCase {
     func testChunkOnlyPreviewPassesTheGate() {
         let control = list(veto: ["holding"], preview: ListPreview())
         let chunk = list(veto: ["holding"], preview: ListPreview(dragChunk: ["A", "free", "holding"]))
-        let d = diff(raster(chunk), raster(control))
+        let d = raster(chunk).visibleDifference(from: raster(control))
         XCTAssertGreaterThan(d.count, 0, "a chunk-only preview must still dim its members + show the ghost")
     }
 
-    // MARK: raster helpers (comparators mirror ThemedListRestoreSeamsTests)
+    // MARK: raster helpers
 
     private let width: CGFloat = 320
     private let height: CGFloat = 200
 
-    private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
-        let r = rasterizeHosted(view, width: width, height: height)
-        XCTAssertFalse(r.px.isEmpty, "the hosted view produced no bitmap")
-        return r
-    }
-
-    /// Differing pixel count over the whole raster, plus whether any differing
-    /// pixel in `a` lands within `tol`/channel of `color`.
-    private func diff(_ a: (px: [UInt8], w: Int, h: Int), _ b: (px: [UInt8], w: Int, h: Int),
-                      matches color: NSColor? = nil, tol: Int = 40) -> (count: Int, hitsColor: Bool) {
-        guard a.w == b.w, a.h == b.h, !a.px.isEmpty else { return (0, false) }
-        var cr = 0, cg = 0, cb = 0
-        if let c = color?.usingColorSpace(.sRGB) {
-            cr = Int(c.redComponent * 255); cg = Int(c.greenComponent * 255); cb = Int(c.blueComponent * 255)
-        }
-        var n = 0, hit = false
-        for i in stride(from: 0, to: a.px.count, by: 4) {
-            let dr = abs(Int(a.px[i]) - Int(b.px[i]))
-            let dg = abs(Int(a.px[i + 1]) - Int(b.px[i + 1]))
-            let db = abs(Int(a.px[i + 2]) - Int(b.px[i + 2]))
-            guard dr + dg + db > 12 else { continue }
-            n += 1
-            if color != nil, abs(Int(a.px[i]) - cr) <= tol,
-               abs(Int(a.px[i + 1]) - cg) <= tol, abs(Int(a.px[i + 2]) - cb) <= tol { hit = true }
-        }
-        return (n, hit)
+    private func raster<V: View>(_ view: V) -> Raster {
+        drawn(rasterizeHosted(view, width: width, height: height))
     }
 }

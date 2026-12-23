@@ -17,6 +17,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -50,23 +51,8 @@ final class ThemedListScrollIndicatorTests: XCTestCase {
         return h
     }
 
-    private func raster(_ h: NSHostingView<AnyView>) -> (px: [UInt8], w: Int, h: Int) {
-        guard let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds) else {
-            XCTFail("no bitmap rep for the hosted list"); return ([], 0, 0)
-        }
-        h.cacheDisplay(in: h.bounds, to: rep)
-        guard let img = rep.cgImage else {
-            XCTFail("the hosted list produced no image"); return ([], 0, 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return (buf, img.width, img.height)
+    private func raster(_ h: NSHostingView<AnyView>) -> Raster {
+        drawn(rasterize(h))
     }
 
     private func scroller(in v: NSView) -> NSScroller? {
@@ -78,8 +64,8 @@ final class ThemedListScrollIndicatorTests: XCTestCase {
     /// Pixels differing between two rasters inside a point-space rect, and
     /// whether any differing pixel in `a` sits within `tol` per channel of
     /// `color` (the knob paint, allowing antialiased edges around it).
-    private func diff(_ a: (px: [UInt8], w: Int, h: Int),
-                      _ b: (px: [UInt8], w: Int, h: Int),
+    private func diff(_ a: Raster,
+                      _ b: Raster,
                       in rect: CGRect, matches color: NSColor,
                       tol: Int = 40) -> (count: Int, hitsColor: Bool) {
         let scale = max(1, a.w / Int(width))

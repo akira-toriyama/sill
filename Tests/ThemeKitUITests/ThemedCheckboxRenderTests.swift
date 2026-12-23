@@ -33,81 +33,12 @@ final class ThemedCheckboxRenderTests: XCTestCase {
         setPalette(cobalt)
     }
 
-    // MARK: - raster helpers (the ThemedDividerRenderTests idiom)
-
-    private let scale: CGFloat = 2
-
-    /// Rasterise at the view's IDEAL size — so the raster dimensions themselves
-    /// assert the intrinsic geometry (a bare medium box must come out 42 × 42 pt).
-    private func render<V: View>(_ view: V) -> Raster {
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = scale
-        guard let img = renderer.cgImage else {
-            XCTFail("ImageRenderer produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
-    }
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-
-        /// Unpremultiplied sRGB at a DEVICE-pixel coordinate.
-        func at(_ x: Int, _ y: Int) -> (r: Double, g: Double, b: Double, a: Double) {
-            let i = (y * w + x) * 4
-            let a = Double(px[i + 3]) / 255
-            guard a > 0 else { return (0, 0, 0, 0) }
-            return (Double(px[i]) / 255 / a, Double(px[i + 1]) / 255 / a,
-                    Double(px[i + 2]) / 255 / a, a)
-        }
-    }
-
-    private func sRGB(_ c: NSColor) -> (r: Double, g: Double, b: Double, a: Double) {
-        let s = c.usingColorSpace(.sRGB)!
-        return (Double(s.redComponent), Double(s.greenComponent),
-                Double(s.blueComponent), Double(s.alphaComponent))
-    }
-
-    private func assertHue(_ got: (r: Double, g: Double, b: Double, a: Double),
-                           is expected: NSColor, _ message: String,
-                           tolerance: Double = 0.03,
-                           file: StaticString = #filePath, line: UInt = #line) {
-        let e = sRGB(expected)
-        XCTAssertEqual(got.r, e.r, accuracy: tolerance, "\(message) (r)", file: file, line: line)
-        XCTAssertEqual(got.g, e.g, accuracy: tolerance, "\(message) (g)", file: file, line: line)
-        XCTAssertEqual(got.b, e.b, accuracy: tolerance, "\(message) (b)", file: file, line: line)
-    }
-
-    /// Composite over an opaque surface and hand-blend the expectation — the
-    /// unpremultiplied hue of a LOW-alpha pixel (the ~0.08 hover circle) is
-    /// dominated by 8-bit rounding over a transparent backdrop (one byte is
-    /// ~12% of the channel), so state-circle hues are asserted this way.
-    private func renderOn<V: View>(_ bg: NSColor, _ view: V) -> Raster {
-        render(ZStack { Color(nsColor: bg); view })
-    }
-    private func blend(_ over: NSColor, on bg: NSColor) -> NSColor {
-        let o = sRGB(over), b = sRGB(bg)
-        return NSColor(srgbRed: o.r * o.a + b.r * (1 - o.a),
-                       green: o.g * o.a + b.g * (1 - o.a),
-                       blue: o.b * o.a + b.b * (1 - o.a), alpha: 1)
-    }
-
     // MARK: - geometry probes (medium metrics: target 42, box 20 — box at
     // (11…31) pt inside the target square; device px = pt × 2)
 
-    private func dpx(_ pt: CGFloat) -> Int { Int(pt * scale) }
     /// A point INSIDE the box, in box-fraction coordinates (0…1, y-down).
     private func boxProbe(_ r: Raster, _ fx: CGFloat, _ fy: CGFloat,
-                          target: CGFloat = 42, box: CGFloat = 20)
-        -> (r: Double, g: Double, b: Double, a: Double) {
+                          target: CGFloat = 42, box: CGFloat = 20) -> RGBA {
         let origin = (target - box) / 2
         return r.at(dpx(origin + fx * box), dpx(origin + fy * box))
     }

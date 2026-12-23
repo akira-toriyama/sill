@@ -15,6 +15,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import Effects
@@ -43,23 +44,7 @@ final class AnimatedBorderCycleColorsTests: XCTestCase {
     }
 
     private func raster<V: View>(_ view: V) -> [UInt8] {
-        let host = NSHostingView(rootView: AnyView(view.frame(width: side, height: side)))
-        host.frame = NSRect(x: 0, y: 0, width: side, height: side)
-        host.layoutSubtreeIfNeeded()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep"); return []
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage else { XCTFail("no image"); return [] }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return buf
+        drawn(rasterizeHosted(view, width: side, height: side)).px
     }
 
     func testSteadyColourIsPhaseIndependent() {
