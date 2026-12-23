@@ -10,9 +10,9 @@
 // `PopupPanel.swift` (`themedPopupPanel` / `placePopup` / `PopupFade` — it moved up
 // with the tooltip / combo / menu at the #17b M5 retire): a transient popup is
 // `.popUpMenu`-level, never-key, and lives for one hover/open; a shell is
-// long-lived and can take key on demand. The two share only the tiny
-// `removeMonitorSafely` idea (each module keeps its own internal copy —
-// ThemeKit's lives in `Shared.swift`).
+// long-lived and can take key on demand. The two share the fade (`PopupFade` runs
+// `ShellFade`) and the tiny `removeMonitorSafely` idea (each module keeps its own
+// internal copy — ThemeKit's lives in `Shared.swift`).
 //
 // Why a factory, not a controller: the existing transient widgets each COMPOSE the
 // helpers their own way (tooltip ≠ combo ≠ menu), and the five apps' shells differ
