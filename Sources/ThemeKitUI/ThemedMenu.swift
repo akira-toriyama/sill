@@ -1156,8 +1156,9 @@ public final class ThemedMenu: NSObject {
     private func armMouseMonitor() {
         guard isOpen, mouseMon == nil else { return }
         mouseMon = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] ev in
-            // No monitor here means that the menu closed and opened again for this very
-            // click, in a monitor that got it first (`ThemedListView.onSecondaryClick`).
+            // A host's own monitor may get the click first and open the menu anew for it
+            // (`ThemedListView.onSecondaryClick`). AppKit still calls this one then, though
+            // it has been removed.
             guard let self, self.mouseMon != nil else { return ev }
             if !self.clickIsInside(ev) { self.dismiss() }
             return ev                                           // never swallow (a row click must reach the panel)
