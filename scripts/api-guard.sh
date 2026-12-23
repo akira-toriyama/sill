@@ -74,10 +74,14 @@ if [[ -f "$ALLOWLIST" ]]; then
     if ! grep -qE '^# rationale:' "$ALLOWLIST"; then
         die "$ALLOWLIST exists but has no '# rationale:' line — say why each entry is allowed"
     fi
-    # `--breakage-allowlist-path` rejects an empty file, so only pass it along
-    # once it actually carries an entry.
-    if grep -qEv '^\s*(#.*)?$' "$ALLOWLIST"; then
-        apidiff_args+=(--breakage-allowlist-path "$ALLOWLIST")
+    # The differ gets the entries alone. It rejects an empty file, and with a
+    # `#` line in the file it applies none of the entries (measured on Swift
+    # 6.4.2, 2026-12-22: the removal is reported with the comment line, and not
+    # reported without it).
+    entries="$(mktemp)"
+    trap 'rm -f "$entries"' EXIT
+    if grep -Ev '^[[:space:]]*(#.*)?$' "$ALLOWLIST" >"$entries"; then
+        apidiff_args+=(--breakage-allowlist-path "$entries")
     fi
 fi
 

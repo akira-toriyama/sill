@@ -494,8 +494,8 @@ ThemedDividerView(
     KitComponent(
         name: "AnimatedBorderView", module: "ThemeKitUI",
         kind: "Themed surface border — universal: static primary stroke ↔ live effect rim (glow/breathe/cycle), SwiftUI-native (#17d)",
-        summary: "The family's ONE themed surface outline; a `Shape` stroked in `primary` by default, the shared `resolveBorder` animator (glowing/breathing/cycling neon/rainbow rim) when given an effect with effects ON. Pure SwiftUI (TimelineView(.animation)+Canvas, two-stop Canvas bloom). Themed by assigning a ResolvedPalette.",
-        consumes: "Overlay it on the surface: `surface.overlay(AnimatedBorderView(palette:, effect:, in: shape, lineWidth:))`, or the DRY `.animatedBorder(…)` modifier. It owns its TimelineView(.animation) clock; reduce-motion (SwiftUI `@Environment`) rests on the steady hue. Generic over `Shape` (rounded rect / square / circle). Resolve the effect from a theme name via `borderEffectFor(_:)` (Effects). Bump `flashToken` to roll a focus/WS-switch blink burst.",
+        summary: "The family's ONE themed surface outline; a `Shape` stroked in `primary` by default, the shared `resolveBorder` animator (glowing/breathing/cycling neon/rainbow rim) when given an effect with effects ON. Pure SwiftUI (TimelineView+Canvas, two-stop Canvas bloom). Themed by assigning a ResolvedPalette.",
+        consumes: "Overlay it on the surface: `surface.overlay(AnimatedBorderView(palette:, effect:, in: shape, lineWidth:))`, or the DRY `.animatedBorder(…)` modifier. It owns its TimelineView clock, which ticks only while the rim moves: an effect that neither cycles nor breathes redraws during a flash and is still between flashes. Reduce-motion (SwiftUI `@Environment`) rests on the steady hue. Generic over `Shape` (rounded rect / square / circle). Resolve the effect from a theme name via `borderEffectFor(_:)` (Effects). Bump `flashToken` to roll a focus/WS-switch blink burst.",
         keyAPI: [
                  "palette: ResolvedPalette — theme; the static stroke + cycle fallback resolve from `primary`",
                  "effect: EffectSpec? — nil = static primary border; set = the live effect rim (resolve via borderEffectFor(themeName))",
@@ -503,10 +503,11 @@ ThemedDividerView(
                  "in shape: S: Shape — the stroked mask (default continuous rounded rect r=10); pass RoundedRectangle/Rectangle/Circle to match the host surface",
                  "lineWidth / breathTo: CGFloat — resting width; the effect breathes lineWidth…breathTo (nil ⇒ ×2.5; pass ==lineWidth for no breath, e.g. wand/perch)",
                  "cycleSeconds: Double — one full colour cycle (default 5; wand 4)",
-                 "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only)",
+                 "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only, unless glowsWithoutEffect)",
                  "flashToken: Int — bump to roll a focus/WS-switch blink burst (rolled internally on the view's own clock so the epoch matches); a view born with a non-zero token rolls it at entrance, anchored at attach so a slow cold summon cannot expire it before the first frame (0 = never flashed, no entrance blink)",
                  "previewFrozen: Bool + previewPhase: CGFloat — hold a fixed-phase frame for deterministic capture",
                  "cyclesColors: Bool (var, default true) — false rests a NON-cycles effect on its steady hue instead of looping its flash palette (colour cycling as an explicit opt-in, facet's `[border]` contract); rainbow still rotates",
+                 "glowsWithoutEffect: Bool (var, default false) — true lights the static primary stroke with `glow` too (halo's effect = \"off\" with glow = true). The glow is drawn inside the view's frame: inset the line with `shape` to leave it room",
              ],
         variants: [
                  "mode: static primary stroke (no effect / effects off) vs live effect rim (effect + effects on)",
@@ -689,6 +690,7 @@ ThemedBackdropView(
                  "onActivate(ID) — click/Enter on a row (host's 実処理); onHover(ID?) — hovered row OR section-header id (nil on exit; the veil lights rows only — a host anchors its header hover-preview from this + onRowRects)",
                  "emptyActionRow: ((query:String)->String?)? + query + onEmptyAction — actionable empty state (else noOptionsText)",
                  "hosted popups: ListController<ID> (@Observable) re-vends the imperative contract (moveHighlight/activateHighlight/clearHighlight, items/highlight/selection mutation from key monitors) + sync measurement (contentHeight()/fittingWidth(maxWidth:palette:)/rowRectOnScreen(_:) — menu sizing + submenu anchoring); onRowRects reports per-row viewport frames for the host's mouseUp hit-test",
+                 "sizing a host to the rows: ListItem.contentHeight(of:collapsed:metrics:) + laidOutHeight(_:) for one row, with ListMetrics.forDensity(style.density) — the list is a ScrollView and reports no height of its own",
                  "DRAG LAYER (opt-in): style.draggable=true + style.dragMode (.dropOnto/.reorderBetween/.both) + onDrop((DragContext<ID>,DropTarget<ID>)->Void) (host's 実処理 move; the kit pre-rejects onto-self / no-move / separator / chunk-internal via ListCore resolvers). DragContext = { sourceID, memberIDs } — memberIDs always filled ([sourceID] solo, [header,…children] for a chunk). DropPlacement = .onto(id:) / .between(beforeID:) (nil beforeID = end gap). The floating ghost is a SwiftUI OVERLAY (the AppKit child-window ghost died with the widget); keyboard drag: Space lift · ↑↓ aim · ⏎ commit · Esc cancel",
                  "CHUNK REORDER (standard once draggable): lifting a section HEADER carries the header + its child rows as ONE unit; onDrop's memberIDs is the whole chunk and the host decides reorder-vs-swap. A chunk can't land inside itself (auto-rejected); keyboard arrows aim by SECTION boundary. style.showsReorderGrip=true (default) draws a 2×3 grip on each draggable header",
                  "SECONDARY CLICK (copy-method): .onSecondaryClick((ID, CGPoint) -> Void) — a right mouse-down on the hovered enabled row or section header reports its id + the click in screen coordinates (for a themed context menu); observe-only, standalone lists only, changes no list state",
@@ -787,7 +789,7 @@ ThemedMenuTriggerView(palette: resolve(themeSpec), title: "Actions", items: item
         keyAPI: [
                  "items: [ThumbnailItem] — id: String, image: NSImage?, label: String?; nil image renders a SwiftUI shimmer placeholder (no AppKit)",
                  "selection: Binding<Set<String>>? (multi-select init) or Binding<String?> (single-select convenience) — nil ⇒ uncontrolled (internal @State)",
-                 "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt)",
+                 "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt); GridLayout.gap / .padding are the spacing between and around the cells",
                  "axis: Axis — .vertical (LazyVGrid, default) / .horizontal (LazyHGrid)",
                  "aspectRatio: CGFloat? — fixes each cell's w/h ratio; nil = natural cell sizing",
                  "palette: ResolvedPalette — theme; drives fill/stroke/shadow/focus-ring canonical roles (selection/hover/muted/border/primary/foreground)",

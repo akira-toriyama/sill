@@ -159,6 +159,81 @@ final class MarkdownRendererTests: XCTestCase {
         return out
     }
 
+    // MARK: - Inline runs
+
+    // The tests from here to the block separators came with the renderer from glance,
+    // which deleted its own copy of both.
+
+    /// The attributes of the first character of `text`.
+    private func attributes(of text: String, in a: NSAttributedString) throws
+        -> [NSAttributedString.Key: Any] {
+        let found = try XCTUnwrap(a.string.range(of: text), "\(text) is missing")
+        return a.attributes(at: NSRange(found, in: a.string).location, effectiveRange: nil)
+    }
+
+    // bite-exempt: glance's test, moved here with the behaviour it pins.
+    func testAParagraphIsItsTextAndAnEmptySourceIsEmpty() {
+        XCTAssertEqual(render("hello world").string, "hello world")
+        XCTAssertEqual(render("").length, 0)
+    }
+
+    // bite-exempt: glance's test, moved here with the behaviour it pins.
+    func testStrongEmphasisAndStrikethrough() throws {
+        let a = render("**bold** _slanted_ ~~deleted~~")
+        XCTAssertEqual(a.string, "bold slanted deleted")
+        let bold = try XCTUnwrap(try attributes(of: "bold", in: a)[.font] as? NSFont)
+        XCTAssertTrue(bold.fontDescriptor.symbolicTraits.contains(.bold))
+        let italic = try XCTUnwrap(try attributes(of: "slanted", in: a)[.font] as? NSFont)
+        XCTAssertTrue(italic.fontDescriptor.symbolicTraits.contains(.italic))
+        XCTAssertEqual(try attributes(of: "deleted", in: a)[.strikethroughStyle] as? Int,
+                       NSUnderlineStyle.single.rawValue)
+    }
+
+    // bite-exempt: glance's test, moved here with the behaviour it pins.
+    func testALinkCarriesItsURLInPrimaryAndUnderlined() throws {
+        let link = try attributes(of: "Apple", in: render("[Apple](https://apple.com)"))
+        XCTAssertEqual((link[.link] as? URL)?.absoluteString, "https://apple.com")
+        XCTAssertEqual(link[.foregroundColor] as? NSColor, resolve(.terminal).primary)
+        XCTAssertEqual(link[.underlineStyle] as? Int, NSUnderlineStyle.single.rawValue)
+    }
+
+    // MARK: - Code block, quote, rule
+
+    // bite-exempt: glance's test, moved here with the behaviour it pins.
+    func testACodeBlockIsOneMonoRunUnderItsLanguage() throws {
+        let code = "let x = \"s\" // note"
+        XCTAssertEqual(render("```\n\(code)\n```").string, code + "\n", "no language, no label")
+
+        let a = render("```swift\n\(code)\n```")
+        XCTAssertEqual(a.string, "swift\n\(code)\n")
+        let body = (a.string as NSString).range(of: code)
+        for (key, value) in [(NSAttributedString.Key.font, monoFont as NSObject),
+                             (.foregroundColor, resolve(.terminal).foreground)] {
+            var run = NSRange()
+            let found = a.attribute(key, at: body.location, longestEffectiveRange: &run, in: body)
+            XCTAssertEqual(found as? NSObject, value)
+            XCTAssertEqual(run, body, "with no highlighter the code has one \(key.rawValue)")
+        }
+    }
+
+    private var monoFont: NSFont {
+        .monospacedSystemFont(ofSize: MarkdownStyle.default.baseFontSize, weight: .regular)
+    }
+
+    // bite-exempt: glance's test, moved here with the behaviour it pins.
+    func testABlockquoteIsInTertiary() throws {
+        XCTAssertEqual(try attributes(of: "quoted", in: render("> quoted"))[.foregroundColor] as? NSColor,
+                       resolve(.terminal).tertiary)
+    }
+
+    // bite-exempt: glance's test, moved here with the behaviour it pins.
+    func testAThematicBreakIsNotShownAsItsSource() {
+        let s = render("before\n\n---\n\nafter").string
+        XCTAssertTrue(s.hasPrefix("before\n"))
+        XCTAssertTrue(s.hasSuffix("\nafter"))
+        XCTAssertFalse(s.contains("-"))
+    }
+
     // MARK: - Block separator (the one block-join policy)
 
     func testSiblingBlocksJoinedByOneBodyAttributedNewlineWithNoTrailer() {

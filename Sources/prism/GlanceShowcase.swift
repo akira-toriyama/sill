@@ -12,8 +12,8 @@
 // #17f re-architected the renderer onto a selectable NSTextView (AppKit floor-3) — the
 // rounded inline-code pill (fillBackgroundRectArray), content-sized NSTextTable tables/
 // code-blocks/blockquotes, and native drag-select + ⌘C all match glance. The residual
-// glance-side bits are app-essential behaviour (cursor anchoring, cross-app dismiss, the
-// Highlightr adapter — prism injects StubSwiftHighlighter to exercise the hook). See
+// glance-side bits are app-essential behaviour (cursor anchoring, what dismisses it).
+// glance passes no highlighter; prism injects StubSwiftHighlighter to exercise the hook. See
 // docs/superpowers/specs/2026-06-30-17f-markdown-nstextview-design.md.
 
 import SwiftUI
@@ -180,10 +180,9 @@ struct MockGlancePopover: View {
 }
 
 /// A tiny bench-only syntax highlighter so prism exercises `MarkdownView`'s
-/// `highlighter` HOOK live: glance ships the real Highlightr adapter (app-essential,
-/// stays in glance), but without ANY highlighter injected the bench never showed
-/// that an injected, themed `AttributedString` flows through `CodeBlockView` and
-/// re-themes per card. This proves the SILL side of that seam. It is a naive
+/// `highlighter` HOOK live: no app passes one (glance shows its code in one colour), so
+/// without it the bench never showed that an injected, themed `AttributedString` flows
+/// through the code block and re-themes per card. It is a naive
 /// token recolor keyed off the palette (keyword=primary, string=secondary,
 /// comment=muted) — NOT a real language parser, and only for the `swift` fence;
 /// every other fence returns nil → plain themed monospaced (also staged).

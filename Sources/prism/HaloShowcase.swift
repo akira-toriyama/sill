@@ -1,8 +1,10 @@
 // prism — halo mock chrome. halo draws a thin, glowing, click-through ring
 // around the FOCUSED macOS window (RingView, sampling Effects.resolveBorder at
 // 30 Hz). This mock is a tiny fake "window" wrapped in the REAL shared
-// AnimatedBorderView, so the ring breathes / cycles live for an animatable theme
-// exactly as halo ships — prism imports no app View (mirrors by eye only).
+// AnimatedBorderView, set to halo's shipped `[border]` defaults: width 3, glow,
+// circular corners, no breathing, and no colour cycle — so the ring holds the
+// effect's steady hue, and only rainbow moves. prism imports no app View
+// (mirrors by eye only).
 
 import SwiftUI
 import AppKit
@@ -14,8 +16,9 @@ import ThemeKitUI   // AnimatedBorderView (the SwiftUI-native shared border, #17
 
 /// A miniature of halo's signature surface: a fake focused window (traffic-light
 /// dots + a title + two content bars) hugged by the live effect ring. The ring
-/// IS the shared `AnimatedBorderView` (dogfood) — static `primary` stroke when the
-/// theme has no effect / effects are off, the glowing breathing cycle otherwise.
+/// IS the shared `AnimatedBorderView` (dogfood) — the glowing static `primary`
+/// stroke when the theme has no effect / effects are off (halo's `effect = "off"`),
+/// the glowing effect rim otherwise.
 struct MockHalo: View {
     let p: ResolvedPalette
     let themeName: String
@@ -51,14 +54,21 @@ struct MockHalo: View {
             }
             .frame(height: 92 * uiScale)
             // The live ring — the REAL shared AnimatedBorderView widget.
-            .overlay {
-                AnimatedBorderView(
-                    palette: p,
-                    effect: isAnimatableTheme(themeName) ? borderEffectFor(themeName) : nil,
-                    effectsEnabled: showEffects,
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous),
-                    lineWidth: 2)
-            }
+            .overlay { ring }
         }
+    }
+
+    private var ring: some View {
+        var v = AnimatedBorderView(
+            palette: p,
+            effect: isAnimatableTheme(themeName) ? borderEffectFor(themeName) : nil,
+            effectsEnabled: showEffects,
+            in: RoundedRectangle(cornerRadius: 10, style: .circular),
+            lineWidth: 3,
+            breathTo: 3,
+            cycleSeconds: 6)
+        v.cyclesColors = false
+        v.glowsWithoutEffect = true
+        return v
     }
 }

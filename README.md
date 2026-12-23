@@ -15,6 +15,7 @@ import Effects      // dynamic — EffectSpec, animated themes, exit and entranc
 | `Palette` | `HexColor` · `FontKind` · `BackgroundMode` · `ThemeSpec` · presets · `paletteFor` · `parseColorToken` | pure (any `*Core`) |
 | `PaletteKit` | `resolve` + derive recipe · `pal` · `ink`/`onPrimary` · `uiFont` · `NSColor(hex:)` · `NSColor.parseToken` | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · `borderEffectFor` · `blendThrough` · `animatedPalette` · `rollBurst` · `resolveExit` · `resolveEntrance` | dynamic atom |
+| `ColorBridge` | `NSColor(_: HexColor)`; no product of its own, `PaletteKit` and `Effects` both re-export it | AppKit |
 
 A consumer that depends on **only `Palette`** links zero AppKit.
 

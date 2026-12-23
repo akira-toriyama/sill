@@ -1,7 +1,6 @@
-// PaletteKit — the AppKit resolver. The ONLY sill target that imports
-// AppKit. Turns a pure `ThemeSpec` into a `ResolvedPalette` of
-// `NSColor`s, applying the DERIVE RECIPE for any field the spec left
-// nil. Also provides the `@MainActor` module-level `pal` var (facet's
+// PaletteKit — the AppKit resolver. Turns a pure `ThemeSpec` into a
+// `ResolvedPalette` of `NSColor`s, applying the DERIVE RECIPE for any field
+// the spec left nil. Also provides the `@MainActor` module-level `pal` var (facet's
 // invariant), the `uiFont` factory (incl. `.menu`), the derive
 // accessors (`tertiary` field, `ink`, `onPrimary`), and `blendThrough`.
 //
@@ -10,6 +9,8 @@
 
 import AppKit
 import Palette
+// Re-exported: `NSColor(_: HexColor)`, the same declaration Effects re-exports.
+@_exported import ColorBridge
 
 public extension NSColor {
     /// Build an sRGB `NSColor` from a `0xRRGGBB` hex + alpha.
@@ -18,11 +19,6 @@ public extension NSColor {
                   green:   CGFloat((hex >> 8)  & 0xFF) / 255,
                   blue:    CGFloat( hex        & 0xFF) / 255,
                   alpha:   a)
-    }
-
-    /// Build from a pure `HexColor` value.
-    convenience init(_ c: HexColor) {
-        self.init(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.alpha)
     }
 
     /// Parse a config-edge color token whose names mean the macOS system

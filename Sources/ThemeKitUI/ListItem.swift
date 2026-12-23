@@ -134,13 +134,21 @@ public struct ListItem<ID: Hashable & Sendable> {
     }
 
     /// The row's laid-out height under `metrics` — the ONE M2 height rule, shared by
-    /// the SwiftUI row (`ThemedListRow.body`) and the synchronous measurer
-    /// (`ListController.contentHeight` / row rects).
-    func laidOutHeight(_ metrics: ListMetrics) -> CGFloat {
+    /// the SwiftUI row (`ThemedListRow.body`), the synchronous measurer
+    /// (`ListController.contentHeight` / row rects) and ``contentHeight(of:collapsed:metrics:)``.
+    public func laidOutHeight(_ metrics: ListMetrics) -> CGFloat {
         switch kind {
         case .separator:                       return metrics.separatorBand
         case let .sectionHeader(subtitle, _):  return subtitle == nil ? metrics.header1 : metrics.header2
         case .row:                             return secondary == nil ? metrics.singleRow : metrics.twoLineRow
         }
+    }
+
+    /// The height of all the rows `ThemedListView` lays out for `items`, 0 for none.
+    /// The view is a `ScrollView`, which takes the height it is offered and reports
+    /// none of its own, so a host that sizes its window to the rows reads it here.
+    public static func contentHeight(of items: [ListItem<ID>], collapsed: Set<ID>,
+                                     metrics: ListMetrics) -> CGFloat {
+        visibleRows(items, collapsed: collapsed).reduce(0) { $0 + $1.laidOutHeight(metrics) }
     }
 }

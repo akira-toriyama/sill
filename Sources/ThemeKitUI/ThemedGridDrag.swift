@@ -17,6 +17,22 @@ struct CellFramePreference: PreferenceKey {
     }
 }
 
+/// A `ThemedGridView`'s inputs as of its last render, for the pointer drag
+/// (`ThemedGridView.current`) — the grid twin of `ListDragInputs`. A reference,
+/// because the closures that read it belong to cells SwiftUI may already have
+/// removed. It holds the inputs and not the view: the view's `@State` storage owns
+/// this object, so that would be a retain cycle. Not `@MainActor`: the compiler
+/// warns that `ID`'s conformance to `Hashable` may then be isolated.
+final class GridDragInputs<Data, ID: Hashable> {
+    struct Values {
+        var data: Data
+        var dragMode: GridDragMode?
+        var dropValidate: (GridDragContext<ID>, GridDropTarget<ID>) -> Bool
+        var onDrop: ((GridDragContext<ID>, GridDropTarget<ID>) -> Void)?
+    }
+    var latest: Values?
+}
+
 /// The named coordinate space the cell frames + the drag gesture both measure in.
 let themedGridContentSpace = "themedGrid.content"
 

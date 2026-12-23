@@ -4,7 +4,8 @@
 //
 // ONE repo, MANY modules, ONE version — the swift-collections layout:
 //   * each public module is BOTH a target (Sources/<Name>/) AND its
-//     own library product, all shipped under ONE git tag.
+//     own library product, all shipped under ONE git tag. The exception is
+//     ColorBridge, which Effects and PaletteKit re-export.
 //   * the pure / AppKit split is enforced by the DEPENDENCY GRAPH, not
 //     a SwiftPM flag: PaletteKit depends on Palette and imports AppKit;
 //     Palette imports nothing platform-specific. A consumer that adds
@@ -193,7 +194,12 @@ let package = Package(
         // waddle) step their sprites with `Motion.frameStep`. Acyclic — Motion
         // is a pure leaf (it depends on nothing); halo, which links Effects
         // alone, just transitively gains that zero-AppKit math atom.
-        .target(name: "Effects", dependencies: ["Palette", "PixelArt", "Motion"]),
+        .target(name: "Effects", dependencies: ["Palette", "ColorBridge", "PixelArt", "Motion"]),
+
+        // `NSColor(_: HexColor)` and nothing else. Effects and PaletteKit both
+        // re-export it, and that is how a consumer reaches it, so it is the one
+        // public module without a product of its own.
+        .target(name: "ColorBridge", dependencies: ["Palette"]),
 
         // Pure, Sendable, AppKit-free ONE-SHOT animation math — the
         // `ThemedTransition` namespace (named Duration/Easing tokens, a
@@ -207,7 +213,7 @@ let package = Package(
         // AppKit resolver. Depends on Effects for the `ResolvedPalette.
         // animated(forTheme:at:)` live-accent helper (composes an
         // `Effects.AnimatedFrame` onto a resolved palette).
-        .target(name: "PaletteKit", dependencies: ["Palette", "Effects"]),
+        .target(name: "PaletteKit", dependencies: ["Palette", "ColorBridge", "Effects"]),
 
         // AppKit shared WIDGET KIT — MUI-style themed UI parts the family
         // draws by hand today (facet's tree filter / tag-rename fields, popup
@@ -276,11 +282,16 @@ let package = Package(
         .target(name: "TestSupport"),
 
         .testTarget(name: "PaletteTests", dependencies: ["Palette"]),
-        .testTarget(name: "PaletteKitTests", dependencies: ["PaletteKit", "Effects"]),
+        // MemberImportVisibility: without it a file sees the members of modules
+        // it never imported, and HexColorPaletteKitOnlyTests would compile even
+        // if PaletteKit stopped re-exporting ColorBridge.
+        .testTarget(name: "PaletteKitTests", dependencies: ["PaletteKit", "Effects"],
+                    swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")]),
         .testTarget(name: "ThemeKitTests", dependencies: ["ThemeKit", "PaletteKit", "Palette", "Effects", "TestSupport"]),
         .testTarget(name: "ThemeKitUITests", dependencies: ["ThemeKitUI", "PaletteKit", "Palette", "ThemeKit", "ListCore", "TestSupport"]),
         .testTarget(name: "MarkdownKitUITests", dependencies: ["MarkdownKitUI", "PaletteKit", "Palette"]),
-        .testTarget(name: "EffectsTests", dependencies: ["Effects", "Palette", "PixelArt", "Motion"]),
+        .testTarget(name: "EffectsTests", dependencies: ["Effects", "Palette", "PixelArt", "Motion"],
+                    swiftSettings: [.enableUpcomingFeature("MemberImportVisibility")]),
         .testTarget(name: "MotionTests", dependencies: ["Motion"]),
         .testTarget(name: "ConfigSchemaTests",
                     dependencies: ["ConfigSchema", "Palette",
