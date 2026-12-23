@@ -27,7 +27,18 @@ import Effects
 public struct ParticleBurstView: View {
     /// The burst's numbers: `.fireworks`, `.confetti`, or an app's own.
     public var emission: ParticleEmission
+    /// The colors each particle picks from, `0xRRGGBB`. The high byte is ignored:
+    /// a particle's alpha comes from the emission alone. For a translucent burst,
+    /// put `.opacity` on the view.
     public var colors: [UInt32]
+    /// Which burst is rolled: the same seed gives the same particles, live or
+    /// frozen. With `loopPeriod`, each period rolls a burst of its own from it.
+    ///
+    /// nil = a fixed seed, so every one-shot burst looks the same. For a burst that
+    /// differs each time, pass a new random seed per trigger and keep it while the
+    /// burst plays: the view rolls the burst again on every frame, so a new seed
+    /// moves the particles in mid-flight.
+    public var seed: UInt64?
     public var intensity: EffectIntensity
     public var duration: TimeInterval
     /// Per-particle radius cooling (CAEmitter `scaleSpeed`); negative shrinks.
@@ -44,6 +55,7 @@ public struct ParticleBurstView: View {
 
     public init(emission: ParticleEmission = .fireworks,
                 colors: [UInt32],
+                seed: UInt64? = nil,
                 intensity: EffectIntensity = .bold,
                 duration: TimeInterval = 1.1,
                 radiusSpeed: Double = 0,
@@ -53,6 +65,7 @@ public struct ParticleBurstView: View {
                 emitters: @escaping (CGRect) -> [CGPoint] = { [CGPoint(x: $0.midX, y: $0.midY)] }) {
         self.emission = emission
         self.colors = colors
+        self.seed = seed
         self.intensity = intensity
         self.duration = duration
         self.radiusSpeed = radiusSpeed
@@ -80,14 +93,14 @@ public struct ParticleBurstView: View {
 
     public var body: some View {
         if let f = stillFrame {
-            // Static single frame `f`. A fixed seed keeps the geometry
-            // deterministic for screenshots (prism's `PRISM_PARTICLE_T` seam).
+            // Static single frame `f`. The default seed is fixed, so screenshots
+            // are deterministic (prism's `PRISM_PARTICLE_T` seam).
             // The burst starts at 0, so `now` is the frozen clock value itself.
             Canvas { ctx, canvasSize in
                 let bounds = CGRect(origin: .zero, size: canvasSize)
                 let pts = emitters(bounds)
                 let frozenNow = f.clock(run: duration)
-                let burst = rollBurst(seed: 0xC0FFEE,
+                let burst = rollBurst(seed: seed ?? 0xC0FFEE,
                                       emission: emission,
                                       from: pts,
                                       colors: colors,
@@ -117,8 +130,8 @@ public struct ParticleBurstView: View {
                         let elapsed = now - startBaseline
                         let cadenceIndex = UInt64(max(0, floor(elapsed / period)))
                         let stampNow = startBaseline + Double(cadenceIndex) * period
-                        let seed = (cadenceIndex &+ 1) &* 0x9E3779B97F4A7C15
-                        burst = rollBurst(seed: seed,
+                        let step: UInt64 = 0x9E3779B97F4A7C15
+                        burst = rollBurst(seed: (seed ?? step) &+ cadenceIndex &* step,
                                           emission: emission,
                                           from: pts,
                                           colors: colors,
@@ -127,10 +140,10 @@ public struct ParticleBurstView: View {
                                           duration: duration,
                                           radiusSpeed: radiusSpeed)
                     } else {
-                        // A single burst rolled at `startBaseline` with a fixed
-                        // seed. It plays once; `resolveParticles` returns [] once
-                        // the burst settles — nothing more to draw.
-                        burst = rollBurst(seed: 0xB0BAFE77,
+                        // A single burst rolled at `startBaseline`. It plays
+                        // once; `resolveParticles` returns [] once the burst
+                        // settles — nothing more to draw.
+                        burst = rollBurst(seed: seed ?? 0xB0BAFE77,
                                           emission: emission,
                                           from: pts,
                                           colors: colors,
