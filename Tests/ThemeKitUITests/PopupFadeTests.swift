@@ -148,6 +148,17 @@ final class PopupFadeTests: XCTestCase {
         }
     }
 
+    /// A loaded machine can leave the panel's alpha where the fade-in put it.
+    func testAPopupWhoseFadeInStallsEndsOpaque() {
+        for popup in [menu(), combo(), tooltip()] {
+            popup.setFade(0.2)
+            popup.open()
+            NSAnimationContext.runAnimationGroup { $0.duration = 0; popup.panel()?.animator().alphaValue = 0 }
+            XCTAssertEqual(popup.panel()?.alphaValue, 0, popup.name)
+            XCTAssertTrue(reaches { isShown(popup) }, popup.name)
+        }
+    }
+
     func testAPopupOpenedAgainWhileItFadesStays() {
         for popup in [menu(), combo(), tooltip()] {
             popup.setFade(0.2)
