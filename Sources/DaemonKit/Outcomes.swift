@@ -28,8 +28,9 @@ public extension DaemonLink {
     }
 
     /// A verb that sends one command: `requireRunning`, then `post`, then exit
-    /// 0 with no output. A verb that posts more than one command calls
-    /// `requireRunning` once and `post` for each.
+    /// 0 with no output. A verb sends ONE command, with everything that goes
+    /// with it in `userInfo`: the client exits right after the post, and a
+    /// second post often does not arrive (docs/daemon-link.md).
     func send(_ command: String, userInfo: [String: Any]? = nil) -> CLIKit.Outcome {
         if let refused = requireRunning() { return refused }
         post(command, userInfo: userInfo)
