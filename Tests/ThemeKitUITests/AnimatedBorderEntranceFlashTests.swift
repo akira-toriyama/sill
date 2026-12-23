@@ -121,8 +121,10 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
     }
 
     /// A live border whose clock races for real — the cold-summon pin needs
-    /// the attach re-anchor, which the frozen clock deliberately ignores.
-    private func liveBorder(token: Int) -> AnimatedBorderView<RoundedRectangle> {
+    /// the attach re-anchor, which the frozen clock deliberately ignores. Reduce
+    /// Motion is on on the hosted runner, where a border shows no flash at all,
+    /// so the view gets the setting switched off.
+    private func liveBorder(token: Int) -> some View {
         var v = AnimatedBorderView(
             palette: theme,
             effect: .neon,
@@ -133,15 +135,9 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
             glow: .none,
             flashToken: token)
         v.cyclesColors = false             // steady hue — phase-free resting colour
-        return v
+        return v.environment(\._accessibilityReduceMotion, false)
     }
 
-    // bite-exempt: discriminates only where the live TimelineView clock runs.
-    // Measured on the dev machine's CLT dry-run: red against the pre-fix
-    // source, green with the fix. The hosted runner renders the two twins
-    // identically either way (its display pipeline does not advance the live
-    // clock the same), so against the pre-fix source this test cannot fail
-    // there — the local dry-run is where this pin bites.
     func testEntranceFlashSurvivesASlowAttach() {
         // Cold summon (t-5hx8): the host builds the view, then spends longer
         // than the whole ~167 ms burst before the first composited frame.

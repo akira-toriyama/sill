@@ -27,8 +27,8 @@ final class ReExportTests: XCTestCase {
     }
 
     #if canImport(AppKit)
-    /// `NSColor(HexColor)` materializes rgb + alpha in sRGB. The bridge
-    /// lives in Effects so an Effects-only consumer can use it.
+    /// `NSColor(HexColor)` materializes rgb + alpha in sRGB, and an
+    /// Effects-only consumer reaches it: Effects re-exports ColorBridge.
     @MainActor
     func testHexColorNSColorBridge() {
         let c = NSColor(HexColor(0x336699, 0.5))

@@ -49,3 +49,69 @@ public func menuKeyIntent(keyCode: UInt16, orientation: MenuOrientation = .verti
         }
     }
 }
+
+// MARK: - Type to filter
+
+/// What one keyDown means to a menu that filters by typing: it edits the filter
+/// text, or it is one of the menu's own keys.
+public enum MenuFilterKey: Sendable, Equatable {
+    case insert(String)
+    case deleteBackward
+    case menu(MenuKeyIntent)
+}
+
+/// Map a keyDown to its meaning while a menu filters by typing. Printable
+/// characters are text, so Space and `j`/`k` type instead of activating or moving;
+/// ↑↓ and ⌃N/⌃P move. `characters` is the event's `charactersIgnoringModifiers`.
+/// A key that means nothing here (Tab, a ⌘-chord, an F-key) is `.passThrough`.
+public func menuFilterKey(keyCode: UInt16, characters: String?,
+                          control: Bool = false, command: Bool = false) -> MenuFilterKey {
+    switch keyCode {
+    case 51: return .deleteBackward
+    case 36, 76, 53, 123, 124, 125, 126: return .menu(menuKeyIntent(keyCode: keyCode))
+    default: break
+    }
+    guard let characters, characters.count == 1,
+          let scalar = characters.unicodeScalars.first?.value else { return .menu(.passThrough) }
+    if control {
+        switch characters.lowercased() {
+        case "n": return .menu(.moveDown)
+        case "p": return .menu(.moveUp)
+        default:  return .menu(.passThrough)
+        }
+    }
+    // AppKit reports function keys as characters in U+F700–F8FF.
+    let isText = scalar >= 0x20 && scalar != 0x7F && !(0xF700...0xF8FF).contains(scalar)
+    return isText && !command ? .insert(characters) : .menu(.passThrough)
+}
+
+/// The part a row plays when a menu is filtered.
+public enum MenuRowRole: Sendable, Equatable { case item, header, separator }
+
+/// The rows of a menu whose label contains `query` (surrounding spaces ignored; an
+/// empty query keeps every row). The match is `comboFilter`'s. The grouping survives:
+/// a header stays while an item under it matches, and a separator stays only between
+/// two groups that are still shown. A separator ends the group of the header above it.
+public func menuFilter<Row>(_ rows: [Row], query: String,
+                            role: (Row) -> MenuRowRole, label: (Row) -> String) -> [Row] {
+    let query = query.trimmingCharacters(in: .whitespaces)
+    guard !query.isEmpty else { return rows }
+    var shown: [Row] = []
+    var separator: Row?
+    var header: Row?
+    for row in rows {
+        switch role(row) {
+        case .separator:
+            separator = shown.isEmpty ? nil : row
+            header = nil
+        case .header:
+            header = row
+        case .item:
+            guard label(row).localizedStandardContains(query) else { continue }
+            shown += [separator, header].compactMap { $0 } + [row]
+            separator = nil
+            header = nil
+        }
+    }
+    return shown
+}

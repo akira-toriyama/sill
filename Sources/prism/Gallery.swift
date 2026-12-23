@@ -310,8 +310,8 @@ func themeTiles<Content: View>(minWidth: CGFloat, showEffects: Bool,
 
 /// The single widget's live mock for `WidgetPage` — the SOLE widget-mock map now
 /// that the retired `ThemeCard.widgetFamily(p:)` is gone (its cases were folded
-/// here). Every case renders a `Mock…(p:)`; `themeName` is threaded to the two
-/// that need it (`MockThemedPill`, `MockBorder`). App mocks (MockTree/…/
+/// here). Every case renders a `Mock…(p:)`; `themeName` is threaded to the
+/// ones that need it (`MockThemedPill`, `MockThemedPillCanvas`, `MockBorder`). App mocks (MockTree/…/
 /// MockGlancePopover) are NOT here — they belong to the app page.
 ///
 /// MUST be kept in sync with `mockHandles` below (same case list) — that
@@ -329,6 +329,7 @@ func themeTiles<Content: View>(minWidth: CGFloat, showEffects: Bool,
     case "ThemedToolBar":      MockToolBar(p: p)
     case "ThemedChip":         MockChip(p: p)
     case "ThemedPill":         MockThemedPill(p: p, themeName: themeName)
+    case "ThemedPillCanvas":   MockThemedPillCanvas(p: p, themeName: themeName)
     case "ThemedCheckbox":     MockCheckbox(p: p)
     case "ThemedFAB":          MockFAB(p: p)
     case "ThemedDivider":      MockDivider(p: p)
@@ -341,6 +342,7 @@ func themeTiles<Content: View>(minWidth: CGFloat, showEffects: Bool,
     case "ThemedMenu":         MockMenu(p: p)
     case "ThemedGrid":         MockThumbnailGrid(p: p)
     case "ThemedTransition":   MockMotion(p: p)
+    case "TransitionFrame":    MockTransitions(p: p)
     case "ParticleBurst":      MockParticles(p: p)
     case "SplatterShape":      MockSplatter(p: p)
     case "TrailGeometry":      MockTrail(p: p)
@@ -357,10 +359,10 @@ func themeTiles<Content: View>(minWidth: CGFloat, showEffects: Bool,
 func mockHandles(_ name: String) -> Bool {
     switch name {
     case "ThemedTextField", "ThemedComboBox",
-         "ThemedButton", "ThemedButtonGroup", "ThemedToolBar", "ThemedChip", "ThemedPill", "ThemedCheckbox", "ThemedFAB",
+         "ThemedButton", "ThemedButtonGroup", "ThemedToolBar", "ThemedChip", "ThemedPill", "ThemedPillCanvas", "ThemedCheckbox", "ThemedFAB",
          "ThemedDivider", "AnimatedBorderView", "ThemedSkeleton", "ThemedTooltip", "ThemedBackdrop", "WindowShell",
          "ThemedListView", "ThemedMenu", "ThemedGrid",
-         "ThemedTransition",
+         "ThemedTransition", "TransitionFrame",
          "ParticleBurst", "SplatterShape", "TrailGeometry", "PixelSprite":
         return true
     default:

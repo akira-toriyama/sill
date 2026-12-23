@@ -1,4 +1,5 @@
 import XCTest
+import TestSupport
 import AppKit
 import Palette
 import PaletteKit
@@ -103,6 +104,24 @@ final class ListControllerTests: XCTestCase {
         c.items = [ListItem(id: "x", primary: "Save", trailing: .shortcut("⌘S"))]
         let withShortcut = c.fittingWidth(palette: pal)
         XCTAssertGreaterThan(withShortcut, plain, "a trailing lozenge widens the row")
+    }
+
+    /// At its fitting width a row draws the pixels it draws with room to spare. A cut
+    /// title would end in an ellipsis instead.
+    func testFittingWidthShowsTheWidestTitleWhole() {
+        let c = ListController<String>()
+        c.items = [opt("Rename the section")]
+        let pal = theme()
+        let fitting = c.fittingWidth(palette: pal)
+        let list = ThemedListView(items: c.items, style: c.style, palette: pal)
+        let exact = rasterizeHosted(list, width: fitting, height: c.contentHeight())
+        let roomy = rasterizeHosted(list, width: fitting + 100, height: c.contentHeight())
+        XCTAssertGreaterThan(exact.w, 0)
+        let same = (0..<exact.h).allSatisfy { y in
+            exact.px[(y * exact.w * 4)...].prefix(exact.w * 4)
+                .elementsEqual(roomy.px[(y * roomy.w * 4)...].prefix(exact.w * 4))
+        }
+        XCTAssertTrue(same)
     }
 
     func testRowRectOnScreenNilWithoutHost() {

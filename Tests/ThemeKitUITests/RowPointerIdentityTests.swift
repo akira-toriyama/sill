@@ -3,11 +3,11 @@
 // `_ConditionalContent` branch, so the first drag tick (`dragState` set →
 // the container call-site's kind flips nil → `.grab`) re-identified the whole
 // wrapped subtree — destroying the row that owned the in-flight `DragGesture`,
-// whose `.onEnded` (the only pointer-path `dragState = nil`) then never fired:
-// the lift stayed grabbed forever, closed hand held, release a no-op.
+// whose `.onEnded` then never fired: the lift stayed grabbed forever, closed
+// hand held, release a no-op.
 //
-// A live pointer can't be driven from XCTest, so these cases pin the fix at
-// the mechanism level instead: descendant `@StateObject` state must survive
+// These cases pin the fix at the mechanism level (`ThemedListDragLivenessTests`
+// drives the gesture itself): descendant `@StateObject` state must survive
 // every `kind` transition `RowPointer` can make mid-drag. The offscreen-window
 // harness mirrors the probe that measured the failure (branch flip → child
 // re-initialised; unconditional `pointerStyle` → preserved) on macOS 26 /

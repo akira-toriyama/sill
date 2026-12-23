@@ -41,4 +41,69 @@ final class MenuLogicTests: XCTestCase {
                            "the no-arg overload is exactly the .vertical mapping")
         }
     }
+
+    // MARK: - Type to filter
+
+    func testPrintableCharactersTypeIntoTheFilter() {
+        XCTAssertEqual(menuFilterKey(keyCode: 0, characters: "a"), .insert("a"))
+        XCTAssertEqual(menuFilterKey(keyCode: 0, characters: "A"), .insert("A"), "Shift keeps its case")
+        XCTAssertEqual(menuFilterKey(keyCode: 38, characters: "j"), .insert("j"), "j is text, not a move")
+        XCTAssertEqual(menuFilterKey(keyCode: 40, characters: "k"), .insert("k"), "k is text, not a move")
+        XCTAssertEqual(menuFilterKey(keyCode: 49, characters: " "), .insert(" "), "Space is text, not an activation")
+    }
+
+    func testTheMenusOwnKeysKeepTheirIntentWhileFiltering() {
+        XCTAssertEqual(menuFilterKey(keyCode: 125, characters: "\u{F701}"), .menu(.moveDown))
+        XCTAssertEqual(menuFilterKey(keyCode: 126, characters: "\u{F700}"), .menu(.moveUp))
+        XCTAssertEqual(menuFilterKey(keyCode: 45, characters: "n", control: true), .menu(.moveDown))
+        XCTAssertEqual(menuFilterKey(keyCode: 35, characters: "p", control: true), .menu(.moveUp))
+        XCTAssertEqual(menuFilterKey(keyCode: 36, characters: "\r"), .menu(.activate))
+        XCTAssertEqual(menuFilterKey(keyCode: 76, characters: "\u{3}"), .menu(.activate))
+        XCTAssertEqual(menuFilterKey(keyCode: 53, characters: "\u{1B}"), .menu(.escapeLevel))
+        XCTAssertEqual(menuFilterKey(keyCode: 51, characters: "\u{7F}"), .deleteBackward)
+    }
+
+    func testKeysThatAreNotTextDoNotType() {
+        XCTAssertEqual(menuFilterKey(keyCode: 0, characters: "a", command: true), .menu(.passThrough), "a ⌘-chord")
+        XCTAssertEqual(menuFilterKey(keyCode: 0, characters: "a", control: true), .menu(.passThrough), "a ⌃-chord")
+        XCTAssertEqual(menuFilterKey(keyCode: 48, characters: "\t"), .menu(.passThrough), "Tab")
+        XCTAssertEqual(menuFilterKey(keyCode: 122, characters: "\u{F704}"), .menu(.passThrough), "F1")
+        XCTAssertEqual(menuFilterKey(keyCode: 0, characters: nil), .menu(.passThrough))
+        XCTAssertEqual(menuFilterKey(keyCode: 0, characters: ""), .menu(.passThrough), "a dead key")
+    }
+
+    /// `# x` is a header, `-` a separator, anything else an item.
+    private func filtered(_ rows: [String], _ query: String) -> [String] {
+        menuFilter(rows, query: query,
+                   role: { $0 == "-" ? .separator : $0.hasPrefix("# ") ? .header : .item },
+                   label: { $0 })
+    }
+
+    func testFilterMatchesASubstringIgnoringCaseAndOuterSpaces() {
+        XCTAssertEqual(filtered(["Tile", "Stack", "Float"], "TA"), ["Stack"])
+        XCTAssertEqual(filtered(["Tile", "Stack", "Float"], " l "), ["Tile", "Float"])
+        XCTAssertEqual(filtered(["Tile", "Stack"], ""), ["Tile", "Stack"])
+        XCTAssertEqual(filtered(["Tile", "Stack"], "  "), ["Tile", "Stack"], "spaces alone filter nothing")
+        XCTAssertEqual(filtered(["Tile", "Stack"], "x"), [])
+    }
+
+    func testAHeaderStaysOnlyWithAMatchUnderIt() {
+        let rows = ["# Layout", "Tile", "Float", "# Window", "Close", "Rename"]
+        XCTAssertEqual(filtered(rows, "lo"), ["# Layout", "Float", "# Window", "Close"])
+        XCTAssertEqual(filtered(rows, "ren"), ["# Window", "Rename"])
+        XCTAssertEqual(filtered(rows, "layout"), [], "a header is not itself a match")
+    }
+
+    func testASeparatorStaysOnlyBetweenShownGroups() {
+        let rows = ["Open", "-", "Copy", "-", "Close"]
+        XCTAssertEqual(filtered(rows, "o"), ["Open", "-", "Copy", "-", "Close"])
+        XCTAssertEqual(filtered(rows, "op"), ["Open", "-", "Copy"], "none trails")
+        XCTAssertEqual(filtered(rows, "c"), ["Copy", "-", "Close"], "none leads")
+        XCTAssertEqual(filtered(["Open", "-", "Paste", "-", "Close"], "o"), ["Open", "-", "Close"], "none doubles")
+    }
+
+    func testASeparatorEndsTheGroupOfTheHeaderAboveIt() {
+        XCTAssertEqual(filtered(["# Layout", "Tile", "-", "Close"], "close"), ["Close"])
+        XCTAssertEqual(filtered(["Open", "-", "# Layout", "Float"], "o"), ["Open", "-", "# Layout", "Float"])
+    }
 }

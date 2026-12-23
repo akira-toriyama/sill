@@ -5,32 +5,35 @@ import SwiftUI
 ///
 /// Live = `TimelineView(.animation)` with a birth-relative clock
 /// (`timeline.date.timeIntervalSince(start)`; `start` is `@State` that is only
-/// ever read). Still = a static `Canvas` at an ABSOLUTE clock value in seconds.
+/// ever read). Still = a static `Canvas` at the clock value of one `FrozenFrame`.
 /// `paint` must stay a PURE function of `now` — nothing in it may write
 /// `@State` — so the same frame can be drawn any number of times.
 ///
 /// Which still: the caller's `frozen:` when it gave one, else
-/// `ReduceMotionStill.clock` under Reduce Motion. An explicit frame wins;
+/// `ReduceMotionStill.loop` under Reduce Motion. An explicit frame wins;
 /// Reduce Motion only supplies one when the caller supplied none.
 ///
 /// Internal. `PixelSpriteView` follows the same clock rule but draws an `Image`
 /// through three modes rather than a `Canvas` through two, and keeps its own
 /// branch.
 struct StillableCanvas: View {
-    let frozen: Double?
+    let frozen: FrozenFrame?
+    /// Seconds one run takes in a canvas of the given size — what a frozen
+    /// fraction is a share of.
+    let run: (CGSize) -> TimeInterval
     let paint: (inout GraphicsContext, CGSize, _ now: Double) -> Void
 
     @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var stillFrame: Double? {
-        frozen ?? (reduceMotion ? ReduceMotionStill.clock : nil)
+    private var stillFrame: FrozenFrame? {
+        frozen ?? (reduceMotion ? ReduceMotionStill.loop : nil)
     }
 
     var body: some View {
         if let f = stillFrame {
             Canvas { ctx, size in
-                paint(&ctx, size, f)
+                paint(&ctx, size, f.clock(run: run(size)))
             }
         } else {
             TimelineView(.animation) { timeline in
