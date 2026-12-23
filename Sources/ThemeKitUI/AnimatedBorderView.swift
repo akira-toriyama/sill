@@ -3,9 +3,9 @@
 // The family's ONE themed surface outline: a `Shape` stroked in the theme's
 // `primary` (static, calm default), or — given an `EffectSpec` with effects ON —
 // the LIVE rim: a glowing, breathing, colour-cycling neon / rainbow / chomp
-// stroke. Every app outlines its signature surface (facet's tree panel / grid /
-// rail, wand's launcher 枠, halo's ring, a card) and used to hand-draw that
-// stroke; this is the ONE shared part (rule-of-three).
+// stroke. Every app outlines its signature surface (a panel, a full-screen
+// overlay, a launcher, a ring around a window, a card); this is the ONE shared
+// part (rule-of-three).
 //
 // SwiftUI-NATIVE (#17d). This REPLACES the #17a AppKit path — the AppKit
 // `ThemeKit.ThemedBorder` (a 30 Hz `Timer` + two `CAShapeLayer`s) wrapped by the
@@ -17,8 +17,8 @@
 // Design: docs/superpowers/specs/2026-06-29-17d-animated-border-design.md
 //
 // GENERAL by design (mirrors `ThemedBackdropView`): the stroked mask is any
-// `Shape` (default a continuous rounded rect), so wand's r=8 枠, facet's r=12
-// tree panel, a square grid/rail edge, and a circular ring all use the same part.
+// `Shape` (default a continuous rounded rect), so an r=8 launcher, an r=12
+// panel, a square screen edge, and a circular ring all use the same part.
 // Apps pass their corner radius / shape; prism shows the same pixels in every
 // theme. Re-themes by reassigning `palette`.
 //
@@ -68,7 +68,7 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// Glow style for the effect rim. The static `primary` stroke takes it only
     /// with `glowsWithoutEffect`.
     public var glow: AnimatedBorderGlow
-    /// Bump this to roll a focus / workspace-switch blink burst (facet). The burst
+    /// Bump this to roll a focus / workspace-switch blink burst. The burst
     /// is rolled INTERNALLY from the effect's flash palette on the view's OWN clock,
     /// so its epoch matches the sample epoch (a host-supplied `FlashState` rolled in
     /// `CACurrentMediaTime` would mismatch the reference-date Timeline clock).
@@ -86,8 +86,8 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// Whether a NON-`cycles` effect loops its colour through its own flash
     /// palette (`resolveBorder`'s `cycleColors`). `true` (the default) keeps the
     /// shipped continuously-cycling rim; `false` rests such an effect on its
-    /// STEADY colour — facet's `[border]` contract, where colour cycling is an
-    /// explicit opt-in (`cycle-seconds` set) and a bare effect holds its hue.
+    /// STEADY colour, for a host whose config makes colour cycling an explicit
+    /// opt-in and lets a bare effect hold its hue.
     /// A `cycles` effect (rainbow) rotates regardless, exactly like the engine.
     /// A `var` outside the init — the API differ reads a changed init label set
     /// as a removal (the `GridPreview` rule), so the knob rides on a default.
@@ -125,8 +125,8 @@ public struct AnimatedBorderView<S: Shape>: View {
         self.flashToken = flashToken
         self.previewFrozen = previewFrozen
         self.previewPhase = previewPhase
-        // A host may bump its token in the same turn it CREATES the view (facet
-        // applies config + flashBorder together), so the view can be BORN with
+        // A host may bump its token in the same turn it CREATES the view
+        // (config and flash applied together), so the view can be BORN with
         // a non-zero token (t-e2bn). Pre-roll that entrance burst as the state's
         // INITIAL value at epoch 0 — an `onChange(initial:)` roll at attach is
         // dropped (measured: the `@State` write lands before storage installs).
@@ -314,8 +314,8 @@ func strokeRim(_ path: Path, frame: BorderFrame, glow: AnimatedBorderGlow,
 }
 
 /// Materialize a resolved `BorderColor` into a SwiftUI `Color`. `.rainbowHue`
-/// goes through the CALIBRATED `NSColor(hue:…)` space the apps (facet/halo/
-/// perch) use — pre-converting to sRGB would shift the rainbow's gamut
+/// goes through the CALIBRATED `NSColor(hue:…)` space the apps use for
+/// their own hues — pre-converting to sRGB would shift the rainbow's gamut
 /// (Effects.swift:289-292). `.off` is the palette-side fallback.
 @MainActor
 private func rimColor(_ bc: BorderColor, palette: ResolvedPalette) -> Color {
