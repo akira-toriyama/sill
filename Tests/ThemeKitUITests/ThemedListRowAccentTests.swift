@@ -24,7 +24,7 @@ final class ThemedListRowAccentTests: XCTestCase {
     }
 
     private func shot(_ items: [ListItem<String>], ink selectionInk: SelectionInk = .solidAccent,
-                      in palette: ResolvedPalette? = nil, preview: ListPreview<String>) -> (px: [UInt8], w: Int, h: Int) {
+                      in palette: ResolvedPalette? = nil, preview: ListPreview<String>) -> Raster {
         var style = ThemedListStyle()
         style.selectionInk = selectionInk
         style.draggable = true
@@ -35,7 +35,7 @@ final class ThemedListRowAccentTests: XCTestCase {
     }
 
     /// The colour at a point of the list, as 0…255 channels.
-    private func color(_ r: (px: [UInt8], w: Int, h: Int), x: CGFloat, y: CGFloat) -> [Int] {
+    private func color(_ r: Raster, x: CGFloat, y: CGFloat) -> [Int] {
         let s = CGFloat(r.w) / width
         let i = (Int(y * s) * r.w + Int(x * s)) * 4
         return (0 ..< 3).map { Int(r.px[i + $0]) }

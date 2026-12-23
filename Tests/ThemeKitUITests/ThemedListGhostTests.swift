@@ -21,41 +21,41 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
+
+private extension Raster {
+    /// Device pixels per point — the hosted bitmap comes back at the backing
+    /// scale, so every point coordinate has to be lifted through this.
+    var scale: Int { max(1, w / Int(ThemedListGhostTests.width)) }
+    func differs(from other: Raster, atRow y: Int, x: Int) -> Bool {
+        let i = (y * w + x) * 4
+        return px[i] != other.px[i] || px[i + 1] != other.px[i + 1]
+            || px[i + 2] != other.px[i + 2] || px[i + 3] != other.px[i + 3]
+    }
+    /// How many pixels of scanline `y` differ from `other`.
+    func differingPixels(from other: Raster, atRow y: Int) -> Int {
+        (0..<w).count { differs(from: other, atRow: y, x: $0) }
+    }
+    /// Leftmost-to-rightmost span of the differing pixels on scanline `y`.
+    /// The COUNT is the wrong measure for a card whose fill matches the
+    /// surface it covers — only its border and its glyphs differ — while the
+    /// span still reports the card's true width.
+    func differingSpan(from other: Raster, atRow y: Int) -> Int {
+        let xs = (0..<w).filter { differs(from: other, atRow: y, x: $0) }
+        guard let lo = xs.first, let hi = xs.last else { return 0 }
+        return hi - lo
+    }
+}
 
 @MainActor
 final class ThemedListGhostTests: XCTestCase {
 
     private let theme = resolve(Theme.dracula.spec)
-    private nonisolated static let width: CGFloat = 300
+    fileprivate nonisolated static let width: CGFloat = 300
     private let height: CGFloat = 260
-
-    private struct Raster {
-        let px: [UInt8]; let w: Int; let h: Int
-        /// Device pixels per point — the hosted bitmap comes back at the backing
-        /// scale, so every point coordinate has to be lifted through this.
-        var scale: Int { max(1, w / Int(ThemedListGhostTests.width)) }
-        func differs(from other: Raster, atRow y: Int, x: Int) -> Bool {
-            let i = (y * w + x) * 4
-            return px[i] != other.px[i] || px[i + 1] != other.px[i + 1]
-                || px[i + 2] != other.px[i + 2] || px[i + 3] != other.px[i + 3]
-        }
-        /// How many pixels of scanline `y` differ from `other`.
-        func differingPixels(from other: Raster, atRow y: Int) -> Int {
-            (0..<w).count { differs(from: other, atRow: y, x: $0) }
-        }
-        /// Leftmost-to-rightmost span of the differing pixels on scanline `y`.
-        /// The COUNT is the wrong measure for a card whose fill matches the
-        /// surface it covers — only its border and its glyphs differ — while the
-        /// span still reports the card's true width.
-        func differingSpan(from other: Raster, atRow y: Int) -> Int {
-            let xs = (0..<w).filter { differs(from: other, atRow: y, x: $0) }
-            guard let lo = xs.first, let hi = xs.last else { return 0 }
-            return hi - lo
-        }
-    }
 
     private func rows(_ n: Int) -> [ListItem<Int>] {
         (0..<n).map { ListItem<Int>(id: $0, primary: "window title \($0)") }
@@ -68,30 +68,7 @@ final class ThemedListGhostTests: XCTestCase {
         style.draggable = true
         let view = ThemedListView<Int>(items: rows(6), style: style,
                                        palette: theme, preview: preview)
-            .frame(width: Self.width, height: height)
-        let host = NSHostingView(rootView: AnyView(view))
-        host.frame = NSRect(x: 0, y: 0, width: Self.width, height: height)
-        host.layoutSubtreeIfNeeded()
-        _ = host.fittingSize
-        host.layoutSubtreeIfNeeded()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep for the hosted list")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage else {
-            XCTFail("the hosted list produced no image")
-            return Raster(px: [], w: 0, h: 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return Raster(px: buf, w: img.width, h: img.height)
+        return drawn(rasterizeHosted(view, width: Self.width, height: height))
     }
 
     /// The ghost parks half a row plus 22 pt below the top of the row it lifted

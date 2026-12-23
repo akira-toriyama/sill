@@ -28,6 +28,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 import Palette
 import PaletteKit
 import Effects
@@ -80,20 +81,7 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
     }
 
     private func snapshot(_ host: NSHostingView<AnyView>) -> [UInt8] {
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep"); return []
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage else { XCTFail("no image"); return [] }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return buf
+        drawn(rasterize(host)).px
     }
 
     private func raster<V: View>(_ view: V) -> [UInt8] {
@@ -166,6 +154,54 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
         }
         XCTAssertTrue(sawFlash,
                       "an entrance burst must survive a cold summon that outlives it before attach")
+    }
+
+    /// Swap the hosted border and let SwiftUI act on it before the turn ends.
+    private func show(_ border: AnimatedBorderView<RoundedRectangle>, in hosting: NSHostingView<AnyView>) {
+        hosting.rootView = AnyView(border.frame(width: side, height: side))
+        hosting.layoutSubtreeIfNeeded()
+    }
+
+    func testABumpInTheTurnThatAttachesPlays() {
+        let calm = raster(border(token: 0))
+        XCTAssertFalse(calm.isEmpty)
+        let (win, hosting) = host(border(token: 0))
+        defer { win.orderOut(nil) }
+        show(border(token: 1), in: hosting)
+        pump()
+        XCTAssertNotEqual(snapshot(hosting), calm,
+                          "a token bumped right after the view appeared must play its burst")
+    }
+
+    /// A burst left over from before must not play again on a re-attach, unlike
+    /// one that is asked for in the turn of that re-attach.
+    func testAReattachDropsAnOldBurstAndPlaysANewOne() {
+        let calm = raster(border(token: 0))
+        XCTAssertFalse(calm.isEmpty)
+        let (win, hosting) = host(border(token: 0))
+        defer { win.orderOut(nil) }
+        pump()
+        show(border(token: 1), in: hosting)
+        pump()
+
+        func reattach() {
+            win.contentView = nil
+            pump(0.05)
+            win.contentView = hosting
+            hosting.layoutSubtreeIfNeeded()
+        }
+        reattach()
+        pump()
+        for sampleAt in stride(from: 0.0, to: 1.0, by: 0.1) {
+            show(border(token: 1, sampleAt: sampleAt), in: hosting)
+            pump(0.02)
+            XCTAssertEqual(snapshot(hosting), calm, "an old burst plays again at \(sampleAt) s")
+        }
+
+        reattach()
+        show(border(token: 2), in: hosting)
+        pump()
+        XCTAssertNotEqual(snapshot(hosting), calm, "a bump in the turn of a re-attach must play")
     }
 
     /// The burst sits at an instant that the test cannot know: the roll stamps it on the
