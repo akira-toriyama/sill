@@ -49,7 +49,7 @@ extension ConfigSchema {
         public subscript(key: String) -> Toml.Value? { value.asTable?[key] }
 
         /// Tell the user something about this entry, or about one `key` of it. The
-        /// path is put in front.
+        /// path is put in front, and the place in the file is that of the key.
         /// A refused entry is reported as dropped, a kept one as noted.
         public mutating func report(_ message: String, at key: String? = nil) {
             notes.append((key, message))

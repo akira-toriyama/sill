@@ -10,7 +10,8 @@
 //   • `jsonSchema()`     — a Draft-07 schema for the editor, taplo (Emit.swift)
 //
 // so a key cannot be decoded and unknown to the editor, or the reverse.
-// The first two read the NESTED tree of `Toml.parse`, never the flat one of `parseFlat`,
+// `ConfigFile` (ConfigFile.swift) puts a spec to work on the file itself. The
+// first two read the NESTED tree of `Toml.parse`, never the flat one of `parseFlat`,
 // which has no nested rows and drops a line it cannot read.
 //
 // `decode` and `validate` split the reporting between them, and nothing is said
