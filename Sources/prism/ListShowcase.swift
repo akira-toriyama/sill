@@ -195,6 +195,27 @@ private func makeStyle(_ configure: (inout ThemedListStyle) -> Void) -> ThemedLi
     ]
 }
 
+// A launcher whose rows each have an ink of their own (wand's `splatoon` tome). The
+// `.primary` tint bar and badge follow the row's accent as its highlight fill does.
+@MainActor private func accentItems() -> [ThemeKitUI.ListItem<String>] {
+    func r(_ id: String, _ icon: String, _ title: String, _ ink: UInt32) -> ThemeKitUI.ListItem<String> {
+        ThemeKitUI.ListItem(id: id, image: glyph(icon, 18), primary: title,
+                            badges: [Badge("ink", role: .primary)], tint: .primary)
+            .accented(HexColor(ink))
+    }
+    return [r("i1", "compass", "Browser", 0xF02D7D), r("i2", "note", "Notes", 0x19D719),
+            r("i3", "music-note", "Music", 0xFFB400), r("i4", "hammer", "Build", 0x4B32E6)]
+}
+
+// Rows whose icon plays when the pointer comes onto them.
+@MainActor private func iconEffectItems() -> [ThemeKitUI.ListItem<String>] {
+    [
+        ThemeKitUI.ListItem(id: "bounce", image: glyph("compass", 18), primary: "bounce").animatingIcon(.bounce),
+        ThemeKitUI.ListItem(id: "pulse", image: glyph("compass", 18), primary: "pulse").animatingIcon(.pulse),
+        ThemeKitUI.ListItem(id: "still", image: glyph("compass", 18), primary: "no effect"),
+    ]
+}
+
 // A flat file list for the multi-select demo (⌘ toggle · ⇧ range · ⌘A all).
 @MainActor private func multiItems() -> [ThemeKitUI.ListItem<String>] {
     func f(_ id: String, _ t: String) -> ThemeKitUI.ListItem<String> {
@@ -539,6 +560,68 @@ struct MockList: View, ShowcaseBench {
                                    palette: p,
                                    preview: ListPreview(selection: ["1"], scrollX: 150))
                     .frame(width: 260, height: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color(nsColor: p.border), lineWidth: 1))
+                }
+                Spacer(minLength: 0)
+            }
+
+            // What a launcher's rows need (wand's tome): a text size the user picks, an
+            // ink per row, and icons that answer the pointer.
+            HStack(alignment: .top, spacing: 20) {
+                ForEach([11, 13, 20], id: \.self) { (pt: Double) in
+                    cell("rowScale · a \(Int(pt)) pt title, the whole row with it") {
+                        let style = makeStyle {
+                            $0.selectionMode = .none; $0.selectionInk = .solidAccent; $0.density = .compact
+                            $0.rowScale = pt / TypeRole.body.token.pt
+                        }
+                        ThemedListView(items: wandItems(p), style: style, palette: p,
+                                       preview: ListPreview(highlight: "s2"))
+                        .frame(width: 230 * style.rowScale,
+                               height: ThemeKitUI.ListItem.contentHeight(of: wandItems(p), collapsed: [],
+                                                                         metrics: style.metrics))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color(nsColor: p.border), lineWidth: 1))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 20) {
+                ForEach([SelectionInk.solidAccent, .wash], id: \.self) { ink in
+                    cell("accent · an ink per row (\(ink == .wash ? "wash" : "solidAccent"))") {
+                        ThemedListView(items: accentItems(),
+                                       style: makeStyle { $0.selectionMode = .none; $0.selectionInk = ink },
+                                       palette: p,
+                                       preview: ListPreview(highlight: "i2"))
+                        .frame(width: 220, height: 120)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color(nsColor: p.border), lineWidth: 1))
+                    }
+                }
+
+                ForEach([ListIconEffect.bounce, .pulse], id: \.self) { effect in
+                    cell("iconEffect · \(effect.rawValue), held mid-play") {
+                        ThemedListView(items: iconEffectItems(),
+                                       style: makeStyle { $0.showsHoverFill = true },
+                                       palette: p,
+                                       preview: ListPreview().hovering(effect.rawValue)
+                                           .holdingIconEffect(at: .fraction(effect == .bounce ? 0.31 : 0.5)))
+                        .frame(width: 180, height: 90)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color(nsColor: p.border), lineWidth: 1))
+                    }
+                }
+
+                cell("iconEffect · live (point at a row)") {
+                    ThemedListView(items: iconEffectItems(),
+                                   style: makeStyle { $0.showsHoverFill = true },
+                                   palette: p)
+                    .frame(width: 180, height: 90)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8)
                         .stroke(Color(nsColor: p.border), lineWidth: 1))
