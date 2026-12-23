@@ -85,9 +85,13 @@ static func runServer() -> Never {
 
 ## The client's half
 
-Every verb that needs the daemon:
+Every verb that needs the daemon declares `needsDaemon: true` in the app's
+CLIKit grammar, which is what lists exit 3 in help
+([clikit.md](clikit.md#declaring-a-grammar)), and calls the link from its handler:
 
 ```swift
+CLIKit.Verb("--reload", "re-read config.toml", needsDaemon: true, run: reload)
+
 static func reload(_: CLIKit.Invocation) -> CLIKit.Outcome {
     link.send(ControlCommand.reload.rawValue)
 }
@@ -123,9 +127,10 @@ perch: cannot tell whether a daemon is running — /tmp/perch.lock: open: Permis
 A verb that must NOT run beside the daemon (wand `cast --record`, which would
 fight it for the event tap) asks `probe()` and refuses on `.running`.
 
-`requireRunning` has the shape `() -> CLIKit.Outcome?` on purpose: when CLIKit
-learns which verbs need the daemon (projects t-yp4v), a grammar can take it as
-that precondition unchanged.
+The check is the handler's and not `CLIKit.dispatch`'s, because only the handler
+knows when to make it: wand's `tome --open` and chord's `query --recent-fires`
+judge their values first, so a bad value is exit 2 with or without a daemon, and
+chord's `daemon --reload --dry-run` needs no daemon.
 
 ## Moving an app onto it
 

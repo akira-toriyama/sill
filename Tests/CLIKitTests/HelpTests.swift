@@ -30,7 +30,7 @@ final class HelpTests: XCTestCase {
             ]),
             CLIKit.Domain("daemon", "lifecycle", verbs: [
                 Fixture.verb("--reload", "reload config", modifiers: ["--dry-run", "--pause"]),
-                Fixture.verb("--quit", "stop the daemon"),
+                Fixture.client("--quit", "stop the daemon"),
             ], modifiers: [
                 Fixture.modifier("--dry-run", "only show what would change"),
                 // Standalone and taken by --reload only: under --reload, and
@@ -104,14 +104,63 @@ final class HelpTests: XCTestCase {
         """)
     }
 
-    /// The floor is in every help, even when the app adds no code.
-    func testTheExitCodeFloorIsAlwaysListed() {
+    /// The whole help and each domain's, for every app.
+    private func helps(_ g: CLIKit.Grammar) -> [String] {
+        [CLIKit.help(g)] + g.domains.map { CLIKit.help(g, domain: $0.name) }
+    }
+
+    /// 0 and 2 are in every help, even when the app adds no code. 3 is in the
+    /// help of the apps that have a command for the running daemon.
+    func testTheExitCodeFloor() {
         for g in Fixture.apps {
-            let text = CLIKit.help(g)
-            for line in ["  0   success", "  2   usage error", "  3   daemon precondition"] {
-                XCTAssertTrue(text.contains(line), "\(g.tool) help lacks '\(line)'")
+            for text in helps(g) {
+                let lines = text.components(separatedBy: "\n")
+                for line in ["  0   success", "  2   usage error (stderr says why)"] {
+                    XCTAssertTrue(lines.contains(line), "\(g.tool) help lacks '\(line)': \(text)")
+                }
+                XCTAssertEqual(lines.contains("  3   daemon precondition: no daemon running"), g.tool != "halo",
+                               "\(g.tool): \(text)")
             }
         }
+    }
+
+    /// halo has no command that needs its daemon, so it never exits 3 and no
+    /// help of halo's mentions 3.
+    func testAToolThatNeverNeedsTheDaemonDoesNotListExit3() {
+        XCTAssertEqual(CLIKit.help(Fixture.halo, domain: "config"), """
+        halo config — config.toml (never starts the agent)
+          halo config --emit-schema  print the config.toml JSON Schema
+
+        EXIT CODES
+          0   success
+          2   usage error (stderr says why)
+
+        `halo --help` lists every domain.
+        """)
+        for text in helps(Fixture.halo) { XCTAssertFalse(text.contains("\n  3 "), text) }
+    }
+
+    /// One declaration anywhere lists 3: on a verb, or on a standalone
+    /// modifier. Without one, 3 is an app code like any other.
+    func testWhatListsExit3() {
+        func codes(_ verb: CLIKit.Verb, _ modifiers: [CLIKit.Modifier] = [],
+                   exitCodes: [Int32: String] = [:]) -> [String] {
+            let g = CLIKit.Grammar(tool: "t", version: "0", summary: "s", bare: "b",
+                                   domains: [CLIKit.Domain("d", "d", verbs: [verb], modifiers: modifiers)],
+                                   exitCodes: exitCodes)
+            return CLIKit.help(g).components(separatedBy: "EXIT CODES\n")[1].components(separatedBy: "\n")
+        }
+        let floor = ["  0   success", "  2   usage error (stderr says why)"]
+        let daemon = "  3   daemon precondition: no daemon running"
+        XCTAssertEqual(codes(Fixture.verb("--go", "go")), floor)
+        XCTAssertEqual(codes(Fixture.client("--go", "go")), floor + [daemon])
+        XCTAssertEqual(codes(Fixture.verb("--go", "go", modifiers: ["--m"]),
+                             [Fixture.modifier("--m", .flag, "m", needsDaemon: true, standalone: true)]),
+                       floor + [daemon])
+        XCTAssertEqual(codes(Fixture.client("--go", "go"), exitCodes: [3: "also: x"]),
+                       floor + [daemon, "      also: x"])
+        XCTAssertEqual(codes(Fixture.verb("--go", "go"), exitCodes: [3: "a daemon is running"]),
+                       floor + ["  3   a daemon is running"])
     }
 
     /// Each verb (and standalone modifier) of each app reaches both the whole

@@ -105,16 +105,16 @@ extension CLIKit {
         return rows
     }
 
-    /// The floor's wording, in code order.
-    static let floorExitCodes: [(Int32, String)] = [
-        (ExitCode.ok, "success"),
-        (ExitCode.usage, "usage error (stderr says why)"),
-        (ExitCode.daemonNotRunning, "daemon precondition: no daemon running"),
-    ]
+    /// The floor's wording, in code order. A tool none of whose commands
+    /// needs the daemon never exits 3, so its table leaves 3 out.
+    static func floorExitCodes(_ g: Grammar) -> [(Int32, String)] {
+        [(ExitCode.ok, "success"), (ExitCode.usage, "usage error (stderr says why)")]
+            + (g.needsDaemon ? [(ExitCode.daemonNotRunning, "daemon precondition: no daemon running")] : [])
+    }
 
     static func exitCodeRows(_ g: Grammar) -> [Row] {
         var meaning: [Int32: String] = [:]
-        for (code, text) in floorExitCodes {
+        for (code, text) in floorExitCodes(g) {
             meaning[code] = g.exitCodes[code].map { text + "\n" + $0 } ?? text
         }
         for (code, text) in g.exitCodes where meaning[code] == nil { meaning[code] = text }

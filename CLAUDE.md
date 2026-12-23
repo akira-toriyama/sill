@@ -39,7 +39,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · フォント | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · アニメーションするテーマ · 粒子 · 退場と登場の動き（`resolveExit` / `resolveEntrance`。語彙は `Palette` の `ExitEffect` / `EntranceEffect`、数値はアプリが渡す） | AppKit（animator） |
 | `ColorBridge` | `NSColor(_: HexColor)` だけ。`PaletteKit` と `Effects` の両方が再 export するので、どちらを import しても、両方を import しても使える。product は無い | AppKit |
-| `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、その JSON Schema も出力する。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視し、log は出さない（報告は `Spec.validate`） | 純粋 |
+| `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、誤りを報告し、その JSON Schema も出力する。行（`[[x]]`）と、名前をユーザーが決める表（`[x.<name>]`）も同じ宣言で書く。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視する。log は出さず、`validate` と `decode` が報告を返す（[docs/config-schema.md](docs/config-schema.md)） | 純粋 |
 | `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`（[docs/clikit.md](docs/clikit.md)） | 純粋 |
 | `LogKit` | `Log(app:)` — family の `/tmp/<app>.log` + `<APP>_DEBUG` の 2 段階の logger。追記用の handle は 1 プロセスに 1 つ | 純粋 |
 | `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — family の設定ファイルの watcher: atomic な保存をまたいでパスを追い、無いファイルやディレクトリを待つ。trailing debounce、`@MainActor` | 純粋 |
@@ -141,8 +141,9 @@ link する target に `resources:` を足さない: bundle が起こした cras
 
 ## 慣習
 
-- commit: **gitmoji + Conventional Commits**（`commit-lint` が強制する）。例: `:sparkles: feat(ThemeKit): …`。
-  squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
+- commit: 規約の正本は `.github` の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)（`commit-lint` が強制する）。
+  例: `:sparkles:(themekit)^ …`。squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
 - ライブラリへの**追加**の変更 ⇒ **minor の版上げ + 対応する git tag**。アプリの family に合わせて `v` を付ける
   （facet は `v6.0.0` を出している、…）。SwiftPM は任意の `v` を取り除くので、`.upToNextMinor` の pin は変わらずに
   解決する。（tag `0.17.0`…`0.32.0` はこれより前のもので、`v` なしのまま残す。`v` が付くのは `v0.33.0` から。公開した
@@ -156,12 +157,11 @@ link する target に `resources:` を足さない: bundle が起こした cras
   （flag day）に値するまとまりだと誰かが決めるまで、draft には変更が溜まっていく。
   **main にある修正は、release されていない** — この区別のせいで、`#138` は 8 日間届かず、wand#182 は止まった
   ままになった（t-vq7x）。
-- **公開の名前を 1 つでも削除・改名する ⇒ `:boom:`（または末尾の `!`）⇒ MAJOR。**
+- **公開の名前を 1 つでも削除・改名する commit の sigil は `!`（major）。** 版を決めるのは sigil だけ（`glyph.toml`）。
   対象: 型、関数、`.library` の product、`Theme` の case **または** その rawValue、effect / pet の名前、vendor した
-  アイコンの slug。**`:fire:` / `:truck:` / `:coffin:` を使ってはならない** — glyph は 3 つとも
-  **bump = none** と判定し、**しかも** release ノートに載せない。だから、削除を正直に表す gitmoji が、破壊的変更を
+  アイコンの slug。gemoji は版に効かない: `:boom:` でも、sigil が `^` なら minor になる。`!` より低い sigil は、破壊的変更を
   見えないまま出荷する。`catppuccin-latte` が v1.36.0 でカタログから消え、wand を次の pin の更新で壊したのは、まさに
-  これだった。この 3 つは、内部の / 使われていない / 公開していないコードのために残す。
+  これだった。
 - 削除は、目ではなく**機械**で検査する — 関門は **`scripts/api-guard.sh`** で、CI ですべての pull request に対して
   動く（`build.yml`、job `api-guard`）。Swift の API の表面**と** `.library` の product の集合を merge-base と比べ、
   宣言された level を `glyph` から読み、削除が major 未満の判定で出荷されるときに限って失敗する。削除を push する前に、

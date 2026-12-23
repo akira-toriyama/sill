@@ -13,6 +13,9 @@ public extension DaemonLink {
     ///     perch: cannot tell whether a daemon is running — /tmp/perch.lock: open: Permission denied
     ///
     ///     if let refused = link.requireRunning() { return refused }
+    ///
+    /// The verb declares `needsDaemon: true` in the app's grammar, so that
+    /// help lists exit 3.
     func requireRunning() -> CLIKit.Outcome? {
         do {
             switch try probe() {

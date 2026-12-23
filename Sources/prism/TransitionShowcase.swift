@@ -57,6 +57,7 @@ struct MockTransitions: View, ShowcaseBench {
 
     private let exits = ExitEffect.allCases.filter { $0 != .off && $0 != .random }
     private let entrances = EntranceEffect.allCases.filter { $0 != .off && $0 != .random }
+    private let bursts: [ExitEffect: ParticleEmission] = [.fireworks: .fireworks, .confetti: .confetti]
     private let columns = [GridItem(.adaptive(minimum: 96 * uiScale), spacing: 8)]
 
     var body: some View {
@@ -95,7 +96,7 @@ struct MockTransitions: View, ShowcaseBench {
         let t = progress(at: loop)
         return stage(effect.rawValue) {
             pill("FJ", resolveExit(effect, progress: t, tuning: tuning))
-            if let emission = ParticleEmission(rawValue: effect.rawValue), t > 0, t < 1 {
+            if let emission = bursts[effect], t > 0, t < 1 {
                 ParticleBurstView(emission: emission, colors: [0xFFD700, 0xFF6EC7, 0x00E5FF],
                                   intensity: .subtle, duration: transitionPlaySeconds,
                                   scale: uiScale, frozen: .fraction(t))

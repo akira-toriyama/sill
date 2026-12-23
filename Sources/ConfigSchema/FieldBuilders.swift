@@ -11,10 +11,10 @@
 //     only the element is dropped.
 //   • Nothing is logged. `Spec.validate` reports the same corrections from the
 //     same field, and an app that logs those errors would say everything twice.
-//     It cannot see a `parse` refusal, a top-level key, or a number `V` cannot hold.
+//     It cannot see a `parse` refusal or a number `V` cannot hold.
 //   • Names match their domain with case and surrounding spaces ignored, and
-//     the domain's own spelling is what gets written. `validate` and taplo
-//     compare exactly, so `"Neon"` works and is still reported.
+//     the domain's own spelling is what gets written. Taplo compares exactly, so
+//     the editor marks a `"Neon"` that works.
 //
 // A plain property takes `default:`, the value the schema shows. An Optional
 // property takes none: there, unset is a state of its own.
@@ -68,23 +68,26 @@ public extension ConfigSchema.Field {
     }
 
     /// A number, whole or fractional in the file (`width = 2` and `width = 1.5`).
+    /// `above` is an exclusive lower bound. No number is the nearest one to it, so a
+    /// value at or under it is ignored, not clamped.
     static func number<V: BinaryFloatingPoint>(
         _ key: String, _ path: WritableKeyPath<Root, V>,
-        min lo: Double? = nil, max hi: Double? = nil,
+        min lo: Double? = nil, max hi: Double? = nil, above: Double? = nil,
         default def: Double, doc: String? = nil
     ) -> Self {
         .init(key: key, kind: .scalar(.number),
-              apply: assign(path) { readNumber($0, lo, hi) },
-              def: .number(def), min: lo, max: hi, doc: doc)
+              apply: assign(path) { readNumber($0, lo, hi, above) },
+              def: .number(def), min: lo, max: hi, above: above, doc: doc)
     }
 
     static func number<V: BinaryFloatingPoint>(
         _ key: String, _ path: WritableKeyPath<Root, V?>,
-        min lo: Double? = nil, max hi: Double? = nil, doc: String? = nil
+        min lo: Double? = nil, max hi: Double? = nil, above: Double? = nil,
+        doc: String? = nil
     ) -> Self {
         .init(key: key, kind: .scalar(.number),
-              apply: assignOptional(path) { readNumber($0, lo, hi) },
-              min: lo, max: hi, doc: doc)
+              apply: assignOptional(path) { readNumber($0, lo, hi, above) },
+              min: lo, max: hi, above: above, doc: doc)
     }
 
     /// Text, written verbatim, or one of `domain`'s names when there is one.
@@ -94,7 +97,7 @@ public extension ConfigSchema.Field {
         default def: String, doc: String? = nil
     ) -> Self {
         .init(key: key, kind: .scalar(.string),
-              apply: assign(path) { $0.asString.flatMap { readName($0, domain) } },
+              apply: assign(path) { $0.asString.flatMap { matchName($0, in: domain) } },
               domain: domain, enumDocs: enumDocs, def: .string(def), doc: doc)
     }
 
@@ -103,7 +106,7 @@ public extension ConfigSchema.Field {
         domain: [String]? = nil, enumDocs: [String?]? = nil, doc: String? = nil
     ) -> Self {
         .init(key: key, kind: .scalar(.string),
-              apply: assignOptional(path) { $0.asString.flatMap { readName($0, domain) } },
+              apply: assignOptional(path) { $0.asString.flatMap { matchName($0, in: domain) } },
               domain: domain, enumDocs: enumDocs, doc: doc)
     }
 
@@ -141,7 +144,7 @@ public extension ConfigSchema.Field {
         domain: [String]? = nil, default def: [String], doc: String? = nil
     ) -> Self {
         .init(key: key, kind: .stringArray(item: domain),
-              apply: assign(path) { $0.asStringArray?.compactMap { readName($0, domain) } },
+              apply: assign(path) { $0.asStringArray?.compactMap { matchName($0, in: domain) } },
               def: .stringArray(def), doc: doc)
     }
 
@@ -150,8 +153,25 @@ public extension ConfigSchema.Field {
         domain: [String]? = nil, doc: String? = nil
     ) -> Self {
         .init(key: key, kind: .stringArray(item: domain),
-              apply: assignOptional(path) { $0.asStringArray?.compactMap { readName($0, domain) } },
+              apply: assignOptional(path) { $0.asStringArray?.compactMap { matchName($0, in: domain) } },
               doc: doc)
+    }
+
+    /// A list of text that may be written as one bare string.
+    static func stringOrStrings(
+        _ key: String, _ path: WritableKeyPath<Root, [String]>, doc: String? = nil
+    ) -> Self {
+        .init(key: key, kind: .stringOrStringArray,
+              apply: assign(path) { value in value.asString.map { [$0] } ?? value.asStringArray },
+              doc: doc)
+    }
+
+    /// A key that only ever says `true`. A `false` is reported and ignored.
+    static func flag(
+        _ key: String, _ path: WritableKeyPath<Root, Bool>, doc: String? = nil
+    ) -> Self {
+        .init(key: key, kind: .constTrue,
+              apply: assign(path) { $0.asBool == true ? true : nil }, doc: doc)
     }
 
     /// One case of `E`. The domain is every case's `rawValue`, in declaration
@@ -185,16 +205,26 @@ public extension ConfigSchema.Field {
               def: .stringArray(def.map(\.rawValue)), doc: doc)
     }
 
-    /// A key the schema describes and `decode` never writes: the app reads it
-    /// itself, or it belongs to a section kind that `decode` skips.
+    /// A key the app reads itself: the schema describes it, `validate` checks it and
+    /// `decode` writes nothing. It can still be `required()`.
     static func schemaOnly(
         _ key: String, _ kind: ConfigSchema.Kind = .scalar(.string),
         domain: [String]? = nil, enumDocs: [String?]? = nil,
-        min lo: Double? = nil, max hi: Double? = nil,
+        min lo: Double? = nil, max hi: Double? = nil, above: Double? = nil,
         default def: ConfigSchema.DefaultValue? = nil, doc: String? = nil
     ) -> Self {
-        .init(key: key, kind: kind, apply: { _, _ in },
-              domain: domain, enumDocs: enumDocs, def: def, min: lo, max: hi, doc: doc)
+        .init(key: key, kind: kind, apply: { _, _ in true },
+              domain: domain, enumDocs: enumDocs, def: def,
+              min: lo, max: hi, above: above, doc: doc)
+    }
+
+    /// A key, a table or rows that no longer work, or never did: `validate` answers
+    /// with `reason` instead of "unknown key". The reason tells the user what to
+    /// write.
+    static func rejected(_ key: String, _ reason: String) -> Self {
+        var field = Self(key: key, kind: .scalar(.string), apply: { _, _ in false }, doc: reason)
+        field.shape.rejected = true
+        return field
     }
 }
 
@@ -203,14 +233,22 @@ public extension ConfigSchema.Field {
 private extension ConfigSchema.Field {
     static func assign<V>(
         _ path: WritableKeyPath<Root, V>, _ read: @escaping (Toml.Value) -> V?
-    ) -> (inout Root, Toml.Value) -> Void {
-        { root, value in if let v = read(value) { root[keyPath: path] = v } }
+    ) -> (inout Root, Toml.Value) -> Bool {
+        { root, value in
+            guard let v = read(value) else { return false }
+            root[keyPath: path] = v
+            return true
+        }
     }
 
     static func assignOptional<V>(
         _ path: WritableKeyPath<Root, V?>, _ read: @escaping (Toml.Value) -> V?
-    ) -> (inout Root, Toml.Value) -> Void {
-        { root, value in if let v = read(value) { root[keyPath: path] = v } }
+    ) -> (inout Root, Toml.Value) -> Bool {
+        { root, value in
+            guard let v = read(value) else { return false }
+            root[keyPath: path] = v
+            return true
+        }
     }
 }
 
@@ -227,14 +265,16 @@ private func readInt<V: Numeric>(_ value: Toml.Value, _ lo: Int?, _ hi: Int?) ->
 /// TOML has `inf` and `nan`. An `inf` past a bound clamps like any other number;
 /// whatever is still not finite afterwards has no bound to fall back on.
 private func readNumber<V: BinaryFloatingPoint>(
-    _ value: Toml.Value, _ lo: Double?, _ hi: Double?
+    _ value: Toml.Value, _ lo: Double?, _ hi: Double?, _ above: Double?
 ) -> V? {
-    guard let d = value.asDouble else { return nil }
+    guard let d = value.asDouble, above.map({ d > $0 }) ?? true else { return nil }
     let clamped = clamp(d, lo, hi)
     return V(clamped).isFinite ? V(clamped) : nil
 }
 
-private func readName(_ raw: String, _ domain: [String]?) -> String? {
+/// `domain`'s own spelling of `raw`. The builders and `validate` share it, so a
+/// name that works is not reported.
+func matchName(_ raw: String, in domain: [String]?) -> String? {
     guard let domain else { return raw }
     let name = raw.trimmingCharacters(in: .whitespaces).lowercased()
     return domain.first { $0.lowercased() == name }
@@ -242,5 +282,5 @@ private func readName(_ raw: String, _ domain: [String]?) -> String? {
 
 private func readCase<E: RawRepresentable & CaseIterable>(_ raw: String) -> E?
 where E.RawValue == String {
-    readName(raw, E.allCases.map(\.rawValue)).flatMap(E.init(rawValue:))
+    matchName(raw, in: E.allCases.map(\.rawValue)).flatMap(E.init(rawValue:))
 }
