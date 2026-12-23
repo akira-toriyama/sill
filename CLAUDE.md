@@ -141,8 +141,9 @@ link する target に `resources:` を足さない: bundle が起こした cras
 
 ## 慣習
 
-- commit: **gitmoji + Conventional Commits**（`commit-lint` が強制する）。例: `:sparkles: feat(ThemeKit): …`。
-  squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
+- commit: 規約の正本は `.github` の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)（`commit-lint` が強制する）。
+  例: `:sparkles:(themekit)^ …`。squash-merge する。pull request の番号 `(#N)` は、merge のときに GitHub が末尾に付ける。
 - ライブラリへの**追加**の変更 ⇒ **minor の版上げ + 対応する git tag**。アプリの family に合わせて `v` を付ける
   （facet は `v6.0.0` を出している、…）。SwiftPM は任意の `v` を取り除くので、`.upToNextMinor` の pin は変わらずに
   解決する。（tag `0.17.0`…`0.32.0` はこれより前のもので、`v` なしのまま残す。`v` が付くのは `v0.33.0` から。公開した
@@ -156,12 +157,11 @@ link する target に `resources:` を足さない: bundle が起こした cras
   （flag day）に値するまとまりだと誰かが決めるまで、draft には変更が溜まっていく。
   **main にある修正は、release されていない** — この区別のせいで、`#138` は 8 日間届かず、wand#182 は止まった
   ままになった（t-vq7x）。
-- **公開の名前を 1 つでも削除・改名する ⇒ `:boom:`（または末尾の `!`）⇒ MAJOR。**
+- **公開の名前を 1 つでも削除・改名する commit の sigil は `!`（major）。** 版を決めるのは sigil だけ（`glyph.toml`）。
   対象: 型、関数、`.library` の product、`Theme` の case **または** その rawValue、effect / pet の名前、vendor した
-  アイコンの slug。**`:fire:` / `:truck:` / `:coffin:` を使ってはならない** — glyph は 3 つとも
-  **bump = none** と判定し、**しかも** release ノートに載せない。だから、削除を正直に表す gitmoji が、破壊的変更を
+  アイコンの slug。gemoji は版に効かない: `:boom:` でも、sigil が `^` なら minor になる。`!` より低い sigil は、破壊的変更を
   見えないまま出荷する。`catppuccin-latte` が v1.36.0 でカタログから消え、wand を次の pin の更新で壊したのは、まさに
-  これだった。この 3 つは、内部の / 使われていない / 公開していないコードのために残す。
+  これだった。
 - 削除は、目ではなく**機械**で検査する — 関門は **`scripts/api-guard.sh`** で、CI ですべての pull request に対して
   動く（`build.yml`、job `api-guard`）。Swift の API の表面**と** `.library` の product の集合を merge-base と比べ、
   宣言された level を `glyph` から読み、削除が major 未満の判定で出荷されるときに限って失敗する。削除を push する前に、

@@ -25,6 +25,7 @@ import SwiftUI
 import Effects
 
 public struct ParticleBurstView: View {
+    /// The burst's numbers: `.fireworks`, `.confetti`, or an app's own.
     public var emission: ParticleEmission
     public var colors: [UInt32]
     public var intensity: EffectIntensity
@@ -150,6 +151,7 @@ public struct ParticleBurstView: View {
         for rp in resolveParticles(burst, now: now) {
             switch rp.shape {
             case .spark: renderGlowDot(rp, scale: scale, into: &ctx)
+            case .dot:   renderFlatDot(rp, scale: scale, into: &ctx)
             case .paper: renderTumblingRect(rp, scale: scale, into: &ctx)
             }
         }
@@ -190,6 +192,17 @@ public struct ParticleBurstView: View {
             Path(ellipseIn: CGRect(x: cx - coreR, y: cy - coreR,
                                    width: 2 * coreR, height: 2 * coreR)),
             with: .color(Color.white.opacity(a * 0.85)))
+    }
+
+    /// A flat dot — one color, no glow, no core.
+    private func renderFlatDot(_ rp: ResolvedParticle, scale: CGFloat,
+                               into ctx: inout GraphicsContext) {
+        let r = CGFloat(rp.radius) * scale
+        let c = HexColor(rp.color)
+        ctx.fill(
+            Path(ellipseIn: CGRect(x: CGFloat(rp.x) - r, y: CGFloat(rp.y) - r,
+                                   width: 2 * r, height: 2 * r)),
+            with: .color(Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: rp.alpha)))
     }
 
     /// A tumbling paper rectangle — rotated by its spin and squashed

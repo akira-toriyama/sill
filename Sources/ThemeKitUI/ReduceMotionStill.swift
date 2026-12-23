@@ -33,7 +33,7 @@ enum ReduceMotionStill {
     /// its path length and speed, which a constant cannot know. What it must be
     /// is deterministic and past the degenerate opening moment, so the held
     /// frame shows a pet on its path and a sprite on a real animation frame
-    /// (at the default 5 Hz, 0.5s lands on frame 2 of the cycle) rather than
+    /// (at the default 1.5 Hz, 0.5s lands on frame 2 of the cycle) rather than
     /// everything stacked at its origin.
     static let loop: FrozenFrame = .seconds(0.5)
 }

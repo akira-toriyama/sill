@@ -6,9 +6,9 @@
 // owns the redraw clock and paints the REAL `drawParticles`); prism drops its
 // in-tree bridge and just drives that public view — drift-zero, the #16 pattern.
 //
-// Two stages per card — 花火 fireworks (radial glow) and 紙吹雪 confetti (a
-// party-popper of tumbling paper) — feed the SAME public view different inputs
-// (emitter, duration, cooling, loop), so every theme shows both emissions cycling
+// Three stages per card — 花火 fireworks (radial glow), 紙吹雪 confetti (a
+// party-popper of tumbling paper) and an app's own `ParticleEmission` — feed the
+// SAME public view different inputs, so every theme shows the emissions cycling
 // live. Theme-tinted: each burst's palette is the card's `primary` + `secondary`
 // plus a festive constant set. `PRISM_PARTICLE_T=0.35` freezes a deterministic
 // mid-burst frame (passed to the view's public `frozen` seam as a fraction).
@@ -38,10 +38,19 @@ private func hexU32(_ c: NSColor) -> UInt32 {
 private let particleFreeze: FrozenFrame? =
     ProcessInfo.processInfo.environment["PRISM_PARTICLE_T"].flatMap(Double.init).map(FrozenFrame.fraction)
 
+/// An emission that is neither of the named ones: the numbers of wand's gesture
+/// burst. Flat dots, and an emitter that was already running when the burst
+/// appears, so the first frame is a full disc.
+private let ownEmission = ParticleEmission(
+    count: 351, launch: .sphere(speed: 185...255), gravity: 80,
+    radius: 4.8...7.2, life: (0.5 / 0.78)...(0.7 / 0.78), birth: -0.7...0.08,
+    alphaSpeed: -1.5, shape: .dot)
+
 // MARK: - The showcase mock (wired into Gallery's `.particles` family)
 
-/// The whole particle specimen for one theme card: two live stages — 花火 and
-/// 紙吹雪 — each driving the REAL `ParticleBurstView`, plus a fact legend.
+/// The whole particle specimen for one theme card: three live stages — 花火,
+/// 紙吹雪 and an app's own emission — each driving the REAL `ParticleBurstView`,
+/// plus a fact legend.
 struct MockParticles: View {
     let p: ResolvedPalette
 
@@ -58,9 +67,16 @@ struct MockParticles: View {
                 .foregroundColor(Color(nsColor: p.muted))
 
             HStack(spacing: 12) {
-                stage("花火 · fireworks", emission: .fireworks)
-                stage("紙吹雪 · confetti", emission: .confetti)
+                // Fireworks burst from upper-centre, and cool and shrink as they fade.
+                stage("花火 · fireworks", emission: .fireworks, originY: 0.46,
+                      duration: 1.05, radiusSpeed: -2)
+                // Confetti shoots up from near the bottom edge (a party popper).
+                stage("紙吹雪 · confetti", emission: .confetti, originY: 0.94,
+                      duration: 1.6)
             }
+            stage("an app's own ParticleEmission · flat dots, already in flight on the first frame",
+                  emission: ownEmission, originY: 0.5, duration: 0.78,
+                  radiusSpeed: -3.6, intensity: .normal, height: 240)
             legend
         }
         .showcasePanel(p, stroke: p.border)
@@ -68,32 +84,24 @@ struct MockParticles: View {
 
     /// One labelled live stage — a contained dark-or-theme panel the burst
     /// plays inside, with a "● live" tag so a screenshot reads as moving. The
-    /// per-emission inputs (emitter, duration, cooling) that the in-tree NSView
-    /// used to compute internally are now passed to the public view.
-    private func stage(_ title: String, emission: ParticleEmission) -> some View {
-        // The burst origin: fireworks from upper-centre; confetti shoots up from
-        // near the bottom edge (a party popper). The view is flipped (+y down).
-        let emitters: (CGRect) -> [CGPoint] = { r in
-            switch emission {
-            case .fireworks: return [CGPoint(x: r.midX, y: r.height * 0.46)]
-            case .confetti:  return [CGPoint(x: r.midX, y: r.height * 0.94)]
-            }
-        }
-        let duration: TimeInterval = emission == .fireworks ? 1.05 : 1.6
-        // Fireworks cool + shrink as they fade; confetti paper keeps its size.
-        let radiusSpeed: Double = emission == .fireworks ? -2.0 : 0
-        return VStack(alignment: .leading, spacing: 4) {
+    /// burst starts at the middle of the panel's width, `originY` of the way down
+    /// (the view is flipped, +y down).
+    private func stage(_ title: String, emission: ParticleEmission, originY: CGFloat,
+                       duration: TimeInterval, radiusSpeed: Double = 0,
+                       intensity: EffectIntensity = .bold, height: CGFloat = 132) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Text(title)
                     .font(sysFont(8.5, weight: .medium, design: .monospaced))
                     .foregroundColor(Color(nsColor: p.foreground))
                 liveDot
             }
-            ParticleBurstView(emission: emission, colors: burstColors, intensity: .bold,
+            ParticleBurstView(emission: emission, colors: burstColors, intensity: intensity,
                               duration: duration, radiusSpeed: radiusSpeed,
                               loopPeriod: duration + 0.4, scale: uiScale,
-                              frozen: particleFreeze, emitters: emitters)
-                .frame(height: 132 * uiScale)
+                              frozen: particleFreeze,
+                              emitters: { [CGPoint(x: $0.midX, y: $0.height * originY)] })
+                .frame(height: height * uiScale)
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 7)
                     .fill(Color(nsColor: p.background ?? .underPageBackgroundColor)))
