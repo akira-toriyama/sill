@@ -1104,7 +1104,7 @@ public final class ThemedMenu: NSObject {
         return m
     }
 
-    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var reduceMotion: Bool { fade.reduceMotion() }
 
     deinit {
         removeMonitorSafely(keyMon)

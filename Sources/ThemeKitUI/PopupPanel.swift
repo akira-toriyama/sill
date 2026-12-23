@@ -364,6 +364,8 @@ func popupOriginFor(_ side: PopupSide, onScreen: CGRect, size: CGSize, gap: CGFl
 @MainActor
 struct PopupFade {
     var duration: TimeInterval
+    /// The system's setting, which a test replaces: it is on in the CI runners.
+    var reduceMotion = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Order `panel` front (never key) and bring it to full opacity.
     func fadeIn(_ panel: PopupPanel, animated: Bool) {

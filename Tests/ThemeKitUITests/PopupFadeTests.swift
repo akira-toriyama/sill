@@ -20,6 +20,7 @@ final class PopupFadeTests: XCTestCase {
         let name: String
         let panel: () -> PopupPanel?
         let setFade: (TimeInterval) -> Void
+        let reduceMotion: (Bool) -> Void
         let open: () -> Void
         let close: () -> Void
         /// Open with no fade (`previewOpen` / `previewVisible`).
@@ -31,7 +32,6 @@ final class PopupFadeTests: XCTestCase {
 
     override func setUp() async throws {
         try XCTSkipIf(NSScreen.screens.isEmpty, "no screen")
-        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
     }
 
     override func tearDown() async throws { hostWindows = [] }
@@ -52,7 +52,9 @@ final class PopupFadeTests: XCTestCase {
         var picks = 0
         menu.items = [.init("Alpha") { picks += 1 }, .init("Beta") { picks += 1 }]
         menu.previewAnchor = anchor
+        menu.fade.reduceMotion = { false }
         return Popup(name: "menu", panel: { menu.panel }, setFade: { menu.fade.duration = $0 },
+                     reduceMotion: { on in menu.fade.reduceMotion = { on } },
                      open: { menu.present(from: anchor) }, close: { menu.dismiss() },
                      snapOpen: { menu.previewOpen = true }, picks: { picks })
     }
@@ -64,14 +66,18 @@ final class PopupFadeTests: XCTestCase {
         combo.onSelect = { _ in picks += 1 }
         host.addSubview(combo.field)
         combo.field.frame = host.bounds
+        combo.fade.reduceMotion = { false }
         return Popup(name: "combo", panel: { combo.panel }, setFade: { combo.fade.duration = $0 },
+                     reduceMotion: { on in combo.fade.reduceMotion = { on } },
                      open: { _ = combo.field.onMoveDown?() }, close: { _ = combo.field.onEscape?() },
                      snapOpen: { combo.previewOpen = true }, picks: { picks })
     }
 
     private func tooltip() -> Popup {
         let tip = ThemedTooltip(anchor: anchor(), text: "Add item", palette: theme())
+        tip.fade.reduceMotion = { false }
         return Popup(name: "tooltip", panel: { tip.panel }, setFade: { tip.fade.duration = $0 },
+                     reduceMotion: { on in tip.fade.reduceMotion = { on } },
                      open: { tip.show() }, close: { tip.hide() },
                      snapOpen: { tip.previewVisible = true }, picks: { 0 })
     }
@@ -148,6 +154,17 @@ final class PopupFadeTests: XCTestCase {
         }
     }
 
+    func testUnderReduceMotionAPopupComesAndGoesAtOnce() {
+        for popup in [menu(), combo(), tooltip()] {
+            popup.setFade(1)
+            popup.reduceMotion(true)
+            popup.open()
+            XCTAssertTrue(isShown(popup), popup.name)
+            popup.close()
+            XCTAssertEqual(popup.panel()?.isVisible, false, popup.name)
+        }
+    }
+
     /// A loaded machine can leave the panel's alpha where the fade-in put it.
     func testAPopupWhoseFadeInStallsEndsOpaque() {
         for popup in [menu(), combo(), tooltip()] {
@@ -218,6 +235,7 @@ final class PopupFadeTests: XCTestCase {
         var menu: ThemedMenu? = ThemedMenu(palette: theme())
         menu?.items = [.init("Alpha")]
         menu?.fade.duration = 0.2
+        menu?.fade.reduceMotion = { false }
         menu?.present(from: anchor)
         let panel = try XCTUnwrap(menu?.panel)
         XCTAssertTrue(reaches { panel.alphaValue == 1 })

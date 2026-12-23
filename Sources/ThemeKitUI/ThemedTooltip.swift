@@ -409,9 +409,7 @@ public final class ThemedTooltip: NSObject {
         reposition()
     }
 
-    private var reduceMotion: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    }
+    private var reduceMotion: Bool { fade.reduceMotion() }
 }
 
 // MARK: - The SwiftUI bubble content (floor 2: shell AppKit, contents SwiftUI)
