@@ -494,8 +494,8 @@ ThemedDividerView(
     KitComponent(
         name: "AnimatedBorderView", module: "ThemeKitUI",
         kind: "Themed surface border — universal: static primary stroke ↔ live effect rim (glow/breathe/cycle), SwiftUI-native (#17d)",
-        summary: "The family's ONE themed surface outline; a `Shape` stroked in `primary` by default, the shared `resolveBorder` animator (glowing/breathing/cycling neon/rainbow rim) when given an effect with effects ON. Pure SwiftUI (TimelineView(.animation)+Canvas, two-stop Canvas bloom). Themed by assigning a ResolvedPalette.",
-        consumes: "Overlay it on the surface: `surface.overlay(AnimatedBorderView(palette:, effect:, in: shape, lineWidth:))`, or the DRY `.animatedBorder(…)` modifier. It owns its TimelineView(.animation) clock; reduce-motion (SwiftUI `@Environment`) rests on the steady hue. Generic over `Shape` (rounded rect / square / circle). Resolve the effect from a theme name via `borderEffectFor(_:)` (Effects). Bump `flashToken` to roll a focus/WS-switch blink burst.",
+        summary: "The family's ONE themed surface outline; a `Shape` stroked in `primary` by default, the shared `resolveBorder` animator (glowing/breathing/cycling neon/rainbow rim) when given an effect with effects ON. Pure SwiftUI (TimelineView+Canvas, two-stop Canvas bloom). Themed by assigning a ResolvedPalette.",
+        consumes: "Overlay it on the surface: `surface.overlay(AnimatedBorderView(palette:, effect:, in: shape, lineWidth:))`, or the DRY `.animatedBorder(…)` modifier. It owns its TimelineView clock, which ticks only while the rim moves: an effect that neither cycles nor breathes redraws during a flash and is still between flashes. Reduce-motion (SwiftUI `@Environment`) rests on the steady hue. Generic over `Shape` (rounded rect / square / circle). Resolve the effect from a theme name via `borderEffectFor(_:)` (Effects). Bump `flashToken` to roll a focus/WS-switch blink burst.",
         keyAPI: [
                  "palette: ResolvedPalette — theme; the static stroke + cycle fallback resolve from `primary`",
                  "effect: EffectSpec? — nil = static primary border; set = the live effect rim (resolve via borderEffectFor(themeName))",
@@ -503,10 +503,11 @@ ThemedDividerView(
                  "in shape: S: Shape — the stroked mask (default continuous rounded rect r=10); pass RoundedRectangle/Rectangle/Circle to match the host surface",
                  "lineWidth / breathTo: CGFloat — resting width; the effect breathes lineWidth…breathTo (nil ⇒ ×2.5; pass ==lineWidth for no breath, e.g. wand/perch)",
                  "cycleSeconds: Double — one full colour cycle (default 5; wand 4)",
-                 "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only)",
+                 "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only, unless glowsWithoutEffect)",
                  "flashToken: Int — bump to roll a focus/WS-switch blink burst (rolled internally on the view's own clock so the epoch matches); a view born with a non-zero token rolls it at entrance, anchored at attach so a slow cold summon cannot expire it before the first frame (0 = never flashed, no entrance blink)",
                  "previewFrozen: Bool + previewPhase: CGFloat — hold a fixed-phase frame for deterministic capture",
                  "cyclesColors: Bool (var, default true) — false rests a NON-cycles effect on its steady hue instead of looping its flash palette (colour cycling as an explicit opt-in, facet's `[border]` contract); rainbow still rotates",
+                 "glowsWithoutEffect: Bool (var, default false) — true lights the static primary stroke with `glow` too (halo's effect = \"off\" with glow = true). The glow is drawn inside the view's frame: inset the line with `shape` to leave it room",
              ],
         variants: [
                  "mode: static primary stroke (no effect / effects off) vs live effect rim (effect + effects on)",

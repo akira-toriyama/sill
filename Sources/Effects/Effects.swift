@@ -19,6 +19,9 @@
 // and `LinePet`, which moved from this module into `Palette` in 0.6.0
 // (a no-AppKit Core must validate config tokens without linking Effects).
 @_exported import Palette
+// Re-exported: `NSColor(_: HexColor)`, for a consumer that imports Effects and
+// not PaletteKit (halo). ColorBridge.swift says why it is a module of its own.
+@_exported import ColorBridge
 
 // The line-pets are PIXEL sprites: PixelArt supplies the chomp pet's
 // mouth wedge + its swap pattern (`mouthHalfRad` / `chompMouthFrames`), Motion
@@ -62,8 +65,6 @@ public struct EffectSpec: Sendable, Hashable {
 //   * steady hues = facet's (Tokyo-Night blue for neon, etc.). halo
 //     drew steady from the theme accent at runtime; sill keeps facet's
 //     fixed steady so the effect reads identically with theme = off.
-// Divergence to watch: halo treats `steady` as advisory (it may use the
-// live focus color); see migrationNotes.
 
 extension EffectSpec {
     /// Neon — Tokyo-Night blue at rest; electric neon flashes.
@@ -281,6 +282,13 @@ public struct FlashState: Sendable, Equatable {
         return (i >= 0 && i < seq.count) ? i : nil
     }
 
+    /// The clock value at which the burst has settled, on the clock `startedAt`
+    /// was stamped on — so a view can stop its redraws there.
+    public func endsAt(hz: Double = 30) -> Double {
+        guard hz > 0 else { return startedAt }
+        return startedAt + Double(seq.count) / hz
+    }
+
     /// True while the burst is mid-flight at `now`. The app's redraw-clock gate
     /// uses this (keep ticking while flashing), as does `resolveBorder`.
     public func isActive(now: Double, hz: Double = 30) -> Bool {
@@ -459,20 +467,6 @@ public func animatedPalette(theme name: String, at phase: CGFloat) -> AnimatedFr
     let selAlpha = paletteFor(name)?.selection.map { CGFloat($0.alpha) } ?? 0.18
     return AnimatedFrame(primary: primary, secondary: secondary,
                          selection: primary.withAlphaComponent(selAlpha))
-}
-
-// MARK: - HexColor → NSColor bridge
-
-public extension NSColor {
-    /// Materialize a pure `HexColor` (rgb + alpha) as an sRGB `NSColor`.
-    /// Lives HERE — not PaletteKit — so an Effects-only consumer (halo)
-    /// can bridge `parseColorToken` output without linking PaletteKit.
-    /// Deliberately a DISTINCT signature from PaletteKit's
-    /// `NSColor(hex: UInt32)` so importing both modules stays unambiguous.
-    convenience init(_ hex: HexColor) {
-        self.init(srgbRed: CGFloat(hex.r), green: CGFloat(hex.g),
-                  blue: CGFloat(hex.b), alpha: CGFloat(hex.alpha))
-    }
 }
 
 // MARK: - Line-pets (AppKit drawing)

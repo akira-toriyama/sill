@@ -25,18 +25,21 @@
 // CLOCK: live = `TimelineView(.animation)` with a birth-relative reference-date
 // `@State var start` (the SAME `f(now)` the apps drive `resolveBorder` with),
 // matching `LinePetsView` / `ParticleBurstView`. The `Canvas` closure is a PURE
-// derivation of `now` — NO `@State` is written during render. Static (no effect /
-// master off), `previewFrozen`, and reduce-motion render a single static `Canvas`
-// (no running clock); reduce-motion rests on the effect's steady hue (phase 0).
+// derivation of `now` — NO `@State` is written during render. The clock runs only
+// while the rim moves: an effect that neither cycles its colour nor breathes
+// (halo's default ring) gets ticks for the length of a flash and none between
+// flashes. Static (no effect / master off), `previewFrozen`, and reduce-motion
+// render a single static `Canvas` (no clock at all); reduce-motion rests on the
+// effect's steady hue (phase 0) and shows no flash.
 
 import SwiftUI
 import AppKit
 import PaletteKit
 import Effects
 
-/// Glow under the live effect rim. `.none` = a flat stroke; `.bloom` = the
-/// two-stop neon-tube halo scaled by the breathing width (the static `primary`
-/// border never glows, whichever is set).
+/// Glow under the effect rim. `.none` = a flat stroke; `.bloom` = the two-stop
+/// neon-tube halo scaled by the breathing width. The static `primary` border
+/// stays flat under `.bloom` unless `glowsWithoutEffect` is set.
 public enum AnimatedBorderGlow: Sendable { case none, bloom }
 
 /// A themed surface border: a `Shape` stroked in `palette.primary` (static) or
@@ -62,7 +65,8 @@ public struct AnimatedBorderView<S: Shape>: View {
     public var breathTo: CGFloat?
     /// Seconds for one full colour cycle (wand uses 4).
     public var cycleSeconds: Double
-    /// Glow style for the LIVE rim. The static stroke never glows.
+    /// Glow style for the effect rim. The static `primary` stroke takes it only
+    /// with `glowsWithoutEffect`.
     public var glow: AnimatedBorderGlow
     /// Bump this to roll a focus / workspace-switch blink burst (facet). The burst
     /// is rolled INTERNALLY from the effect's flash palette on the view's OWN clock,
@@ -88,6 +92,13 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// A `var` outside the init — the API differ reads a changed init label set
     /// as a removal (the `GridPreview` rule), so the knob rides on a default.
     public var cyclesColors: Bool = true
+    /// Whether `glow` also lights the static `primary` stroke — the one drawn
+    /// with no effect, or with `effectsEnabled` off. `false` (the default) keeps
+    /// that stroke flat; `true` is halo's `effect = "off"` with `glow = true`.
+    /// The glow is drawn inside the view's own frame, so a host that wants it
+    /// outside the line insets the line with `shape`, not with the frame.
+    /// A `var` outside the init for the same reason as `cyclesColors`.
+    public var glowsWithoutEffect: Bool = false
     /// The width that the glow is sized for, `nil` = the stroke's own. A pill's
     /// wide rim sets it, so that its glow does not grow with the stroke.
     var glowWidth: CGFloat?
@@ -126,6 +137,7 @@ public struct AnimatedBorderView<S: Shape>: View {
         // immune). 0 is the "never flashed" rest state: no entrance blink.
         if flashToken != 0, let fx = effect, effectsEnabled, !fx.flash.isEmpty {
             _flash = State(initialValue: rollFlash(fx.flash, now: 0))
+            _flashIsPlaying = State(initialValue: true)
         }
     }
 
@@ -134,6 +146,9 @@ public struct AnimatedBorderView<S: Shape>: View {
     @State private var start = Date()
     /// The pre-rolled focus/WS-switch blink, rolled on `flashToken` change.
     @State private var flash: FlashState?
+    /// Whether the clock has to run for `flash`. Apart from `flash` itself, which
+    /// outlives its burst: a re-attach replays the entrance burst from it.
+    @State private var flashIsPlaying = false
     /// reduce-motion rests the rim on its steady hue (no running clock).
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -142,6 +157,19 @@ public struct AnimatedBorderView<S: Shape>: View {
     private var isLive: Bool {
         effect != nil && effectsEnabled && !previewFrozen && !reduceMotion
     }
+
+    /// Whether a live rim changes from frame to frame with no flash playing: it
+    /// breathes, or `resolveBorder` moves its colour. Has to agree with
+    /// `resolveBorder` — an animation it misses here stands still on screen.
+    var movesBetweenFlashes: Bool {
+        guard let fx = effect else { return false }
+        return maxBreath > lineWidth || fx.cycles || (cyclesColors && fx.flash.count > 1)
+    }
+
+    private var clockRuns: Bool { movesBetweenFlashes || flashIsPlaying }
+
+    /// When the rolled burst is over, on the wall clock.
+    private var flashEnd: Date? { flash.map { start.addingTimeInterval($0.endsAt()) } }
 
     /// The fattest breathing width — the upper bound `resolveBorder` breathes to
     /// (the lower bound is `lineWidth`).
@@ -169,6 +197,7 @@ public struct AnimatedBorderView<S: Shape>: View {
                 Task { @MainActor in
                     start = Date()
                     if let f = flash, f.startedAt > 0 { flash = nil }
+                    flashIsPlaying = flash != nil
                 }
             }
             .onChange(of: flashToken) { rollFlashBurst() }
@@ -176,31 +205,56 @@ public struct AnimatedBorderView<S: Shape>: View {
 
     @ViewBuilder
     private var content: some View {
-        if isLive {
-            TimelineView(.animation) { timeline in
-                Canvas { ctx, size in
-                    paint(into: &ctx, size: size,
-                          now: timeline.date.timeIntervalSince(start))
-                }
-            }
+        if !isLive {
+            // Only a frozen preview shows a flash here. Under reduce-motion the
+            // clock stands at 0, the very instant an entrance burst starts, so
+            // passing `flash` would hold its first blink forever.
+            canvas(now: previewFrozen ? Double(previewPhase) * cycleSeconds : 0,
+                   flash: previewFrozen ? flash : nil)
         } else {
-            Canvas { ctx, size in
-                paint(into: &ctx, size: size,
-                      now: previewFrozen ? Double(previewPhase) * cycleSeconds : 0)
+            // Paused, not given a schedule that ends with the burst: once a
+            // `TimelineView(.explicit(…))` runs out of dates, SwiftUI lays the
+            // window out in a loop and holds a whole core without drawing
+            // (measured on macOS 26, 2026-12-22).
+            TimelineView(.animation(paused: !clockRuns)) { timeline in
+                canvas(now: timeline.date.timeIntervalSince(start),
+                       flash: clockRuns ? flash : nil)
+                    // The frame past the burst ends it, so no timer has to
+                    // agree with the clock. The value is the end itself, not a
+                    // flag, so that a burst that is over by its first frame,
+                    // right after another one, still changes it.
+                    // `initial` ends a burst that ran out while no live frame
+                    // was drawn: under reduce-motion, or with effects off.
+                    .onChange(of: flashEnd.flatMap { $0 < timeline.date ? $0 : nil },
+                              initial: true) { _, over in
+                        if over != nil { flashIsPlaying = false }
+                    }
             }
+        }
+    }
+
+    private func canvas(now: Double, flash: FlashState?) -> some View {
+        Canvas { ctx, size in
+            paint(into: &ctx, size: size, now: now, flash: flash)
         }
     }
 
     /// Roll a fresh blink burst from the effect's flash palette, stamped on the
     /// view's own clock so the sample epoch matches.
     private func rollFlashBurst() {
-        guard let fx = effect, effectsEnabled, !fx.flash.isEmpty else { flash = nil; return }
+        guard let fx = effect, effectsEnabled, !fx.flash.isEmpty else {
+            flash = nil
+            flashIsPlaying = false
+            return
+        }
         flash = rollFlash(fx.flash, now: Date().timeIntervalSince(start))
+        flashIsPlaying = true
     }
 
     // MARK: - Render (a pure f(now) — no @State write here)
 
-    private func paint(into ctx: inout GraphicsContext, size: CGSize, now: Double) {
+    private func paint(into ctx: inout GraphicsContext, size: CGSize, now: Double,
+                       flash: FlashState?) {
         let bounds = CGRect(origin: .zero, size: size)
         // Inset by half the RESTING width so the stroke sits flush inside the
         // surface edge without clipping (a fat breath's slight overflow is masked
@@ -222,7 +276,7 @@ public struct AnimatedBorderView<S: Shape>: View {
             flash: effectsEnabled ? flash : nil)
 
         strokeRim(path, frame: frame, glow: glow, glowWidth: glowWidth,
-                  palette: palette, in: ctx)
+                  glowsWithoutEffect: glowsWithoutEffect, palette: palette, in: ctx)
     }
 }
 
@@ -230,15 +284,16 @@ public struct AnimatedBorderView<S: Shape>: View {
 /// `AnimatedBorderView` and `ThemedPillCanvasView` share.
 @MainActor
 func strokeRim(_ path: Path, frame: BorderFrame, glow: AnimatedBorderGlow,
-               glowWidth: CGFloat?, palette: ResolvedPalette, in ctx: GraphicsContext) {
+               glowWidth: CGFloat?, glowsWithoutEffect: Bool = false,
+               palette: ResolvedPalette, in ctx: GraphicsContext) {
     let color = rimColor(frame.color, palette: palette)
     let w = CGFloat(frame.width)
 
-    // The static `primary` stroke (`.off`) never glows; the live rim glows
-    // when `.bloom`. Two-stop neon tube + a crisp centerline, both the stroke
-    // colour, scaled by the breathing width (the retired AppKit
-    // AnimatedCardBorder look, rebuilt in Canvas).
-    guard glow == .bloom, frame.color != .off else {
+    // The effect rim glows when `.bloom`; the static `primary` stroke (`.off`)
+    // only when the host asked for that too. Two-stop neon tube + a crisp
+    // centerline, both the stroke colour, scaled by the breathing width (the
+    // retired AppKit AnimatedCardBorder look, rebuilt in Canvas).
+    guard glow == .bloom, frame.color != .off || glowsWithoutEffect else {
         ctx.stroke(path, with: .color(color), lineWidth: w)
         return
     }

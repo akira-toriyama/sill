@@ -38,6 +38,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `Palette` | `ThemeSpec` · preset · `HexColor`/`FontKind` — 純粋、Sendable | 純粋（どの `*Core` からも使える） |
 | `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · フォント | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · アニメーションするテーマ · 粒子 · 退場と登場の動き（`resolveExit` / `resolveEntrance`。語彙は `Palette` の `ExitEffect` / `EntranceEffect`、数値はアプリが渡す） | AppKit（animator） |
+| `ColorBridge` | `NSColor(_: HexColor)` だけ。`PaletteKit` と `Effects` の両方が再 export するので、どちらを import しても、両方を import しても使える。product は無い | AppKit |
 | `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、その JSON Schema も出力する。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視し、log は出さない（報告は `Spec.validate`） | 純粋 |
 | `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`（[docs/clikit.md](docs/clikit.md)） | 純粋 |
 | `LogKit` | `Log(app:)` — family の `/tmp/<app>.log` + `<APP>_DEBUG` の 2 段階の logger。追記用の handle は 1 プロセスに 1 つ | 純粋 |
@@ -57,7 +58,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 
 **純粋 / AppKit の分離を強制するのは依存グラフで、flag ではない。**
 `Palette` はプラットフォーム固有のものを何も import しない。`Palette` だけを link する利用側は、AppKit を一切 link
-しない。AppKit の widget の module（`PaletteKit`、`Effects`、`ThemeKit`）を、純粋な `*Core` の依存に**決して**しては
+しない。AppKit の widget の module（`PaletteKit`、`Effects`、`ColorBridge`、`ThemeKit`）を、純粋な `*Core` の依存に**決して**しては
 ならない。アプリがそれらを使うのは、自分の *View* 層からだけにする。module の名前は、その主な公開型の名前と変える
 （module は `ThemeKit`、型は `ThemedTextField` — `Module.Module` の衝突を避ける）。公開の SwiftUI の front は
 **`ThemeKitUI`** である（SwiftUI ネイティブの widget。残っている `NSViewRepresentable` は、床 1 の field の host —
