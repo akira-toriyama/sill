@@ -453,10 +453,36 @@ private struct Visitor: MarkupVisitor {
     }
 
     mutating func visitThematicBreak(_ thematicBreak: ThematicBreak) -> NSAttributedString {
-        let p = bodyParagraph()
-        p.paragraphSpacing = style.bodyLineSpacing * 2
-        p.paragraphSpacingBefore = style.bodyLineSpacing * 2
-        return NSAttributedString(string: String(repeating: "─", count: 40), attributes: [
+        let table = NSTextTable()
+        table.numberOfColumns = 1
+        table.collapsesBorders = false   // a 1-cell collapsed table can drop the border
+        table.hidesEmptyCells = false
+        moveIn(table)
+
+        // The rule runs through the middle of the height of a line of text.
+        let line = (bodyFont.ascender - bodyFont.descender).rounded()
+        let above = ((line - 1) / 2).rounded(.down)
+        // TextKit leaves out the space before the first paragraph of a text, but not the
+        // margin of a box.
+        let startsTheText = thematicBreak.parent is Markdown.Document && thematicBreak.indexInParent == 0
+        let space = style.bodyLineSpacing * 2
+        let block = NSTextTableBlock(table: table, startingRow: 0, rowSpan: 1,
+                                     startingColumn: 0, columnSpan: 1)
+        block.setWidth(startsTheText ? above : space + above, type: .absoluteValueType,
+                       for: .margin, edge: .minY)
+        block.setWidth(1, type: .absoluteValueType, for: .border, edge: .minY)
+        block.setBorderColor(style.tertiary, for: .minY)
+
+        let p = NSMutableParagraphStyle()
+        p.lineSpacing = style.bodyLineSpacing
+        p.minimumLineHeight = line - 1 - above
+        p.maximumLineHeight = line - 1 - above
+        p.paragraphSpacing = space
+        p.textBlocks = [block]
+        // Unlike the other boxes, this one does not end its own paragraph: the newline that
+        // joins the next block does, so no empty line follows. A box needs a character, and
+        // the space is it.
+        return NSAttributedString(string: " ", attributes: [
             .font: bodyFont, .foregroundColor: style.tertiary, .paragraphStyle: p])
     }
 
