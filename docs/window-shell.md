@@ -86,9 +86,18 @@ window in `FacetApp/PanelHost.swift` + `PetWindowView.swift`.
 A hosted SwiftUI view draws from the overlay's top-left, +y down; AppKit hands out
 screen rects from the primary display's bottom-left, +y up. `overlayLocalRect(rect,
 in: overlayFrame)` converts one to the other against the overlay's own frame, so the
-same call serves a card beside a row and a veil over every display
-(`screenUnionFrame()`). The DnD veil's slots are exactly this: screen rects in, holes
-cut with an even-odd fill (`FillStyle(eoFill: true)`) in a `Canvas`.
+same call serves a card beside a row and a veil over a whole display. The DnD veil's
+slots are exactly this: screen rects in, holes cut with an even-odd fill
+(`FillStyle(eoFill: true)`) in a `Canvas`.
+
+### Covering every display
+
+macOS draws a window on one display only, while "Displays have separate Spaces" is on,
+which is its default. A single overlay over the union of the displays
+(`screenUnionFrame()`) therefore leaves all but one of them bare (seen in prism, a macOS
+26 VM with two displays, 2026-12-23). Put one overlay on each display, at its
+`NSScreen.frame`, and rebuild them when `ScreenReconfigGlue` reports a change. prism's
+`click-through · every display` trigger does this.
 
 ### Line-pets: the same shape, riding a parent
 

@@ -66,7 +66,7 @@ public extension WindowShellSpec {
 /// unit-tested without a window.
 ///
 /// The overlay's own frame is the reference, not a screen, so the same call serves
-/// a card beside a row and a veil spanning every display (`screenUnionFrame()`).
+/// a card beside a row and a veil over a whole display.
 public func overlayLocalRect(_ rect: CGRect, in overlayFrame: CGRect) -> CGRect {
     CGRect(x: rect.minX - overlayFrame.minX,
            y: overlayFrame.maxY - rect.maxY,

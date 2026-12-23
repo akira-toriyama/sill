@@ -10,8 +10,8 @@
 // `PopupPanel.swift` (`themedPopupPanel` / `placePopup` / `PopupFade` — it moved up
 // with the tooltip / combo / menu at the #17b M5 retire): a transient popup is
 // `.popUpMenu`-level, never-key, and lives for one hover/open; a shell is
-// long-lived, can take key on demand, and can span displays. The two share only
-// the tiny `removeMonitorSafely` idea (each module keeps its own internal copy —
+// long-lived and can take key on demand. The two share only the tiny
+// `removeMonitorSafely` idea (each module keeps its own internal copy —
 // ThemeKit's lives in `Shared.swift`).
 //
 // Why a factory, not a controller: the existing transient widgets each COMPOSE the
@@ -185,7 +185,7 @@ public func makeWindowShell(_ spec: WindowShellSpec) -> ShellPanel {
     return p
 }
 
-// MARK: - Screen union (a shell that spans every display)
+// MARK: - Screen union
 
 /// The bounding rect spanning a set of screen frames, in the global screen space.
 /// PURE over an injected frame list so the union math is unit-testable WITHOUT real
@@ -197,18 +197,17 @@ public func unionFrame(of frames: [CGRect]) -> CGRect {
     return frames.dropFirst().reduce(first) { $0.union($1) }
 }
 
-/// The union of all attached displays' frames — the contentRect for a shell that
-/// must cover every display (a full-desktop scrim).
+/// The union of all attached displays' frames. Not a frame for a window: macOS draws a
+/// window on one display only, so a scrim over the whole desktop is one shell per
+/// display, each at its `NSScreen.frame` (docs/window-shell.md).
 @MainActor
 public func screenUnionFrame() -> CGRect {
     unionFrame(of: NSScreen.screens.map(\.frame))
 }
 
 /// Re-runs `onChange` whenever the display configuration changes (a monitor is
-/// attached/detached/rearranged, resolution/arrangement edits), so a screen-spanning
-/// shell can recompute `screenUnionFrame()` and re-`setFrame`. The union MATH is
-/// covered by `unionFrame(of:)` tests; this live reflow needs real multi-display
-/// hardware to exercise (single-display environments can't prove the reflow path).
+/// attached/detached/rearranged, resolution/arrangement edits), so an app that covers
+/// every display can rebuild its shells, one per display.
 @MainActor
 public final class ScreenReconfigGlue {
     // `nonisolated(unsafe)`: read in the nonisolated `deinit` to remove the observer;
