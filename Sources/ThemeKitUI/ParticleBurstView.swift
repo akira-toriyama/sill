@@ -37,7 +37,8 @@ public struct ParticleBurstView: View {
     /// nil = a fixed seed, so every one-shot burst looks the same. For a burst that
     /// differs each time, pass a new random seed per trigger and keep it while the
     /// burst plays: the view rolls the burst again on every frame, so a new seed
-    /// moves the particles in mid-flight.
+    /// moves the particles in mid-flight. It does not replay the burst: that takes
+    /// a new view (`.id`).
     public var seed: UInt64?
     public var intensity: EffectIntensity
     public var duration: TimeInterval
@@ -124,14 +125,13 @@ public struct ParticleBurstView: View {
 
                     let burst: ParticleBurst
                     if let period = loopPeriod, period > 0 {
-                        // Each cadence window rolls a distinct deterministic
-                        // burst (golden-ratio seed mix) that is STABLE within
-                        // the window — no flicker, no @State write.
+                        // Each cadence window rolls a deterministic burst of
+                        // its own (`loopSeed`) that is STABLE within the
+                        // window — no flicker, no @State write.
                         let elapsed = now - startBaseline
                         let cadenceIndex = UInt64(max(0, floor(elapsed / period)))
                         let stampNow = startBaseline + Double(cadenceIndex) * period
-                        let step: UInt64 = 0x9E3779B97F4A7C15
-                        burst = rollBurst(seed: (seed ?? step) &+ cadenceIndex &* step,
+                        burst = rollBurst(seed: Self.loopSeed(seed, period: cadenceIndex),
                                           emission: emission,
                                           from: pts,
                                           colors: colors,
@@ -156,6 +156,17 @@ public struct ParticleBurstView: View {
                 }
             }
         }
+    }
+
+    /// The seed that a loop rolls its burst from in `period`, counted from 0.
+    ///
+    /// `rollBurst`'s generator adds 0x9E37… for every number it draws. A seed that
+    /// moves on by the same step only skips one draw, so after as many periods as a
+    /// particle takes draws (5 for `.fireworks`) the burst is back, one particle
+    /// short. A loop without a seed still does that: its look is not to change.
+    static func loopSeed(_ seed: UInt64?, period: UInt64) -> UInt64 {
+        guard let seed else { return (period &+ 1) &* 0x9E3779B97F4A7C15 }
+        return seed &+ period &* 0xD1B54A32D192ED03
     }
 
     /// Paint all live particles of `burst` at wall-clock `now` into `ctx`.
