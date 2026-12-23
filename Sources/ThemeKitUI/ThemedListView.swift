@@ -233,6 +233,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     // Drag/reorder (M2c) — the live lift + the per-row geometry the pure resolvers consume.
     private struct DragInfo { var source: ID; var chunkIDs: [ID]; var target: ListCore.DropTarget<ID>?; var location: CGPoint; var isKeyboard: Bool = false; var tilt: CGFloat = 0 }
     @State private var dragState: DragInfo?
+    /// The row whose drag gesture is running. SwiftUI resets it when the gesture
+    /// ends, also when it reports no end: macOS 27 stops the gesture of a row that
+    /// it rebuilds or removes, without `onEnded`.
+    @GestureState private var heldRow: ID?
     @State private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
     @State private var geomMap: [AnyHashable: RowGeom] = [:]
     /// Content-space width — the sideways drag-abort boundary (see `pointerDragMoved`).
@@ -298,7 +302,16 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                              indentStep: metrics.indentStep)
     }
 
-    private struct RowSection { let header: ListItem<ID>?; let rows: [ListItem<ID>] }
+    private struct RowSection: Identifiable {
+        let header: ListItem<ID>?
+        let rows: [ListItem<ID>]
+        /// The section's header names it, not its position: SwiftUI rebuilds the
+        /// rows of a section whose key changes, and macOS 27 ends the drag of a row
+        /// it rebuilds. Not the bare header id — the header view carries that one as
+        /// its scroll target, and `scrollTo(id:)` must not find the section instead.
+        enum Key: Hashable { case leading, header(ID) }
+        var id: Key { header.map { .header($0.id) } ?? .leading }
+    }
 
     /// Group `visible` into header-led sections (rows before the first header form a
     /// header-less section) so section headers can pin via `.sectionHeaders`.
@@ -457,7 +470,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let band = dropBand
         ScrollView(scrollAxes) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                ForEach(Array(sections.enumerated()), id: \.offset) { _, sec in
+                ForEach(sections) { sec in
                     if let header = sec.header {
                         Section {
                             ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band) }
@@ -465,9 +478,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                             // Explicit scroll-target identity: a Section header is not a
                             // ForEach child, so without this `.id` the keyboard follow's
                             // `scrollTo(id:)` cannot resolve a header row and silently
-                            // no-ops (facet's tree — every row a header — never scrolled;
-                            // an Int-keyed list masks the gap by colliding with the outer
-                            // ForEach's `\.offset` identity).
+                            // no-ops (facet's tree — every row a header — never scrolled).
                             rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band)
                                 .id(header.id)
                         }
@@ -553,6 +564,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
         }
         .onChange(of: items.map(\.id)) { reconcileDrag() }
+        .onChange(of: heldRow) { _, held in
+            // A release has committed by now (`onEnded` runs first), so a pointer
+            // lift that is still here has no gesture left to end it.
+            if held == nil, pointerDragActive { cancelDrag() }
+        }
         .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen
         .onAppear {
             secondaryClick.bind(secondaryClickAction)
@@ -697,6 +713,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
 
     private func dragGesture(_ item: ListItem<ID>) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedListContentSpace))
+            .updating($heldRow) { _, held, _ in held = item.id }
             .onChanged { current.pointerDragMoved(item.id, to: $0.location) }
             .onEnded { _ in current.pointerDragEnded(item.id) }
     }

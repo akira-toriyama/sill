@@ -1,5 +1,6 @@
 import XCTest
 import AppKit
+import SwiftUI
 import Palette
 import PaletteKit
 @testable import MarkdownKitUI
@@ -224,6 +225,32 @@ final class MarkdownRendererTests: XCTestCase {
     func testABlockquoteIsInTertiary() throws {
         XCTAssertEqual(try attributes(of: "quoted", in: render("> quoted"))[.foregroundColor] as? NSColor,
                        resolve(.terminal).tertiary)
+    }
+
+    /// Only the text of the quote is dimmed: a code block in it looks as it does outside.
+    func testACodeBlockInAQuoteKeepsItsColors() throws {
+        let style = MarkdownRenderer.Style(palette: resolve(.terminal), markdown: .default)
+        let quote = "> quoted\n>\n> ```swift\n> let x\n> ```\n>\n> > ```\n> > let y\n> > ```\n>\n> after"
+        func color(of text: String, _ highlighter: MarkdownHighlighter?) throws -> NSColor? {
+            let rendered = MarkdownRenderer(style: style, highlighter: highlighter).render(quote)
+            return try attributes(of: text, in: rendered)[.foregroundColor] as? NSColor
+        }
+        for code in ["let x", "let y"] {
+            XCTAssertEqual(try color(of: code, OneColor()), NSColor(OneColor.color), code)
+            XCTAssertEqual(try color(of: code, nil), style.foreground, code)
+        }
+        for text in ["quoted", "swift", "after"] {
+            XCTAssertEqual(try color(of: text, OneColor()), style.tertiary, text)
+        }
+    }
+
+    private struct OneColor: MarkdownHighlighter {
+        static let color = Color(.sRGB, red: 1, green: 0, blue: 0)
+        func highlight(_ code: String, language: String?) -> AttributedString? {
+            var out = AttributedString(code)
+            out.foregroundColor = Self.color
+            return out
+        }
     }
 
     // bite-exempt: glance's test, moved here with the behaviour it pins.

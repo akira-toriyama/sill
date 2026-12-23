@@ -255,6 +255,27 @@ final class WindowShellTests: XCTestCase {
         monitor.stop()                                   // idempotent, no crash
     }
 
+    /// The global monitor hands over both presses: the one on the shell's title bar and the
+    /// one in another app.
+    func testAPressOnTheShellsOwnTitleBarIsNotAClickInAnotherApp() throws {
+        let p = shownShell()
+        let other = shownShell()
+        let monitor = ShellDismissMonitor()
+        monitor.onOtherAppClick = true
+        monitor.start(panel: p) { }
+        func press(on window: Int) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: NSPoint(x: 60, y: 75), modifierFlags: [], timestamp: 0,
+                windowNumber: window, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        XCTAssertTrue(monitor.landedOnTheShell(try press(on: p.windowNumber)))
+        XCTAssertFalse(monitor.landedOnTheShell(try press(on: other.windowNumber)))
+        XCTAssertFalse(monitor.landedOnTheShell(try press(on: 0)))
+        monitor.stop()
+        p.orderOut(nil)
+        other.orderOut(nil)
+    }
+
     func testTheCloseButtonClosesThePanelUnlessTheMonitorWantsIt() throws {
         let p = shownShell()
         let monitor = ShellDismissMonitor()

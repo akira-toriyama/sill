@@ -12,8 +12,8 @@
 #
 # That is not hypothetical. `catppuccin-latte` left the theme catalog in v1.36.0
 # rated `:sparkles:` (minor) and broke wand at its next pin bump. CLAUDE.md
-# writes the rule down: removing or renaming any public name takes :boom: (or a
-# trailing `!`) and is MAJOR. But prose does not fail a build. This does.
+# writes the rule down: the commit that removes or renames a public name carries
+# the sigil `!`, which is MAJOR. But prose does not fail a build. This does.
 #
 # WHAT IT CHECKS
 #   1. Swift API surface, via `swift package diagnose-api-breaking-changes`
@@ -175,13 +175,13 @@ cat >&2 <<EOF
 
 api-guard: FAIL — this branch removes public API but declares "$level", not "major".
 
-  Fix by RATING the removal truthfully: use :boom: (or a trailing ! on the
-  subject) on the commit that does the removing.
+  Fix by RATING the removal truthfully: put the sigil ! on the commit that does
+  the removing, as in ":fire:(palette)! remove the latte theme".
 
-  Do NOT reach for :fire: / :truck: / :coffin: — glyph rates all three
-  "bump = none" AND keeps them out of the release notes, so they ship a break
-  invisibly. That is exactly how catppuccin-latte left the catalog in v1.36.0
-  and broke wand. Those three are for internal / dead / non-public code.
+  The sigil alone sets the version. The gitmoji does not: :boom: with ^ is a
+  minor, and any gitmoji with = is no release at all. A removal below ! ships
+  as a break that no one sees. That is how catppuccin-latte left the catalog
+  in v1.36.0 and broke wand.
 
   If a removal is genuinely not a break for consumers, add it to $ALLOWLIST
   with a '# rationale:' line saying why.

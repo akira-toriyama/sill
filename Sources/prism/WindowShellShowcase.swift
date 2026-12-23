@@ -17,9 +17,8 @@
 //     that fades out by itself after 5 s is for a display that sleeps meanwhile
 //     (`pmset displaysleepnow`): the panel must be gone before the display wakes.
 //   • fade + auto-size — show/hide opacity fade; the auto-size shell fits its content.
-//   • screen-union — the overlay spans the whole desktop (every display); the
-//     multi-display HOTPLUG reflow needs a second monitor to exercise (single-display
-//     can't prove that one path — the union MATH is unit-tested).
+//   • every display — the click-through overlay is one shell per display, because
+//     macOS draws a window on one display only; attach or detach one and they follow.
 //   • overlay shape (t-srfy) — `OverlayShell` + `ChildOverlayGlue`, the three shapes
 //     facet's overlays take: a shadowed preview CARD beside a spot (click through it;
 //     the shadow follows the rounded card, not a rectangle), a VEIL with two spotlit
@@ -189,22 +188,22 @@ private struct OverlayVeil: View {
     /// monitor + observer too, instead of leaking live NSEvent monitors / observers
     /// until `dismissAll()`.
     @MainActor private final class Live {
-        let panel: ShellPanel
+        var panels: [ShellPanel]
         let monitor: ShellDismissMonitor
         let reconfig: ScreenReconfigGlue?
         /// Whatever else must live and die with the shell (an `OverlayShell` riding
         /// it, its `ChildOverlayGlue`) — torn down before the shell fades.
         let extraTeardown: (() -> Void)?
-        init(_ panel: ShellPanel, _ monitor: ShellDismissMonitor, _ reconfig: ScreenReconfigGlue? = nil,
+        init(_ panels: [ShellPanel], _ monitor: ShellDismissMonitor, _ reconfig: ScreenReconfigGlue? = nil,
              extraTeardown: (() -> Void)? = nil) {
-            self.panel = panel; self.monitor = monitor; self.reconfig = reconfig
+            self.panels = panels; self.monitor = monitor; self.reconfig = reconfig
             self.extraTeardown = extraTeardown
         }
         func teardown() {
             monitor.stop()
             reconfig?.stop()
             extraTeardown?()
-            ShellFade().fadeOut(panel)
+            for panel in panels { ShellFade().fadeOut(panel) }
         }
     }
     /// Published for the bench's "live shells" line: the host's own view of what is
@@ -222,25 +221,33 @@ private struct OverlayVeil: View {
         live.removeAll { $0 === entry }
     }
 
+    /// Put `content` in `panel` at `frame`, which holds whatever size the content would
+    /// like: by default a hosting view sizes its window to its content.
+    private func place<C: View>(_ content: C, in panel: ShellPanel, at frame: CGRect) {
+        let host = NSHostingView(rootView: content)
+        host.sizingOptions = []
+        panel.contentView = host
+        panel.setFrame(frame, display: true)
+    }
+
+    private func centred(_ size: CGSize) -> CGRect {
+        let vf = NSScreen.main?.visibleFrame ?? CGRect(origin: .zero, size: size)
+        return CGRect(x: vf.midX - size.width / 2, y: vf.midY - size.height / 2,
+                      width: size.width, height: size.height)
+    }
+
     /// Spawn `content` in a shell built from `spec`, centred on the main screen, faded
     /// in, dismissable (Esc / outside click while prism is active, or "dismiss all").
     @discardableResult
     private func present<C: View>(_ spec: WindowShellSpec, size: CGSize, content: C,
                                   closesEveryWay: Bool = false) -> Live {
         let panel = makeWindowShell(spec)
-        let host = NSHostingView(rootView: content)
-        host.sizingOptions = []             // `size` is the size: the content fills any height
-        host.frame = CGRect(origin: .zero, size: size)
-        panel.contentView = host
-        if let vf = NSScreen.main?.visibleFrame {
-            let o = CGPoint(x: vf.midX - size.width / 2, y: vf.midY - size.height / 2)
-            panel.setFrame(CGRect(origin: o, size: size), display: true)
-        }
+        place(content, in: panel, at: centred(size))
         let mon = ShellDismissMonitor()
         mon.onOtherAppClick = closesEveryWay
         mon.onCommandW = closesEveryWay
         mon.onCloseButton = true            // whatever the chrome: `live` must hear of it
-        let entry = Live(panel, mon)
+        let entry = Live([panel], mon)
         mon.start(panel: panel) { [weak self, weak entry] in
             guard let self, let entry else { return }
             self.dismiss(entry)
@@ -250,7 +257,7 @@ private struct OverlayVeil: View {
         return entry
     }
 
-    // The key behaviors + chromes, plus the screen-union overlay.
+    // The key behaviors + chromes, plus the click-through overlay.
 
     func editableOnDemand(_ p: ResolvedPalette) {
         present(WindowShellSpec(keyMode: .onDemand), size: CGSize(width: 380, height: 200),
@@ -306,35 +313,42 @@ private struct OverlayVeil: View {
     }
 
     func clickThroughOverlay(_ p: ResolvedPalette) {
-        // Screen-UNION sized, click-through: clicks pass through to apps beneath. It is
-        // never-key + non-activating, so a LOCAL Esc monitor only fires WHILE prism is
-        // the active app — the instant you click through, prism deactivates and Esc no
-        // longer reaches it, so "dismiss all" is the guaranteed exit (a real overlay app
-        // would wire its own global hotkey / event tap, which the library leaves to the
-        // caller). A ScreenReconfigGlue re-spans it when the display arrangement changes.
-        let union = screenUnionFrame()
+        // One shell per display: macOS draws a window on one display only, so a single one
+        // over the union of them leaves the others bare. Clicks pass through to apps
+        // beneath. It is never-key + non-activating, so a LOCAL Esc monitor only fires
+        // WHILE prism is the active app — the instant you click through, prism deactivates
+        // and Esc no longer reaches it, so "dismiss all" is the guaranteed exit (a real
+        // overlay app would wire its own global hotkey / event tap, which the library
+        // leaves to the caller). A ScreenReconfigGlue rebuilds them when the display
+        // arrangement changes.
         let spec = WindowShellSpec(level: .floating,
                                    collectionBehavior: [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary],
                                    clickThrough: true)
-        let panel = makeWindowShell(spec)
-        let host = NSHostingView(rootView: ShellOverlayContent(
-            p: p, label: "click-through · screen-union overlay  (Esc while prism active · or “dismiss all”)"))
-        host.frame = CGRect(origin: .zero, size: union.size)
-        panel.contentView = host
-        panel.setFrame(union, display: true)
-        let reconfig = ScreenReconfigGlue()
-        reconfig.start { [weak panel] in
-            guard let panel else { return }
-            panel.setFrame(screenUnionFrame(), display: true)
+        let content = ShellOverlayContent(
+            p: p, label: "click-through · one per display  (Esc while prism active · or “dismiss all”)")
+        func cover(_ screens: [NSScreen]) -> [ShellPanel] {
+            screens.map { screen in
+                let panel = makeWindowShell(spec)
+                place(content, in: panel, at: screen.frame)
+                ShellFade().fadeIn(panel)
+                return panel
+            }
         }
+        let panels = cover(NSScreen.screens)
+        guard let first = panels.first else { return }
+        let reconfig = ScreenReconfigGlue()
         let mon = ShellDismissMonitor()
-        let entry = Live(panel, mon, reconfig)
-        mon.start(panel: panel, onOutsideClick: false) { [weak self, weak entry] in
+        let entry = Live(panels, mon, reconfig)
+        reconfig.start { [weak entry] in
+            guard let entry else { return }
+            for panel in entry.panels { panel.orderOut(nil) }
+            entry.panels = cover(NSScreen.screens)
+        }
+        mon.start(panel: first, onOutsideClick: false) { [weak self, weak entry] in
             guard let self, let entry else { return }
             self.dismiss(entry)
         }
         live.append(entry)
-        ShellFade().fadeIn(panel)
     }
 
     // The overlay shape (t-srfy): OverlayShell — floor-2 shell, SwiftUI content.
@@ -343,7 +357,7 @@ private struct OverlayVeil: View {
     /// click-through, so no outside click ever lands on it) or "dismiss all".
     private func track<C: View>(_ overlay: OverlayShell<C>) {
         let mon = ShellDismissMonitor()
-        let entry = Live(overlay.panel, mon)
+        let entry = Live([overlay.panel], mon)
         mon.start(panel: overlay.panel, onOutsideClick: false) { [weak self, weak entry] in
             guard let self, let entry else { return }
             self.dismiss(entry)
@@ -381,14 +395,10 @@ private struct OverlayVeil: View {
         let host = makeWindowShell(WindowShellSpec(keyMode: .always,
                                                    chrome: .titled(resizable: true, closable: true),
                                                    nonactivating: false))
-        let size = CGSize(width: 360, height: 220)
-        host.contentView = NSHostingView(rootView: ShellDemoContent(
+        place(ShellDemoContent(
             p: p, title: "host window · pets ride its border",
-            note: "Drag me, resize me: the click-through overlay\n(ChildOverlayGlue, outset 24) follows; one lap stays 6 s."))
-        if let vf = NSScreen.main?.visibleFrame {
-            host.setFrame(CGRect(x: vf.midX - size.width / 2, y: vf.midY - size.height / 2,
-                                 width: size.width, height: size.height), display: true)
-        }
+            note: "Drag me, resize me: the click-through overlay\n(ChildOverlayGlue, outset 24) follows; one lap stays 6 s."),
+              in: host, at: centred(CGSize(width: 360, height: 220)))
         // The pets: a click-through overlay 24 pt larger than the host on every
         // side, walking the host's outer edge (inset == the outset), one lap per
         // 6 s however the host is resized (`lapSeconds`).
@@ -398,7 +408,7 @@ private struct OverlayVeil: View {
         let glue = ChildOverlayGlue()
         let mon = ShellDismissMonitor()
         mon.onCloseButton = true
-        let entry = Live(host, mon, extraTeardown: {
+        let entry = Live([host], mon, extraTeardown: {
             glue.detach()
             pets.hide()
         })
@@ -421,7 +431,7 @@ struct MockWindowShell: View, ShowcaseBench {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("ThemeKit · WindowShell — the family's ONE parameterized AppKit window shell (key-mode / chrome / level / collectionBehavior / click-through), content via NSHostingView (SwiftUI). The card shows an INLINE MOCK of a shell surface; the LIVE TRIGGERS spawn the REAL shell so you can verify single-display behavior: key-on-demand typing, a borderless shell resized from its edges, click-through, Esc/outside-click dismiss, a popover with every way to close, fade, auto-size, and the OVERLAY shape (OverlayShell — a shadowed card, a veil placed from screen rects, pets riding a host window via ChildOverlayGlue at a fixed lap time). (Multi-display hotplug reflow needs a 2nd monitor; the union MATH is unit-tested.)")
+            Text("ThemeKit · WindowShell — the family's ONE parameterized AppKit window shell (key-mode / chrome / level / collectionBehavior / click-through), content via NSHostingView (SwiftUI). The card shows an INLINE MOCK of a shell surface; the LIVE TRIGGERS spawn the REAL shell so you can verify single-display behavior: key-on-demand typing, a borderless shell resized from its edges, click-through, Esc/outside-click dismiss, a popover with every way to close, fade, auto-size, and the OVERLAY shape (OverlayShell — a shadowed card, a veil placed from screen rects, pets riding a host window via ChildOverlayGlue at a fixed lap time). (With a 2nd display, the click-through overlay covers both, one shell on each.)")
                 .font(sysFont(9, weight: .semibold, design: .monospaced))
                 .foregroundColor(Color(nsColor: p.muted))
                 .fixedSize(horizontal: false, vertical: true)
@@ -449,7 +459,7 @@ struct MockWindowShell: View, ShowcaseBench {
                         trigger("popover · every way to close") { demo.popover(p) }
                         trigger("popover · fades out after 5 s") { demo.popover(p, closesAfter: 5) }
                         trigger("HUD panel")                  { demo.hud(p) }
-                        trigger("click-through · screen-union") { demo.clickThroughOverlay(p) }
+                        trigger("click-through · every display") { demo.clickThroughOverlay(p) }
                         trigger("overlay · preview card (shadow)") { demo.overlayPreviewCard(p) }
                         trigger("overlay · veil from screen rects") { demo.overlayVeil(p) }
                         trigger("overlay · pets ride a host")    { demo.overlayPetsOnHost(p) }
