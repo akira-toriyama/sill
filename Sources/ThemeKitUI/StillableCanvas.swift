@@ -42,7 +42,9 @@ struct StillableCanvas: View {
                 paint(&ctx, size, f.clock(run: run(size)))
             }
         } else {
-            TimelineView(.animation(minimumInterval: 1 / maxFramesPerSecond,
+            // SwiftUI walks the clock up in steps of this interval: tiny ones, or one
+            // below 0, hang the main thread. nil is every frame the screen shows.
+            TimelineView(.animation(minimumInterval: maxFramesPerSecond < 1000 ? 1 / max(maxFramesPerSecond, 0) : nil,
                                     paused: !isOverlaySeen)) { timeline in
                 Canvas { ctx, size in
                     paint(&ctx, size, timeline.date.timeIntervalSince(start))

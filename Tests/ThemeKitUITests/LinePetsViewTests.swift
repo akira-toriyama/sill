@@ -137,6 +137,8 @@ final class LinePetsViewTests: XCTestCase {
         XCTAssertGreaterThan(slow, 0, "the clock runs")
         XCTAssertLessThanOrEqual(slow, 6, "at most 10 a second")
         XCTAssertGreaterThan(frames(maxFramesPerSecond: 1000), slow, "the cap is what held it back")
+        XCTAssertGreaterThan(frames(maxFramesPerSecond: .infinity), slow, "no cap, and no hang")
+        XCTAssertLessThanOrEqual(frames(maxFramesPerSecond: -1), 1, "a still, and no hang")
     }
 
     // MARK: - Out of sight
