@@ -98,6 +98,8 @@ extension Toml.SpannedTree {
         if let span = span(at: error.path, ofKey: isAboutTheName) { return span }
         // An element of a list, or a key of an inline table: the assignment that
         // holds it.
+        let around = error.path.indices.compactMap { entrySpans[Array(error.path[..<$0])]?.value }
+        if let last = around.max(by: { $0.isBefore($1) }) { return last }
         for length in (1..<error.path.count).reversed() {
             let holder = Array(error.path.prefix(length))
             if let span = span(at: holder, ofKey: false) { return span }

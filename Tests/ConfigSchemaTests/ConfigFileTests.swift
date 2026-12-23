@@ -214,6 +214,9 @@ final class ConfigFileTests: XCTestCase {
         check("alias.a = \"x\"\nalias = { a = 5 }",
               "alias (config.toml:2:1): \(again) replaces the one on line 1",
               "alias.a (config.toml:2:9): expected string, so it is ignored") { _ in }
+        check("alias = { a = 5 }\n[alias]",
+              "alias.a (config.toml:1:9): expected string, so it is ignored",
+              "alias (config.toml:2:1): \(again) adds to the one on line 1") { _ in }
     }
 
     func testANameThatNeedsQuotesIsPlacedAtItsHeader() {

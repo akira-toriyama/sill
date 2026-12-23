@@ -178,6 +178,8 @@ A report of a wrong type or range ends with what `decode` did about it
 
 A `Field` whose `apply` the app wrote gets the bare `must be ≥ 0 (got -5)` for a
 number out of range, because `validate` cannot tell whether that `apply` clamps.
+These reports are about one key. When `decode` skips the whole table, none of its
+values is used, and the missing key or the broken rule has a report of its own.
 
 Two more mistakes have a report of their own:
 
