@@ -25,7 +25,7 @@ final class ThemedListRowTintTests: XCTestCase {
                                                preview: ListPreview(highlight: highlighted ? row.id : nil)),
                                 width: width, height: 30)
         XCTAssertGreaterThan(r.w, 0, "the hosted view produced no bitmap")
-        return r
+        return (r.px, r.w, r.h)
     }
 
     private func channels(_ color: NSColor) -> [Int] {

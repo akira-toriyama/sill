@@ -201,8 +201,8 @@ public final class ThemedMenu: NSObject {
         didSet { rehostList(); rebuildRows(); if isOpen { reframe() } }
     }
 
-    /// The least and the most the menu is wide; between them it fits its widest row. A
-    /// title past the upper bound is cut.
+    /// The least and the most a vertical menu is wide; between them it fits its widest
+    /// row. A title past the upper bound is cut.
     public var widthRange: ClosedRange<CGFloat> = 120...320 { didSet { if isOpen { reframe() } } }
 
     /// A title above the rows of a vertical menu, naming what the menu acts on. Empty
@@ -1072,9 +1072,9 @@ public final class ThemedMenu: NSObject {
 
     /// Route a keyDown while the menu is open. Returns nil to SWALLOW the keys the
     /// menu OWNS (↑↓ nav, ⏎/Space activate, Esc dismiss) so the host's first
-    /// responder doesn't also act on them; returns the event UNCHANGED for Tab (and
-    /// everything else — letters, cmd-combos, an active IME marked-text session) so
-    /// the host keeps working. A menu that filters by typing or `ownsKeyboard` swallows
+    /// responder doesn't also act on them, not even to end an IME composition; returns
+    /// the event UNCHANGED for Tab (and everything else — letters, cmd-combos) so the
+    /// host keeps working. A menu that filters by typing or `ownsKeyboard` swallows
     /// EVERY key: a letter meant for it must not also reach the host. The single source
     /// of truth (the monitor + tests both call it).
     func handleKeyDown(_ ev: NSEvent) -> NSEvent? {
