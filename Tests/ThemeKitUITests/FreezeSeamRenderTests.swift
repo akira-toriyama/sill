@@ -26,15 +26,13 @@ final class FreezeSeamRenderTests: XCTestCase {
     private let width: CGFloat = 320
     private let height: CGFloat = 200
 
-    private func raster<V: View>(_ view: V) -> (px: [UInt8], w: Int, h: Int) {
-        let r = rasterizeHosted(view, width: width, height: height)
-        XCTAssertFalse(r.px.isEmpty, "the hosted view produced no bitmap")
-        return r
+    private func raster<V: View>(_ view: V) -> Raster {
+        drawn(rasterizeHosted(view, width: width, height: height))
     }
 
     /// Differing pixel count inside a point-space rect, plus whether any
     /// differing pixel in `a` lands within `tol`/channel of `color`.
-    private func diff(_ a: (px: [UInt8], w: Int, h: Int), _ b: (px: [UInt8], w: Int, h: Int),
+    private func diff(_ a: Raster, _ b: Raster,
                       in rect: CGRect, matches color: NSColor? = nil,
                       tol: Int = 40) -> (count: Int, hitsColor: Bool) {
         let scale = max(1, a.w / Int(width))

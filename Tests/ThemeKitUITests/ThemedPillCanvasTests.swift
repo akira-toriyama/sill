@@ -9,8 +9,17 @@ import AppKit
 import Palette
 import PaletteKit
 import SwiftUI
+import TestSupport
 @testable import ThemeKitUI
 import XCTest
+
+private extension Raster {
+    /// A pixel as it is stored: these pictures are opaque.
+    func bytes(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+        let i = (y * w + x) * 4
+        return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]))
+    }
+}
 
 @MainActor
 final class ThemedPillCanvasTests: XCTestCase {
@@ -188,30 +197,9 @@ final class ThemedPillCanvasTests: XCTestCase {
 
     // MARK: Pixels
 
-    private struct Raster {
-        var px: [UInt8]
-        let w: Int, h: Int
-        func at(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
-            let i = (y * w + x) * 4
-            return (Int(px[i]), Int(px[i + 1]), Int(px[i + 2]))
-        }
-    }
-
-    private func raster(_ view: some View, _ size: CGSize) throws -> Raster {
-        let renderer = ImageRenderer(content: view
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .background(Color(.sRGB, white: 0.4)))
-        renderer.scale = 1
-        let image = try XCTUnwrap(renderer.cgImage)
-        var px = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        try px.withUnsafeMutableBytes { raw in
-            let ctx = try XCTUnwrap(CGContext(
-                data: raw.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-                bytesPerRow: image.width * 4, space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        }
-        return Raster(px: px, w: image.width, h: image.height)
+    private func raster(_ view: some View, _ size: CGSize) -> Raster {
+        render(view.frame(width: size.width, height: size.height, alignment: .topLeading)
+                   .background(Color(.sRGB, white: 0.4)), scale: 1)
     }
 
     /// The mean difference of a channel over `rect`, 0…255.
@@ -219,7 +207,7 @@ final class ThemedPillCanvasTests: XCTestCase {
         var sum = 0, n = 0
         for y in Int(rect.minY)..<Int(rect.maxY) {
             for x in Int(rect.minX)..<Int(rect.maxX) {
-                let p = a.at(x, y), q = b.at(x, y)
+                let p = a.bytes(x, y), q = b.bytes(x, y)
                 sum += abs(p.r - q.r) + abs(p.g - q.g) + abs(p.b - q.b); n += 3
             }
         }
@@ -231,7 +219,7 @@ final class ThemedPillCanvasTests: XCTestCase {
         var box: CGRect?
         for y in 0..<a.h {
             for x in 0..<a.w {
-                let p = a.at(x, y), q = b.at(x, y)
+                let p = a.bytes(x, y), q = b.bytes(x, y)
                 guard max(abs(p.r - q.r), abs(p.g - q.g), abs(p.b - q.b)) > 40 else { continue }
                 let pixel = CGRect(x: x, y: y, width: 1, height: 1)
                 box = box?.union(pixel) ?? pixel
@@ -243,7 +231,7 @@ final class ThemedPillCanvasTests: XCTestCase {
     /// The same pill drawn by the view and by the canvas, its top-left at (20, 20).
     private func rasters(_ label: String, shape: ThemedPillView.Shape = .pill, state: ThemedPillView.State = .idle,
                          badge: String? = nil, effect: EffectSpec? = nil, style: PillStyle,
-                         elevated: Bool = true, palette: ResolvedPalette) throws
+                         elevated: Bool = true, palette: ResolvedPalette)
         -> (frame: CGRect, view: Raster, canvas: Raster) {
         let origin = CGPoint(x: 20, y: 20)
         var view = ThemedPillView(palette: palette, label: label, shape: shape, state: state, typedCount: 1,
@@ -256,10 +244,10 @@ final class ThemedPillCanvasTests: XCTestCase {
                                           surfaceAlpha: 0.7, elevated: elevated, previewFrozen: true)
         let frame = ThemedPillCanvasView.frame(of: pill, shape: shape, style: style, palette: palette)
         let size = CGSize(width: frame.maxX + 20, height: frame.maxY + 20)
-        return (frame, try raster(view.offset(x: origin.x, y: origin.y), size), try raster(canvas, size))
+        return (frame, raster(view.offset(x: origin.x, y: origin.y), size), raster(canvas, size))
     }
 
-    func testCanvasDrawsThePillThatTheViewDraws() throws {
+    func testCanvasDrawsThePillThatTheViewDraws() {
         for (i, palette) in themes.enumerated() {
             for shape in shapes {
                 // A circle sits on half a point under an odd-width frame, where the
@@ -268,7 +256,7 @@ final class ThemedPillCanvasTests: XCTestCase {
                 for state in [ThemedPillView.State.idle, .matched, .miss] {
                     for effect in [nil, EffectSpec.neon] {
                         for (name, style) in [("sill", PillStyle()), ("perch", perch())] {
-                            let (frame, a, b) = try rasters(shape == .circle ? "A" : "AVB", shape: shape, state: state,
+                            let (frame, a, b) = rasters(shape == .circle ? "A" : "AVB", shape: shape, state: state,
                                                             badge: "⌘", effect: effect, style: style, palette: palette)
                             // The most measured is 1.0, on a capsule's edge.
                             XCTAssertLessThan(difference(a, b, in: frame), 1.5, "theme \(i), \(shape), \(state), \(effect == nil ? "static" : "neon"), \(name)")
@@ -284,10 +272,10 @@ final class ThemedPillCanvasTests: XCTestCase {
         for alpha in [0.55, 0.85] {
             var style = perch()
             style.missAlpha = alpha
-            let (frame, view, canvas) = try rasters("GH", state: .miss, style: style, elevated: false, palette: dracula)
+            let (frame, view, canvas) = rasters("GH", state: .miss, style: style, elevated: false, palette: dracula)
             for (name, r) in [("view", view), ("canvas", canvas)] {
                 // Between the border and the label.
-                let p = r.at(Int(frame.midX), Int(frame.minY) + 5)
+                let p = r.bytes(Int(frame.midX), Int(frame.minY) + 5)
                 for (channel, value) in [(p.r, error.redComponent), (p.g, error.greenComponent),
                                          (p.b, error.blueComponent)] {
                     let expected = 255 * (alpha * Double(value) + (1 - alpha) * 0.4)
@@ -301,8 +289,8 @@ final class ThemedPillCanvasTests: XCTestCase {
         for (offset, inside) in [(CGSize.zero, true), (PillStyle().badgeOffset, false)] {
             var style = perch()
             style.badgeOffset = offset
-            let bare = try rasters("GH", style: style, palette: dracula)
-            let badged = try rasters("GH", badge: "⌘", style: style, palette: dracula)
+            let bare = rasters("GH", style: style, palette: dracula)
+            let badged = rasters("GH", badge: "⌘", style: style, palette: dracula)
             for (name, a, b) in [("view", bare.view, badged.view), ("canvas", bare.canvas, badged.canvas)] {
                 let ink = try XCTUnwrap(changed(a, b))
                 XCTAssertEqual(bare.frame.contains(ink), inside, "\(name): the badge at \(ink) in \(bare.frame)")
@@ -311,29 +299,29 @@ final class ThemedPillCanvasTests: XCTestCase {
         }
     }
 
-    func testAPillThatIsNotElevatedHasNoShadow() throws {
+    func testAPillThatIsNotElevatedHasNoShadow() {
         for elevated in [true, false] {
-            let (frame, view, canvas) = try rasters("GH", style: perch(), elevated: elevated, palette: dracula)
+            let (frame, view, canvas) = rasters("GH", style: perch(), elevated: elevated, palette: dracula)
             for (name, r) in [("view", view), ("canvas", canvas)] {
                 // Past the border, which reaches half a point out.
-                let outside = [r.at(Int(frame.midX), Int(frame.minY) - 3), r.at(Int(frame.midX), Int(frame.maxY) + 2)]
+                let outside = [r.bytes(Int(frame.midX), Int(frame.minY) - 3), r.bytes(Int(frame.midX), Int(frame.maxY) + 2)]
                 XCTAssertEqual(outside.allSatisfy { $0 == (102, 102, 102) }, !elevated, name)
             }
         }
     }
 
-    func testTheShadowFallsBelowThePill() throws {
-        let (frame, view, canvas) = try rasters("GH", style: PillStyle(), palette: dracula)
+    func testTheShadowFallsBelowThePill() {
+        let (frame, view, canvas) = rasters("GH", style: PillStyle(), palette: dracula)
         for (name, r) in [("view", view), ("canvas", canvas)] {
             // Past the border, which reaches half a point out.
-            let above = r.at(Int(frame.midX), Int(frame.minY) - 3), below = r.at(Int(frame.midX), Int(frame.maxY) + 2)
+            let above = r.bytes(Int(frame.midX), Int(frame.minY) - 3), below = r.bytes(Int(frame.midX), Int(frame.maxY) + 2)
             XCTAssertLessThan(below.r, above.r, "\(name): the shadow is darker below the pill")
         }
     }
 
     func testTheLabelAndTheBadgeAreSemiboldInEveryFont() throws {
         func ink(_ font: Font) throws -> Int {
-            let r = try raster(Text(verbatim: "WM").font(font).foregroundColor(.white), CGSize(width: 60, height: 30))
+            let r = raster(Text(verbatim: "WM").font(font).foregroundColor(.white), CGSize(width: 60, height: 30))
             return stride(from: 0, to: r.px.count, by: 4).reduce(0) { $0 + Int(r.px[$1]) - 102 }
         }
         for palette in themes {
@@ -349,7 +337,7 @@ final class ThemedPillCanvasTests: XCTestCase {
     }
 
     /// `rim-width` goes up to 30 pt in perch, wider than the pill is tall.
-    func testAWideRimGrowsOutwardAndLeavesTheLabelOnTop() throws {
+    func testAWideRimGrowsOutwardAndLeavesTheLabelOnTop() {
         let style = PillStyle(rimWidth: 30)
         let pill = Pill(label: "WM", position: CGPoint(x: 40, y: 40), borderEffect: .neon)
         let frame = ThemedPillCanvasView.frame(of: pill, style: style, palette: dracula)
@@ -357,14 +345,14 @@ final class ThemedPillCanvasTests: XCTestCase {
         var view = ThemedPillView(palette: dracula, label: "WM", borderEffect: .neon, previewFrozen: true)
         view.style = style
         let canvas = ThemedPillCanvasView(palette: dracula, pills: [pill], style: style, previewFrozen: true)
-        for (name, r) in [("view", try raster(view.offset(x: 40, y: 40), size)),
-                          ("canvas", try raster(canvas, size))] {
-            let rim = r.at(Int(frame.midX), Int(frame.minY) - 10)
+        for (name, r) in [("view", raster(view.offset(x: 40, y: 40), size)),
+                          ("canvas", raster(canvas, size))] {
+            let rim = r.bytes(Int(frame.midX), Int(frame.minY) - 10)
             XCTAssertGreaterThan(rim.g - rim.b, 60, "\(name): the rim reaches 10 pt above the pill")
             var white = 0
             for y in Int(frame.minY)..<Int(frame.maxY) {
                 for x in Int(frame.minX)..<Int(frame.maxX) {
-                    let p = r.at(x, y)
+                    let p = r.bytes(x, y)
                     if min(p.r, p.g, p.b) > 170 { white += 1 }
                 }
             }
@@ -372,17 +360,17 @@ final class ThemedPillCanvasTests: XCTestCase {
         }
     }
 
-    func testOpacityAndHiddenPills() throws {
+    func testOpacityAndHiddenPills() {
         let size = CGSize(width: 80, height: 60)
-        func shot(_ opacity: Double) throws -> Raster {
-            try raster(ThemedPillCanvasView(palette: dracula, pills: [
+        func shot(_ opacity: Double) -> Raster {
+            raster(ThemedPillCanvasView(palette: dracula, pills: [
                 Pill(label: "GH", position: CGPoint(x: 40, y: 30), anchor: .center, opacity: opacity)]), size)
         }
         let whole = CGRect(origin: .zero, size: size)
-        let empty = try raster(ThemedPillCanvasView(palette: dracula, pills: []), size)
-        let full = difference(try shot(1), empty, in: whole)
+        let empty = raster(ThemedPillCanvasView(palette: dracula, pills: []), size)
+        let full = difference(shot(1), empty, in: whole)
         XCTAssertGreaterThan(full, 5)
-        XCTAssertEqual(difference(try shot(0.5), empty, in: whole), full / 2, accuracy: full * 0.1)
-        XCTAssertEqual(difference(try shot(0), empty, in: whole), 0)
+        XCTAssertEqual(difference(shot(0.5), empty, in: whole), full / 2, accuracy: full * 0.1)
+        XCTAssertEqual(difference(shot(0), empty, in: whole), 0)
     }
 }

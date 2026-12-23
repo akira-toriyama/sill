@@ -76,7 +76,8 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// up config and flash in the same turn, so the first bump can predate the
     /// view. The entrance burst is anchored at ATTACH (not struct init), so a
     /// cold summon that spends longer than the burst before its first frame
-    /// still shows it. `0` means "never flashed": no entrance blink.
+    /// still shows it. A bump right after the view appeared, in the same turn,
+    /// is an entrance burst too. `0` means "never flashed": no entrance blink.
     public var flashToken: Int
     /// Hold the live cycle at a FIXED phase WITHOUT a running clock — previews /
     /// screenshots (a moving border captures non-deterministically).
@@ -193,10 +194,16 @@ public struct AnimatedBorderView<S: Shape>: View {
                 // composite. A stale POST-birth burst (`startedAt > 0`) must
                 // not ride the reset into a zombie replay on re-attach — drop
                 // it; the entrance pre-roll at 0 replays, matching the
-                // imperative old BorderFX summon flash.
+                // imperative old BorderFX summon flash. A burst rolled between
+                // here and the hop is not stale: the host bumped its token in
+                // the turn that attached the view. It becomes the entrance
+                // burst, so bumping before or after the attach looks the same.
+                let stale = flash
                 Task { @MainActor in
                     start = Date()
-                    if let f = flash, f.startedAt > 0 { flash = nil }
+                    if let f = flash, f.startedAt > 0 {
+                        flash = f == stale ? nil : FlashState(seq: f.seq, startedAt: 0)
+                    }
                     flashIsPlaying = flash != nil
                 }
             }

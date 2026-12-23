@@ -86,12 +86,17 @@ public func resampleAlongPolyline(
         }
         carry = segLen - (t - interval)
     }
-    // Cap with the final point (the trail head) — but only if it isn't already
-    // the last emitted mark (when `interval` divides the length evenly the loop
-    // already lands on the end; wand double-emits it, we don't — a duplicate
-    // head glyph is just two stacked marks).
-    if let last = points.last, marks[marks.count - 1].point != last {
-        marks.append(TrailMark(point: last, tangent: lastTangent))
+    // Cap with the final point (the trail head), once: when `interval` divides
+    // the length, the walk has already marked it, but only to within the
+    // rounding of its sums — so not `==`, and the mark moves onto the point.
+    // (wand double-emitted the head; a duplicate glyph is two stacked marks.)
+    if let head = points.last {
+        let end = marks[marks.count - 1]
+        if hypot(head.x - end.point.x, head.y - end.point.y) <= interval * 1e-6 {
+            marks[marks.count - 1] = TrailMark(point: head, tangent: end.tangent)
+        } else {
+            marks.append(TrailMark(point: head, tangent: lastTangent))
+        }
     }
     return marks
 }

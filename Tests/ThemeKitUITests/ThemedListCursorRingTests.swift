@@ -14,6 +14,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -35,40 +36,19 @@ final class ThemedListCursorRingTests: XCTestCase {
          ListItem(id: 5, primary: "row four")]
     }
 
-    private func render(highlight: Int?) -> (px: [UInt8], w: Int, h: Int) {
+    private func render(highlight: Int?) -> Raster {
         var style = ThemedListStyle()
         style.highlightStyle = .outline
         let view = ThemedListView<Int>(items: items,
                                        highlight: .constant(highlight),
                                        style: style,
                                        palette: theme)
-            .frame(width: width, height: height)
-        let host = NSHostingView(rootView: AnyView(view))
-        host.frame = NSRect(x: 0, y: 0, width: width, height: height)
-        host.layoutSubtreeIfNeeded()
-        _ = host.fittingSize
-        host.layoutSubtreeIfNeeded()
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
-            XCTFail("no bitmap rep for the hosted list"); return ([], 0, 0)
-        }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        guard let img = rep.cgImage else {
-            XCTFail("the hosted list produced no image"); return ([], 0, 0)
-        }
-        var buf = [UInt8](repeating: 0, count: img.width * img.height * 4)
-        let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        buf.withUnsafeMutableBytes { raw in
-            let ctx = CGContext(data: raw.baseAddress, width: img.width, height: img.height,
-                                bitsPerComponent: 8, bytesPerRow: img.width * 4, space: cs,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        }
-        return (buf, img.width, img.height)
+        return drawn(rasterizeHosted(view, width: width, height: height))
     }
 
     /// How many pixels differ between the two rasters on scanline `y` (points).
-    private func differing(_ a: (px: [UInt8], w: Int, h: Int),
-                           _ b: (px: [UInt8], w: Int, h: Int),
+    private func differing(_ a: Raster,
+                           _ b: Raster,
                            atPointRow y: CGFloat) -> Int {
         let scale = max(1, a.w / Int(width))
         let row = Int(y) * scale
