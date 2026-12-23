@@ -10,6 +10,11 @@
 # allow-list can never silently become a rubber stamp.) Every entry below must
 # carry its own `# why:` line directly above it.
 
+# why: the initializer gained `seed:`, which has a default, so every call that
+# compiled still does and draws the same burst (ParticleBurstViewTests). The
+# differ reads a longer label list as the old initializer being removed.
+API breakage: constructor ParticleBurstView.init(emission:colors:intensity:duration:radiusSpeed:loopPeriod:scale:frozen:emitters:) has been removed
+
 # why: `NSColor(_: HexColor)` moved from Effects and PaletteKit, which each
 # declared it, to ColorBridge, which both re-export. A file that imports either
 # one, or both, still compiles: ReExportTests, HexColorPaletteKitOnlyTests and
