@@ -200,8 +200,10 @@ final class ThemedListDragLivenessTests: XCTestCase {
 
     /// Section A with B1 in it, and a row that was not there before.
     private var b1InSectionA: [ListItem<String>] {
-        let a = section("A", 3), b = section("B", 3)
-        return a + [b[2], ListItem(id: "N", primary: "N")] + b.filter { $0.id != "B1" }
+        var items = section("A", 3)
+        items.append(ListItem<String>(id: "B1", primary: "B1"))
+        items.append(ListItem<String>(id: "N", primary: "N"))
+        return items + section("B", 3).filter { $0.id != "B1" }
     }
 
     func testARowThatChangedSectionResolvesAgainstTheRowsOnScreen() throws {

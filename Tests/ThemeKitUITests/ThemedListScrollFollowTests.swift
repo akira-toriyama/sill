@@ -159,12 +159,12 @@ final class ThemedListScrollFollowTests: XCTestCase {
         // With sections keyed by position, `scrollTo(id: 1)` in an Int-keyed list
         // went to the header of the second section.
         let sink = Sink()
-        let items: [ListItem<Int>] = (0..<6).flatMap { s in
-            [ListItem<Int>(id: 1000 + s, primary: "section \(s)", kind: .sectionHeader())]
-                + (0..<10).map { r in
-                    ListItem<Int>(id: s == 5 && r == 5 ? 1 : 100 * (s + 1) + r, primary: "row \(r)")
-                }
+        var items: [ListItem<Int>] = []
+        for section in 1...6 {
+            items.append(ListItem<Int>(id: 1000 + section, primary: "section", kind: .sectionHeader()))
+            for row in 0..<10 { items.append(ListItem<Int>(id: 100 * section + row, primary: "row")) }
         }
+        items[items.count - 5] = ListItem<Int>(id: 1, primary: "row 1")
         func list(highlight: Int?) -> ThemedListView<Int> {
             ThemedListView<Int>(items: items, highlight: .constant(highlight), palette: pal,
                                 onRowRects: { sink.last = $0 })
