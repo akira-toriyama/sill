@@ -115,7 +115,7 @@ final class ThemedListDragSourceValidatorTests: XCTestCase {
         XCTAssertGreaterThan(d.count, 0, "a chunk-only preview must still dim its members + show the ghost")
     }
 
-    // MARK: raster helpers (comparators mirror ThemedListRestoreSeamsTests)
+    // MARK: raster helpers
 
     private let width: CGFloat = 320
     private let height: CGFloat = 200
