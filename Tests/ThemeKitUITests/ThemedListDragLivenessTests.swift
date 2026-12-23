@@ -220,7 +220,9 @@ final class ThemedListDragLivenessTests: XCTestCase {
     // MARK: a gesture that stops without an end
 
     /// Hold `row`, change the list, and let go. Whatever became of the gesture,
-    /// the list must then draw what it draws when nothing was ever lifted.
+    /// the list must then draw what it draws when nothing was ever lifted. The
+    /// pointer moves once more before the release: a lift is drawn where the
+    /// pointer last was, and after a scroll that place is out of the picture.
     private func assertNothingStaysLifted(_ items: [ListItem<String>], hold row: String, over: String,
                                           then change: (Model) -> Void, releaseOver target: String,
                                           line: UInt = #line) throws {
@@ -234,7 +236,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
         XCTAssertNotEqual(try held.picture(), try untouched.picture(), "a lift must show, or this proves nothing", line: line)
         change(held.model); change(untouched.model)
         held.settle(); untouched.settle()
-        try held.release(over: target)
+        try held.drag(to: target); try held.release(over: target)
         XCTAssertEqual(try held.picture(), try untouched.picture(), "\(row) still looks lifted", line: line)
     }
 
