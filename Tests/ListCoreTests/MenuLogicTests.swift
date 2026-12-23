@@ -42,6 +42,30 @@ final class MenuLogicTests: XCTestCase {
         }
     }
 
+    // MARK: - A menu that owns the keyboard
+
+    func testLettersMoveInAMenuThatOwnsTheKeyboard() {
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 38, characters: "j"), .moveDown)
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 40, characters: "k"), .moveUp)
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 38, characters: "J"), .moveDown, "Shift or Caps Lock")
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 45, characters: "n", control: true), .moveDown)
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 35, characters: "p", control: true), .moveUp)
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 45, characters: "n"), .passThrough, "n alone")
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 38, characters: "j", command: true), .passThrough, "a ⌘-chord")
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 38, characters: nil), .passThrough)
+    }
+
+    func testAMenuThatOwnsTheKeyboardKeepsTheOtherIntentsExceptTab() {
+        for k: UInt16 in [125, 126, 124, 123, 36, 76, 49, 53, 99] {
+            XCTAssertEqual(menuOwnedKeyIntent(keyCode: k, characters: nil), menuKeyIntent(keyCode: k))
+            XCTAssertEqual(menuOwnedKeyIntent(keyCode: k, characters: nil, orientation: .horizontal),
+                           menuKeyIntent(keyCode: k, orientation: .horizontal))
+        }
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 48, characters: "\t"), .passThrough, "Tab does not close it")
+        XCTAssertEqual(menuOwnedKeyIntent(keyCode: 38, characters: "j", orientation: .horizontal), .passThrough,
+                       "down means nothing along a bar")
+    }
+
     // MARK: - Type to filter
 
     func testPrintableCharactersTypeIntoTheFilter() {

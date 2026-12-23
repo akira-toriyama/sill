@@ -35,6 +35,9 @@ public struct ThemedListStyle {
     public var selectionInk: SelectionInk = .wash
     public var highlightStyle: HighlightStyle = .fill
     public var roundedSelection: Bool = false
+    /// Draw a 1.5pt ring in the accent around the highlighted row's fill, for a wash too
+    /// faint to find on its own. `.fill` only: `.outline` is a ring without the fill.
+    public var ringsHighlightFill: Bool = false
     /// Draw the 3pt `primary` bar down the leading edge of a wash-inked fill
     /// (the combo's affordance). Independent of `roundedSelection`, which picks
     /// the fill's SHAPE: choosing the pill used to delete the bar with no way to
@@ -75,6 +78,9 @@ public struct ThemedListStyle {
     public var showsTitleTooltips: Bool = false
     public var horizontalContentScroll: Bool = false
     public var reservesLeadingImageColumn: Bool = true
+    /// Reserve a column ahead of the leading image, and draw a `primary` checkmark in it
+    /// on every `axChecked` row — for a list whose checked rows also have an image.
+    public var showsCheckColumn: Bool = false
     public var wrapsHighlight: Bool = false
     public var highlightFollowsHover: Bool = false
     /// Hosted in a non-key AppKit popup (combo/menu): the SwiftUI rows do NOT own
@@ -128,6 +134,9 @@ public struct ListMetrics {
     /// forced to drop the words. Measured by `ListController.badgeWidth` under
     /// the same cap, so layout and draw agree.
     public let badgeMaxText: CGFloat
+    /// The column of `ThemedListStyle.showsCheckColumn`, its gap to the text included, and
+    /// the size of the checkmark at its leading edge.
+    public let checkColumn, checkPt: CGFloat
     public let chevronPt, shortcutHeight, shortcutHPad, clusterGap, budgetMargin: CGFloat
     public let separatorBand, indentStep, disclosurePt, disclosureGap: CGFloat
     /// What the row's type is multiplied by. The sizes above already hold it.
@@ -137,6 +146,11 @@ public struct ListMetrics {
     public var shortcutRadius: CGFloat { 4 }           // Radius.sm
     /// Text x when the leading image column is reserved (leadingInset + imageBox + gap).
     public var textXOrigin: CGFloat { leadingInset + imageBox + gapImageToText }
+    /// Where the text of a row starts under `style`, before the row's indent.
+    func rowTextX(_ style: ThemedListStyle) -> CGFloat {
+        (style.reservesLeadingImageColumn ? textXOrigin : leadingInset)
+            + (style.showsCheckColumn ? checkColumn : 0)
+    }
     /// Header title left-shift when the header is collapsible (disclosurePt + disclosureGap).
     public var disclosureGutter: CGFloat { disclosurePt + disclosureGap }
 
@@ -153,6 +167,7 @@ public struct ListMetrics {
             twoLineTop: s(m.twoLineTop), lineGap: s(m.lineGap), accentBar: m.accentBar, roundedHInset: m.roundedHInset,
             badgeHeight: s(m.badgeHeight), badgeHPad: s(m.badgeHPad), badgeSymbolPt: s(m.badgeSymbolPt),
             badgeGap: s(m.badgeGap), badgeMaxText: s(m.badgeMaxText),
+            checkColumn: s(m.checkColumn), checkPt: s(m.checkPt),
             chevronPt: s(m.chevronPt), shortcutHeight: s(m.shortcutHeight), shortcutHPad: s(m.shortcutHPad),
             clusterGap: s(m.clusterGap), budgetMargin: s(m.budgetMargin),
             separatorBand: s(m.separatorBand), indentStep: s(m.indentStep), disclosurePt: s(m.disclosurePt),
@@ -167,6 +182,7 @@ public struct ListMetrics {
                 leadingInset: 12, trailingInset: 12, imageBox: 24, iconGlyph: 18, gapImageToText: 8,
                 twoLineTop: 8, lineGap: 2, accentBar: 3, roundedHInset: 3,
                 badgeHeight: 16, badgeHPad: 6, badgeSymbolPt: 11, badgeGap: 4, badgeMaxText: 96,
+                checkColumn: 18, checkPt: 12,
                 chevronPt: 11, shortcutHeight: 16, shortcutHPad: 5, clusterGap: 6, budgetMargin: 8,
                 separatorBand: 9, indentStep: 16, disclosurePt: 11, disclosureGap: 5, scale: 1)
         case .compact:
@@ -175,6 +191,7 @@ public struct ListMetrics {
                 leadingInset: 10, trailingInset: 10, imageBox: 20, iconGlyph: 16, gapImageToText: 6,
                 twoLineTop: 6, lineGap: 2, accentBar: 3, roundedHInset: 3,
                 badgeHeight: 14, badgeHPad: 6, badgeSymbolPt: 11, badgeGap: 4, badgeMaxText: 88,
+                checkColumn: 18, checkPt: 12,
                 chevronPt: 10, shortcutHeight: 14, shortcutHPad: 5, clusterGap: 6, budgetMargin: 8,
                 separatorBand: 7, indentStep: 14, disclosurePt: 10, disclosureGap: 5, scale: 1)
         }

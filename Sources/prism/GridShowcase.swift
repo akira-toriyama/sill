@@ -46,15 +46,7 @@ struct MockThumbnailGrid: View {
         (0..<3).map { ThumbnailItem(id: "l\($0)", image: nil, label: "loading") }
     }
 
-    // Opt-in interaction trace (off by default; run `PRISM_LOG=1 prism`), matching
-    // prism's other PRISM_* env seams. Now that prism has a genuinely interactive
-    // widget, this surfaces selection/activation to stdout for debugging.
-    private func prismLog(_ msg: String) {
-        if ProcessInfo.processInfo.environment["PRISM_LOG"] != nil {
-            print("[ThemedGrid] \(msg)")
-            fflush(stdout)   // stdout is block-buffered when redirected to a file
-        }
-    }
+    private func prismLog(_ msg: String) { prism.prismLog("ThemedGrid", msg) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -50,6 +50,34 @@ public func menuKeyIntent(keyCode: UInt16, orientation: MenuOrientation = .verti
     }
 }
 
+// MARK: - A menu that owns the keyboard
+
+/// Map a keyDown to its intent in a menu no key gets past (`ThemedMenu.ownsKeyboard`).
+/// The letters are free there, so `j` / ⌃N and `k` / ⌃P move along a `.vertical` level
+/// as ↓ and ↑ do. Tab, which otherwise goes on to the host, means nothing, and neither
+/// does a ⌘-chord on a letter. `characters` is the event's `charactersIgnoringModifiers`.
+public func menuOwnedKeyIntent(keyCode: UInt16, characters: String?,
+                               control: Bool = false, command: Bool = false,
+                               orientation: MenuOrientation = .vertical) -> MenuKeyIntent {
+    let intent = menuKeyIntent(keyCode: keyCode, orientation: orientation)
+    if intent == .dismissTab { return .passThrough }
+    guard intent == .passThrough, orientation == .vertical, !command else { return intent }
+    switch characters?.lowercased() {
+    case "j": return .moveDown
+    case "k": return .moveUp
+    default:  return control ? menuControlIntent(characters) : .passThrough
+    }
+}
+
+/// ⌃N / ⌃P, the Emacs moves.
+private func menuControlIntent(_ characters: String?) -> MenuKeyIntent {
+    switch characters?.lowercased() {
+    case "n": return .moveDown
+    case "p": return .moveUp
+    default:  return .passThrough
+    }
+}
+
 // MARK: - Type to filter
 
 /// What one keyDown means to a menu that filters by typing: it edits the filter
@@ -73,13 +101,7 @@ public func menuFilterKey(keyCode: UInt16, characters: String?,
     }
     guard let characters, characters.count == 1,
           let scalar = characters.unicodeScalars.first?.value else { return .menu(.passThrough) }
-    if control {
-        switch characters.lowercased() {
-        case "n": return .menu(.moveDown)
-        case "p": return .menu(.moveUp)
-        default:  return .menu(.passThrough)
-        }
-    }
+    if control { return .menu(menuControlIntent(characters)) }
     // AppKit reports function keys as characters in U+F700–F8FF.
     let isText = scalar >= 0x20 && scalar != 0x7F && !(0xF700...0xF8FF).contains(scalar)
     return isText && !command ? .insert(characters) : .menu(.passThrough)

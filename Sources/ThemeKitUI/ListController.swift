@@ -7,6 +7,7 @@
 // not concepts. Highlight math delegates to the pure M1 `ListCore`.
 import SwiftUI
 import AppKit
+import Palette
 import PaletteKit
 import ThemeKit          // Badge / TrailingAccessory value types (measurement)
 import ListCore
@@ -80,9 +81,13 @@ public final class ListController<ID: Hashable & Sendable> {
     }
 
     /// AppKit tracking entry point — set the roving highlight from hover (when
-    /// `highlightFollowsHover`) + report the hover edge to the host's guard.
+    /// `highlightFollowsHover`) + report the hover edge to the host's guard. The report
+    /// covers every row; the highlight goes only where the arrows can put it.
     public func setHover(_ id: ID?) {
-        if style.highlightFollowsHover, let id { highlight = id }
+        if style.highlightFollowsHover, let id,
+           items.first(where: { $0.id == id })?.asRow.isSelectable == true {
+            highlight = id
+        }
         onHover(id)
     }
 
@@ -117,7 +122,7 @@ public final class ListController<ID: Hashable & Sendable> {
     func fittingWidth(of items: [ListItem<ID>], maxWidth: CGFloat,
                       palette: ResolvedPalette) -> CGFloat {
         let m = metrics
-        let textXBase = style.reservesLeadingImageColumn ? m.textXOrigin : m.leadingInset
+        let textXBase = m.rowTextX(style)
         var w: CGFloat = 0
         for item in items {
             if case .separator = item.kind { continue }
@@ -127,9 +132,9 @@ public final class ListController<ID: Hashable & Sendable> {
             let indent = CGFloat(max(0, item.indentLevel)) * m.indentStep
             let textX = (isHeader ? m.leadingInset + (row.headerCollapsed != nil ? m.disclosureGutter : 0)
                                   : textXBase) + indent
-            let pFont: NSFont = isHeader
-                ? m.font(row.headerSubtitle != nil ? .sectionTitle : .sectionHeader, in: palette)
-                : m.font(.body, in: palette)
+            let role: TypeRole = !isHeader ? .body
+                : row.headerSubtitle != nil ? .sectionTitle : .sectionHeader
+            let pFont = m.font(role, weight: item.isEmphasized ? .semibold : nil, in: palette)
             let pText = isOneLineHeader ? item.primary.uppercased() : item.primary
             // A 1-line header is drawn with per-char tracking — measure it the same way.
             var textW = isOneLineHeader

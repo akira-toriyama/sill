@@ -21,7 +21,11 @@ enum Prism {
     static func main() {
         let config = PrismConfig.load()
         let app = NSApplication.shared
-        app.setActivationPolicy(.regular)
+        // `PRISM_ACCESSORY=1` runs the bench as a menu-bar app does, without taking the
+        // front: what a popup does while another app is active shows only there (a regular
+        // app's popups go away with it).
+        let isAccessory = ProcessInfo.processInfo.environment["PRISM_ACCESSORY"] != nil
+        app.setActivationPolicy(isAccessory ? .accessory : .regular)
 
         // Window size — default 1120×820 (×uiScale); `PRISM_WINDOW_W` / `PRISM_WINDOW_H`
         // override it (a screenshot seam so a tall capture can frame every card at once,
@@ -45,9 +49,12 @@ enum Prism {
         let visibleH = NSScreen.main?.visibleFrame.height ?? 900
         window.contentMinSize = NSSize(width: 920 * uiScale, height: min(600 * uiScale, visibleH - 40))
 
-        window.makeKeyAndOrderFront(nil)
-
-        app.activate(ignoringOtherApps: true)
+        if isAccessory {
+            window.orderFrontRegardless()
+        } else {
+            window.makeKeyAndOrderFront(nil)
+            app.activate(ignoringOtherApps: true)
+        }
         app.run()
     }
 }
