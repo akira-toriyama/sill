@@ -214,6 +214,14 @@ public final class ThemedTextField: NSView {
         field.lineBreakMode = .byTruncatingTail
         field.cell?.isScrollable = true
         field.alignment = .natural
+        // macOS 26 offers one-time-code AutoFill on every editable field that
+        // names no content type, and its window takes key from the field. AppKit
+        // stays out when the type is any non-empty string. This one is none of
+        // Apple's, because each of those says what the text is and may bring
+        // suggestions of its own. The Info.plist key
+        // `NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac` stops the
+        // window too, but every app would have to carry it.
+        field.contentType = NSTextContentType(rawValue: "sill.text")
         addSubview(field)
 
         let box = FieldDelegate(owner: self)
