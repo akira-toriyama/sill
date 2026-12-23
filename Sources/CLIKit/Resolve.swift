@@ -45,10 +45,13 @@ public extension CLIKit {
         /// A token that is not flag-shaped where a flag belongs, or anything
         /// after a top-level `--help` / `--version` (`domain` is nil there).
         case unexpectedArgument(String, domain: String?)
-        /// A flag typed before any domain (`chord --reload`).
+        /// A flag typed before any domain that at least one domain knows
+        /// (`chord --reload`).
         case flagBeforeDomain(String)
         case unknownDomain(String, suggestion: String?)
-        case unknownFlag(String, domain: String, suggestion: String?)
+        /// A flag `domain` does not know, or, typed before any domain
+        /// (`domain` is nil), one that no domain knows.
+        case unknownFlag(String, domain: String?, suggestion: String?)
         /// `flag` needs `expected` values; argv ended after `got`.
         case missingValue(flag: String, domain: String, expected: Int, got: Int)
         case duplicateFlag(String, domain: String)
@@ -73,12 +76,22 @@ public extension CLIKit {
         default:
             break
         }
-        if isFlagShaped(head) { return .failure(.flagBeforeDomain(head)) }
+        if isFlagShaped(head) {
+            if grammar.domains.contains(where: { $0.arity(of: head) != nil }) {
+                return .failure(.flagBeforeDomain(head))
+            }
+            let known = topLevelFlags + grammar.domains.flatMap(\.flags)
+            return .failure(.unknownFlag(head, domain: nil, suggestion: nearestFlag(head, in: known)))
+        }
         guard let domain = grammar.domain(named: head) else {
             return .failure(.unknownDomain(head, suggestion: nearestWord(head, in: grammar.domains.map(\.name))))
         }
         return resolve(Array(rest), in: domain)
     }
+
+    /// The long flags the top level itself knows: the first candidates of its
+    /// unknown-flag hint.
+    private static let topLevelFlags = ["--help", "--version"]
 
     /// The domain half: tokens left to right, then the verb rules.
     private static func resolve(_ argv: [String], in d: Domain) -> Result<Resolution, UsageError> {
@@ -142,6 +155,12 @@ extension CLIKit.UsageError {
         func see(_ domain: String) -> String { "See `\(tool) \(domain) --help`." }
         func hint(_ s: String?) -> String { s.map { " (did you mean '\($0)'?)" } ?? "" }
         let domainList = "Domains: " + g.domains.map(\.name).joined(separator: " ") + "."
+        /// The commands `flag` could be typed as: with each domain that knows
+        /// it, or with the tool alone when no domain does (`--version`).
+        func commands(_ flag: String) -> String {
+            let homes = g.domains.filter { $0.arity(of: flag) != nil }.map { "`\(tool) \($0.name) \(flag)`" }
+            return homes.isEmpty ? "`\(tool) \(flag)`" : homes.joined(separator: " or ")
+        }
 
         switch self {
         case let .unexpectedArgument(token, domain?):
@@ -150,16 +169,15 @@ extension CLIKit.UsageError {
             return "unexpected argument '\(token)'. \(seeTool)"
 
         case let .flagBeforeDomain(flag):
-            let homes = g.domains.filter { $0.arity(of: flag) != nil }.map { "`\(tool) \($0.name) \(flag)`" }
-            if homes.isEmpty {
-                return "'\(flag)' needs a domain before it: `\(tool) <domain> \(flag)`. \(domainList) \(seeTool)"
-            }
-            return "'\(flag)' needs a domain before it: " + homes.joined(separator: " or ") + ". \(seeTool)"
+            return "'\(flag)' needs a domain before it: \(commands(flag)). \(seeTool)"
 
         case let .unknownDomain(word, suggestion):
             return "unknown domain '\(word)'\(hint(suggestion)). \(domainList) \(seeTool)"
 
-        case let .unknownFlag(flag, domain, suggestion):
+        case let .unknownFlag(flag, nil, suggestion):
+            let hint = suggestion.map { " (did you mean \(commands($0))?)" } ?? ""
+            return "unknown flag '\(flag)'\(hint). \(domainList) \(seeTool)"
+        case let .unknownFlag(flag, domain?, suggestion):
             return "unknown flag '\(flag)' for `\(tool) \(domain)`\(hint(suggestion)). \(see(domain))"
 
         case let .missingValue(flag, domain, expected, got):

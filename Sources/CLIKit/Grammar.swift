@@ -23,9 +23,10 @@ public extension CLIKit {
         public let bare: String
         /// In help order.
         public let domains: [Domain]
-        /// The app's own exit codes, and notes on the floor's. A floor code
-        /// (0, 2, 3) given here keeps the floor's wording and gains this text
-        /// as a second line; any other code is listed with this text.
+        /// The app's own exit codes, and notes on the floor's. A code help
+        /// already lists (0, 2, and 3 when a verb needs the daemon) keeps the
+        /// floor's wording and gains this text as a second line; any other
+        /// code is listed with this text.
         public let exitCodes: [Int32: String]
         /// Prose help prints after EXIT CODES (CONFIG, DOCS, environment …).
         public let footer: String
@@ -50,6 +51,14 @@ public extension CLIKit {
 
         func domain(named name: String) -> Domain? {
             domains.first { $0.name == name }
+        }
+
+        /// Whether any command of the tool needs a running daemon, which is
+        /// when help lists exit 3.
+        var needsDaemon: Bool {
+            domains.contains { d in
+                d.verbs.contains(where: \.needsDaemon) || d.modifiers.contains(where: \.needsDaemon)
+            }
         }
     }
 
@@ -94,22 +103,30 @@ public extension CLIKit {
         public let modifiers: [String]
         /// Modifiers this verb needs. Help prints them on the verb's own line.
         public let requires: [String]
+        /// The verb exits 3 when no daemon runs. Help lists exit 3 because of
+        /// this declaration. The handler makes the check (DaemonKit's
+        /// `requireRunning`, `send` or `showStatus`), because only it knows
+        /// when: after it has judged its values, and not at all for a modifier
+        /// that needs no daemon (chord `daemon --reload --dry-run`).
+        public let needsDaemon: Bool
         public let run: Handler
 
         public init(_ flag: String, _ summary: String,
                     modifiers: [String] = [], requires: [String] = [],
-                    run: @escaping Handler) {
-            self.init(flag, .flag, summary, modifiers: modifiers, requires: requires, run: run)
+                    needsDaemon: Bool = false, run: @escaping Handler) {
+            self.init(flag, .flag, summary, modifiers: modifiers, requires: requires,
+                      needsDaemon: needsDaemon, run: run)
         }
 
         public init(_ flag: String, _ arity: Arity, _ summary: String,
                     modifiers: [String] = [], requires: [String] = [],
-                    run: @escaping Handler) {
+                    needsDaemon: Bool = false, run: @escaping Handler) {
             self.flag = flag
             self.arity = arity
             self.summary = summary
             self.modifiers = modifiers
             self.requires = requires
+            self.needsDaemon = needsDaemon
             self.run = run
         }
 
@@ -127,15 +144,21 @@ public extension CLIKit {
         /// Non-nil makes the modifier standalone: given alone, in place of a
         /// verb, it runs this handler (rule 3).
         public let standalone: Handler?
+        /// `Verb.needsDaemon` for a standalone modifier given alone. Beside a
+        /// verb, the verb's own declaration counts.
+        public let needsDaemon: Bool
 
-        public init(_ flag: String, _ summary: String, standalone: Handler? = nil) {
-            self.init(flag, .flag, summary, standalone: standalone)
+        public init(_ flag: String, _ summary: String,
+                    needsDaemon: Bool = false, standalone: Handler? = nil) {
+            self.init(flag, .flag, summary, needsDaemon: needsDaemon, standalone: standalone)
         }
 
-        public init(_ flag: String, _ arity: Arity, _ summary: String, standalone: Handler? = nil) {
+        public init(_ flag: String, _ arity: Arity, _ summary: String,
+                    needsDaemon: Bool = false, standalone: Handler? = nil) {
             self.flag = flag
             self.arity = arity
             self.summary = summary
+            self.needsDaemon = needsDaemon
             self.standalone = standalone
         }
     }
@@ -193,6 +216,10 @@ extension CLIKit.Grammar {
                 out.append(m.standalone == nil
                     ? "modifier '\(m.flag)' in '\(d.name)' is listed by no verb"
                     : "standalone modifier '\(m.flag)' in '\(d.name)' is listed by no verb — declare it as a verb")
+            }
+            for m in d.modifiers where m.needsDaemon && m.standalone == nil {
+                out.append("modifier '\(m.flag)' in '\(d.name)' needs the daemon but is not standalone "
+                    + "— declare it on the verbs")
             }
         }
 

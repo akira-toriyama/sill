@@ -1,4 +1,4 @@
-// The rules of CLIKit's header, one test (or more) each, on the four app
+// The rules of CLIKit's header, one test (or more) each, on the app
 // grammars of AppGrammars.swift. `resolve` is pure, so every expectation is a
 // value: the Resolution, or the UsageError.
 
@@ -36,13 +36,30 @@ final class ResolveTests: XCTestCase {
     }
 
     /// t-eyts discrepancy 9: wand gave no hint for a flag typed without a
-    /// domain. Every app now does, through the one rule.
+    /// domain. Every app now does, through the one rule: a flag some domain
+    /// knows only lacks its domain.
     func testFlagBeforeDomain() {
         check(Fixture.chord, ["--validate"], .failure(.flagBeforeDomain("--validate")))
         check(Fixture.wand, ["--reload"], .failure(.flagBeforeDomain("--reload")))
         check(Fixture.perch, ["--theme", "dracula"], .failure(.flagBeforeDomain("--theme")))
-        check(Fixture.facet, ["--view", "tree"], .failure(.flagBeforeDomain("--view")))
-        check(Fixture.chord, ["-x"], .failure(.flagBeforeDomain("-x")))
+        check(Fixture.facet, ["--open", "tree"], .failure(.flagBeforeDomain("--open")))
+    }
+
+    /// A flag no domain knows is unknown, not misplaced. The hint is the
+    /// nearest flag of the whole tool, the top level's own two included.
+    func testAFlagNoDomainKnowsIsUnknown() {
+        func unknown(_ g: CLIKit.Grammar, _ argv: [String], _ suggestion: String?, line: UInt = #line) {
+            check(g, argv, .failure(.unknownFlag(argv[0], domain: nil, suggestion: suggestion)), line: line)
+        }
+        unknown(Fixture.halo, ["--foo"], nil)
+        unknown(Fixture.halo, ["--emit-schem"], "--emit-schema")
+        unknown(Fixture.chord, ["--valdate", "--strict"], "--validate")
+        unknown(Fixture.perch, ["--them", "dracula"], "--theme")
+        unknown(Fixture.chord, ["--hlep"], "--help")
+        unknown(Fixture.chord, ["--versoin"], "--version")
+        // A short token never hints a long flag.
+        unknown(Fixture.chord, ["-x"], nil)
+        unknown(Fixture.chord, ["-v"], nil)
     }
 
     func testUnknownDomainHintsTheNearest() {
@@ -233,7 +250,7 @@ final class ResolveTests: XCTestCase {
         check(Fixture.chord, ["config", ""], .failure(.unexpectedArgument("", domain: "config")))
     }
 
-    // MARK: The four tables, exhaustively
+    // MARK: The app tables, exhaustively
 
     /// Every verb of every app resolves, with values for its arity and its
     /// required modifiers; then again with each optional modifier added.

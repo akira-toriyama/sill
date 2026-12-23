@@ -19,7 +19,7 @@ final class GrammarTests: XCTestCase {
         Fixture.verb(flag, "summary", modifiers: modifiers, requires: requires)
     }
 
-    func testTheFourAppTablesAreConsistent() {
+    func testTheAppTablesAreConsistent() {
         for g in Fixture.apps + [HelpTests.demo] {
             XCTAssertEqual(CLIKit.Grammar.problems(tool: g.tool, domains: g.domains, exitCodes: g.exitCodes), [],
                            g.tool)
@@ -66,6 +66,9 @@ final class GrammarTests: XCTestCase {
         XCTAssertEqual(problems([domain(verbs: [verb()],
                                         modifiers: [Fixture.modifier("--m", .takes("V"), "m", standalone: true)])]),
                        ["standalone modifier '--m' in 'd' is listed by no verb — declare it as a verb"])
+        XCTAssertEqual(problems([domain(verbs: [verb(modifiers: ["--m"])],
+                                        modifiers: [CLIKit.Modifier("--m", "m", needsDaemon: true)])]),
+                       ["modifier '--m' in 'd' needs the daemon but is not standalone — declare it on the verbs"])
     }
 
     func testExitCodes() {
