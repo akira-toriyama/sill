@@ -1026,6 +1026,55 @@ final class ThemedMenuTests: XCTestCase {
         m.dismiss(animated: false)
     }
 
+    /// A list's `onSecondaryClick` hears of the click in a monitor of its own, which may run
+    /// before the menu's.
+    func testARightClickElsewhereMovesAnOpenContextMenu() throws {
+        let (m, anchor) = anchoredMenu(layoutItems()) { $0.highlightsCheckedOnOpen = true }
+        let win = try XCTUnwrap(anchor.window)
+        var edges: [Bool] = []
+        m.onOpenChange = { edges.append($0) }
+        func rightClick(_ p: CGPoint) {
+            NSApplication.shared.sendEvent(NSEvent.mouseEvent(
+                with: .rightMouseDown, location: p, modifierFlags: [], timestamp: 0,
+                windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+            pump()
+        }
+        for listFirst in [true, false] {
+            func watch() -> Any? {
+                NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { ev in
+                    MainActor.assumeIsolated { m.present(at: ev.locationInWindow, in: win) }
+                    return ev
+                }
+            }
+            var monitor = listFirst ? watch() : nil
+            m.present(at: CGPoint(x: 10, y: 40), in: win)
+            pump()
+            if !listFirst { monitor = watch() }
+            _ = m._handleKey(keyDown(125))
+            XCTAssertEqual(m.menuProbe.highlightedID, "Float")
+            let before = m.menuProbe.menuFrame
+            edges = []
+            rightClick(CGPoint(x: 60, y: 20))
+            XCTAssertTrue(m.menuProbe.isOpen, "listFirst \(listFirst)")
+            XCTAssertEqual(edges, [false, true])
+            XCTAssertNotEqual(m.menuProbe.menuFrame.origin, before.origin)
+            XCTAssertEqual(m.menuProbe.highlightedID, "Stack", "it opens as a new menu does")
+            monitor.map(NSEvent.removeMonitor)
+            rightClick(CGPoint(x: 10, y: 10))
+            XCTAssertFalse(m.menuProbe.isOpen, "a click that opens nothing still closes it")
+        }
+    }
+
+    /// The pointer lights the rows of a menu whose app is not active.
+    func testTheRowsFollowThePointerInAnyApp() throws {
+        let (m, anchor) = anchoredMenu([.init("A")])
+        m.present(from: anchor)
+        let host = try XCTUnwrap(m._controller.hostView)
+        host.updateTrackingAreas()
+        XCTAssertTrue(host.trackingAreas.contains { $0.owner === host && $0.options.contains([.activeAlways, .mouseMoved]) })
+        m.dismiss(animated: false)
+    }
+
     func testATitleTakesRoomOnlyWhenThereIsOne() {
         let (m, anchor) = anchoredMenu([.init("A"), .init("B")])
         m.present(from: anchor)

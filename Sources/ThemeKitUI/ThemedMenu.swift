@@ -734,8 +734,10 @@ public final class ThemedMenu: NSObject {
     }
 
     /// Open the menu as a context menu at `point` (in `window`'s coordinates —
-    /// e.g. from `event.locationInWindow`), growing down-right from the point.
+    /// e.g. from `event.locationInWindow`), growing down-right from the point. An open
+    /// menu closes and opens there anew.
     public func present(at point: CGPoint, in window: NSWindow) {
+        dismiss(animated: false)
         anchorView = nil
         pointInHost = point
         hostWindow = window
@@ -1154,7 +1156,9 @@ public final class ThemedMenu: NSObject {
     private func armMouseMonitor() {
         guard isOpen, mouseMon == nil else { return }
         mouseMon = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] ev in
-            guard let self else { return ev }
+            // No monitor here means that the menu closed and opened again for this very
+            // click, in a monitor that got it first (`ThemedListView.onSecondaryClick`).
+            guard let self, self.mouseMon != nil else { return ev }
             if !self.clickIsInside(ev) { self.dismiss() }
             return ev                                           // never swallow (a row click must reach the panel)
         }
