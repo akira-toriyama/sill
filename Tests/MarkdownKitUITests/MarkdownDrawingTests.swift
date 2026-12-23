@@ -60,6 +60,49 @@ final class MarkdownDrawingTests: XCTestCase {
         XCTAssertEqual(ink.runs(atY: 0.25), [40...60], "the corners are square")
     }
 
+    // MARK: - The thematic break
+
+    func testAThematicBreakIsOneRuleAcrossTheText() throws {
+        for width: CGFloat in [200, 380, 900] {
+            let page = try Drawing("before\n\n---\n\nafter", style(), width: width).page()
+            let rules = page.runs(atX: width / 2)
+            XCTAssertEqual(rules.map { $0.upperBound - $0.lowerBound }, [1], "\(width)pt wide")
+            XCTAssertEqual(page.runs(atY: try XCTUnwrap(rules.first).lowerBound), [5...width - 5])
+        }
+    }
+
+    func testAThematicBreakStaysInsideTheQuoteOrListAroundIt() throws {
+        let markdown = MarkdownStyle.default
+        let quote = try Drawing("> a\n>\n> ---\n>\n> b", style()).page()
+        let inQuote = try XCTUnwrap(quote.runs(atX: 160).first)
+        XCTAssertEqual(quote.runs(atY: inQuote.lowerBound),
+                       [5...9, 5 + markdown.blockquoteIndent ... 311], "the bar, then the rule")
+
+        let last = try Drawing("> a\n>\n> ---", style()).page()
+        XCTAssertGreaterThan(try XCTUnwrap(last.bottom(atX: 7)),
+                             try XCTUnwrap(last.bottom(atX: 160)), "the bar reaches past the rule")
+
+        for source in ["- a\n\n  ---\n\n  b", "- ***\n- b"] {
+            let list = try Drawing(source, style()).page()
+            let inList = try XCTUnwrap(list.runs(atX: 160).first)
+            XCTAssertEqual(list.runs(atY: inList.lowerBound), [5 + markdown.listIndent ... 315],
+                           source.debugDescription)
+        }
+    }
+
+    /// The rule runs through the middle of a line of text that is not there, 8pt from its
+    /// neighbours. The space before it goes when nothing is above it.
+    func testAThematicBreakTakesTheHeightOfALineOfText() throws {
+        let between = try Drawing("before\n\n---\n\nafter", style())
+        XCTAssertEqual(between.textRect(of: "before").maxY, 20)
+        XCTAssertEqual(try between.page().runs(atX: 160), [35...36])
+        XCTAssertEqual(between.textRect(of: "after").minY, 55)
+
+        let first = try Drawing("---\n\nafter", style())
+        XCTAssertEqual(try first.page().runs(atX: 160), [7...8])
+        XCTAssertEqual(first.textRect(of: "after").minY, 27)
+    }
+
     // MARK: - Boxes in boxes
 
     func testABlockquoteKeepsTheBoxesInsideIt() throws {
@@ -150,16 +193,17 @@ final class MarkdownDrawingTests: XCTestCase {
     }
 }
 
-/// A rendered document in the text stack of `MarkdownTextView`, 320pt wide, and what its
-/// layout manager paints behind the glyphs.
+/// A rendered document in the text stack of `MarkdownTextView`, 320pt wide unless the test
+/// says otherwise, and what its layout manager paints behind the glyphs.
 @MainActor
 private struct Drawing {
     private let storage: NSTextStorage
     private let layoutManager = InlineCodePillLayoutManager()
-    private let container = NSTextContainer(size: NSSize(width: 320, height: 10_000))
+    private let container: NSTextContainer
     private var background: Ink!
 
-    init(_ source: String, _ style: MarkdownRenderer.Style) throws {
+    init(_ source: String, _ style: MarkdownRenderer.Style, width: CGFloat = 320) throws {
+        container = NSTextContainer(size: NSSize(width: width, height: 10_000))
         storage = NSTextStorage(attributedString:
             MarkdownRenderer(style: style, highlighter: nil).render(source))
         storage.addLayoutManager(layoutManager)
@@ -193,10 +237,19 @@ private struct Drawing {
         return layoutManager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil).midY
     }
 
+    /// Everything on the page: the background and the glyphs.
+    func page() throws -> Ink {
+        try ink { layoutManager in
+            let glyphs = NSRange(location: 0, length: layoutManager.numberOfGlyphs)
+            layoutManager.drawBackground(forGlyphRange: glyphs, at: .zero)
+            layoutManager.drawGlyphs(forGlyphRange: glyphs, at: .zero)
+        }
+    }
+
     func ink(_ draw: (NSLayoutManager) -> Void) throws -> Ink {
         let height = ceil(layoutManager.usedRect(for: container).maxY) + 20
         let rep = try XCTUnwrap(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 640, pixelsHigh: Int(height) * 2, bitsPerSample: 8,
+            bitmapDataPlanes: nil, pixelsWide: Int(container.size.width) * 2, pixelsHigh: Int(height) * 2, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
             bytesPerRow: 0, bitsPerPixel: 0))
         let context = try XCTUnwrap(NSGraphicsContext(bitmapImageRep: rep)).cgContext
@@ -221,6 +274,21 @@ private struct Drawing {
                 if painted, start == nil { start = x }
                 if !painted, let first = start {
                     out.append(CGFloat(first) / 2 ... CGFloat(x) / 2)
+                    start = nil
+                }
+            }
+            return out
+        }
+
+        /// The painted stretches of the vertical line at `x`, from the top down.
+        func runs(atX x: CGFloat) -> [ClosedRange<CGFloat>] {
+            var out: [ClosedRange<CGFloat>] = []
+            var start: Int?
+            for y in 0...rep.pixelsHigh {
+                let painted = y < rep.pixelsHigh && isPainted(Int(x * 2), y)
+                if painted, start == nil { start = y }
+                if !painted, let first = start {
+                    out.append(CGFloat(first) / 2 ... CGFloat(y) / 2)
                     start = nil
                 }
             }
