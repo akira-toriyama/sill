@@ -11,7 +11,7 @@
 // `previewPhase × cycleSeconds`, a FIXED instant, so capture timing cannot race
 // the ~167 ms burst. The entrance burst's epoch is exactly 0 (birth), so a
 // sample at 0.12 s sits inside the [0, 5/30 s) burst deterministically; only
-// (c)'s AFTER-birth roll is wall-clock-stamped, and it aims its own sample.
+// (c)'s AFTER-birth roll is wall-clock-stamped, and it searches for its burst.
 //   (a) born with token=1 ⇒ the frame shows the burst: differs from the token=0
 //       twin (the flash's +1.5 width bump guarantees a pixel diff even if the
 //       random blink colour lands near the steady hue);
