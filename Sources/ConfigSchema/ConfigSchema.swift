@@ -9,13 +9,14 @@
 //   • `validate(_:)`     — report what is wrong with the file (Validator.swift)
 //   • `jsonSchema()`     — a Draft-07 schema for the editor, taplo (Emit.swift)
 //
-// so a key cannot be decoded and unknown to the editor, or the reverse. All
-// three read the NESTED tree of `Toml.parse`, never the flat one of `parseFlat`,
+// so a key cannot be decoded and unknown to the editor, or the reverse.
+// The first two read the NESTED tree of `Toml.parse`, never the flat one of `parseFlat`,
 // which has no nested rows and drops a line it cannot read.
 //
 // `decode` and `validate` split the reporting between them, and nothing is said
 // twice: `validate` reports whatever the declaration alone can judge, `decode`
-// returns what only the app's own code (`finish`) could. An app shows both.
+// returns what only the app's own code (`parse:`, `finish`) could. An app shows
+// both.
 //
 // What stays out: a grammar inside a string, a rule that compares two rows, a
 // name reserved by the app. Those belong to `parse:`, to `finish`, or to the app
@@ -108,6 +109,19 @@ public enum ConfigSchema {
             var field = self
             field.shape.required = true
             field.shape.def = nil
+            return field
+        }
+
+        /// What to tell the user about text this key refuses, in place of the list
+        /// of `domain`: the name they probably meant, why a name is gone, what a
+        /// `parse:` accepts. In a list, it is asked about each refused element.
+        /// Answering nil leaves the report as it is.
+        ///
+        ///     .string("theme", \.theme, domain: canonicalThemeNames, default: "nord")
+        ///         .hint { themeNameHint($0) }
+        public func hint(_ hint: @escaping @Sendable (String) -> String?) -> Self {
+            var field = self
+            field.shape.hint = hint
             return field
         }
     }

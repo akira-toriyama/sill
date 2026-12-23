@@ -93,8 +93,8 @@ func load(_ text: String) throws -> (Config, [ValidationError]) {
 `finish` receives a decoded row and answers what the config stores. Use it for what
 one table's declaration cannot say: a rule about a value (`isolate` needs a
 `match`), a conversion of the whole row, a name the app reserves. Answering nil
-drops the entry. `entry.report` tells the user why, and `entry[key]` reads the raw
-value of a key.
+drops the entry. `entry.report` tells the user why, and points at one key with
+`at:`. `entry[key]` reads the raw value of a key.
 
 A rule that compares two rows, such as unique names, runs in the app after the
 decode. Put it in `constraints:` so that a reader of the schema learns about it.
@@ -104,7 +104,7 @@ decode. Put it in `constraints:` so that a reader of the schema learns about it.
 | | reports |
 |---|---|
 | `validate` | everything the declaration can judge: unknown and rejected names, missing keys, broken rules, wrong types, values out of range or outside a domain |
-| `decode` | what `finish` reported, and an entry whose name means the same as another's (`[desktop.01]` beside `[desktop.1]`) |
+| `decode` | a value that a `parse:` or an `apply` refused, what `finish` reported, and an entry whose name means the same as another's (`[desktop.01]` beside `[desktop.1]`) |
 
 The two lists do not overlap, so an app shows both. Three properties hold between
 them:
@@ -126,10 +126,15 @@ them:
   `validate` and marked by the editor
   (`ValidatorTests.testUnknownTopLevelNamesAreReported`).
 
-One refusal has no report: a `parse:` closure that answers nil. The key keeps its
-seed, and if the key is required, or a rule needs it, its row is dropped. Give such a
-key a `domain:` when its values can be listed
-(`FieldBuildersTests.testAParseRefusalKeepsTheSeedAndIsNotReported`).
+A refused value is reported as `'bluish' is not accepted`, or with the list of its
+`domain:`. `Field.hint` puts something more useful in place of the list: what to
+write, or the name the user probably meant. For a key that holds a theme name,
+Palette has the text, retired themes included:
+
+```swift
+.string("theme", \.theme, domain: canonicalThemeNames, default: "nord")
+    .hint { themeNameHint($0) }     // 'drakula' is not accepted: did you mean 'dracula'?
+```
 
 ## Moving an app from v11
 

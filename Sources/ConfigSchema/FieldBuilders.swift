@@ -11,7 +11,8 @@
 //     only the element is dropped.
 //   • Nothing is logged. `Spec.validate` reports the same corrections from the
 //     same field, and an app that logs those errors would say everything twice.
-//     It cannot see a `parse` refusal or a number `V` cannot hold.
+//     It cannot see a `parse` refusal or a number `V` cannot hold: `Spec.decode`
+//     reports those.
 //   • Names match their domain with case and surrounding spaces ignored, and
 //     the domain's own spelling is what gets written. Taplo compares exactly, so
 //     the editor marks a `"Neon"` that works.
@@ -112,8 +113,8 @@ public extension ConfigSchema.Field {
 
     /// Text the app reads with a grammar of its own. `parse` gets the raw text
     /// and answers nil to refuse it. A `domain` only describes the key here;
-    /// `parse` is what decides. Give a refusable key a `domain` when its values
-    /// can be listed, because nothing else reports the refusal.
+    /// `parse` is what decides. A refusal says no more than "not accepted", so tell
+    /// the user what to write with `domain` or `hint(_:)`.
     static func string<V>(
         _ key: String, _ path: WritableKeyPath<Root, V>,
         domain: [String]? = nil, enumDocs: [String?]? = nil,

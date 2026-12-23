@@ -238,6 +238,14 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(classifyThemeName("zzzzzzzzzz"), .unknown(suggestion: nil))
     }
 
+    func testThemeNameHintSaysWhatTheVerdictKnows() {
+        XCTAssertNil(themeNameHint("Dracula"))
+        XCTAssertNil(themeNameHint("zzzzzzzzzz"))
+        XCTAssertEqual(themeNameHint("dracua"), "did you mean 'dracula'?")
+        XCTAssertEqual(themeNameHint("splatoo", extras: ["splatoon"]), "did you mean 'splatoon'?")
+        for tomb in retiredThemeNames { XCTAssertEqual(themeNameHint(tomb.name), tomb.story) }
+    }
+
     func testConcreteRandomThemeNameIsConcretePaint() {
         for _ in 0..<64 {
             let name = concreteRandomThemeName(extras: ["neon"])

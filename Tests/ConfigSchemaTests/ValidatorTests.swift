@@ -120,6 +120,14 @@ final class ValidatorTests: XCTestCase {
         XCTAssertEqual(battery.validate(try Toml.parse("")), [])
     }
 
+    func testANumberBelowTwoBoundsIsReportedOnce() throws {
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
+            .init("", fields: [.schemaOnly("n", .scalar(.number), min: 0.5, above: 0)]),
+        ])
+        XCTAssertEqual(spec.validate(["n": .int(-1)]).map(\.message), ["n: must be > 0 (got -1)"])
+        XCTAssertEqual(spec.validate(["n": .double(0.2)]).map(\.message), ["n: must be ≥ 0.5 (got 0.2)"])
+    }
+
     func testRequiredAtTheTopLevel() throws {
         let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
             .init("", fields: [.schemaOnly("name").required()]),

@@ -12,8 +12,9 @@ public extension ConfigSchema.Spec {
     /// Fill `root` from `Toml.parse`'s tree. A key the file does not hold, or holds
     /// with a value it cannot use, keeps what `root` was seeded with.
     ///
-    /// Returns what `finish` reported and the entries that lost their name to
-    /// another one. Everything else that is wrong with the file is in `validate`.
+    /// Returns what only the app's own code could find: a value that `parse:` or an
+    /// `apply` refused, what `finish` reported, and the entries that lost their name
+    /// to another one. Everything else that is wrong with the file is in `validate`.
     func decode(
         _ tree: [String: Toml.Value], into root: inout Root
     ) -> [ValidationError] {
@@ -40,16 +41,19 @@ extension ConfigSchema {
         /// What the file says, before the decode. This is where a key that needs
         /// more than a `Field` is read.
         public let value: Toml.Value
-        var notes: [String] = []
+        var notes: [(key: String?, text: String)] = []
 
         /// The name the user picked (`"com.apple.Safari"`), or `"[2]"` for a row.
         public var name: String { path.last?.description ?? "" }
 
         public subscript(key: String) -> Toml.Value? { value.asTable?[key] }
 
-        /// Tell the user something about this entry. The path is put in front.
+        /// Tell the user something about this entry, or about one `key` of it. The
+        /// path is put in front.
         /// A refused entry is reported as dropped, a kept one as noted.
-        public mutating func report(_ message: String) { notes.append(message) }
+        public mutating func report(_ message: String, at key: String? = nil) {
+            notes.append((key, message))
+        }
     }
 }
 
@@ -146,7 +150,7 @@ public extension ConfigSchema.Section {
         let shape = OpenShape(keyPattern: keyPattern, entry: .field(field.shape), nonEmpty: nonEmpty)
         return open(header, property, shape, required: required, doc: doc) { value, path, errors in
             var item: Item?
-            guard field.take(value, into: &item), let item else { return nil }
+            guard field.take(value, into: &item, at: path, &errors), let item else { return nil }
             return finished(item, value, at: path, &errors, finish)
         }
     }
@@ -202,7 +206,9 @@ extension ConfigSchema.Table {
         var usable = table
         for field in fields {
             guard let value = table[field.key] else { continue }
-            if !field.take(value, into: &root) { usable[field.key] = nil }
+            if !field.take(value, into: &root, at: path + [.key(field.key)], &errors) {
+                usable[field.key] = nil
+            }
         }
         for section in sections {
             guard let value = table.value(at: section.path) else { continue }
@@ -235,13 +241,25 @@ private func finished<Row, Out>(
 ) -> Out? {
     var entry = ConfigSchema.Entry(path: path, value: value)
     let out = finish(row, &entry)
-    errors += entry.notes.map { ValidationError(path, out == nil ? .dropped : .noted, $0) }
+    errors += entry.notes.map { note in
+        ValidationError(path + (note.key.map { [.key($0)] } ?? []),
+                        out == nil ? .dropped : .noted, note.text)
+    }
     return out
 }
 
 extension ConfigSchema.Field {
-    func take(_ value: Toml.Value, into root: inout Root) -> Bool {
-        !shape.rejected && shape.mismatch(value) == nil && apply(&root, value)
+    /// Answers whether the value was used. Only a refusal that `validate` cannot see
+    /// is added to `errors`.
+    func take(
+        _ value: Toml.Value, into root: inout Root,
+        at path: [Toml.PathSegment], _ errors: inout [ValidationError]
+    ) -> Bool {
+        if !shape.rejected, shape.mismatch(value) == nil, apply(&root, value) { return true }
+        var known: [ValidationError] = []
+        shape.validate(value, at: path, &known)
+        if known.isEmpty { errors.append(shape.refusal(of: value, at: path)) }
+        return false
     }
 }
 

@@ -17,6 +17,9 @@ public struct ValidationError: Sendable, Equatable {
         case typeMismatch(key: String, expected: String)
         case notInEnum(key: String, value: String, allowed: [String])
         case outOfRange(key: String, detail: String)
+        /// The value fits the declaration, but the app's `parse:` or `apply` refused
+        /// it. It was not used.
+        case refused(key: String)
         case anyOfRequired(keys: [String])
         case oneOfRequired(keys: [String], presentCount: Int)
         case forbidsTogether(keys: [String])

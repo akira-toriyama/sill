@@ -9,7 +9,7 @@
 import Foundation
 import Toml
 
-struct FieldShape: Sendable, Equatable {
+struct FieldShape: Sendable {
     var key: String
     var kind: ConfigSchema.Kind
     /// Meaningful for a string only; a list carries its domain in `kind`.
@@ -23,6 +23,7 @@ struct FieldShape: Sendable, Equatable {
     var required = false
     /// Known, and wrong: the schema leaves it out, and `validate` answers with `doc`.
     var rejected = false
+    var hint: (@Sendable (String) -> String?)?
 }
 
 struct TableShape: Sendable {

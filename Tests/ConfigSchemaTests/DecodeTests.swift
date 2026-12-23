@@ -166,7 +166,7 @@ final class DecodeTests: XCTestCase {
 
     func testFinishKeepsConvertsOrDrops() throws {
         let sections: [Section] = [.rows("a", \.rows, seed: Row(), row: table) { row, entry in
-            if entry["old"] != nil { entry.report("`old` is ignored") }
+            if entry["old"] != nil { entry.report("is ignored", at: "old") }
             guard row.size > 1 else {
                 entry.report("too small")
                 return nil
@@ -183,7 +183,7 @@ final class DecodeTests: XCTestCase {
         old = true
         """), into: &root)
         XCTAssertEqual(root.rows, [Row(name: "kept[1]")])
-        XCTAssertEqual(errors.map(\.message), ["a[0]: too small", "a[1]: `old` is ignored"])
+        XCTAssertEqual(errors.map(\.message), ["a[0]: too small", "a[1].old: is ignored"])
         XCTAssertEqual(errors.map(\.rule), [.dropped, .noted])
         XCTAssertEqual(errors.first?.path, [.key("a"), .index(0)])
     }
