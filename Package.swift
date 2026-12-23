@@ -68,8 +68,10 @@ let package = Package(
         // 3.0.0: the line-based strict scanner is retired and `parse` delegates
         // to `parseWithSpans` (swift-toml-edit#19) — a rewrite of the engine
         // BEHIND the same `parse` surface.
+        // 3.0.2: a `[header]` without a key is in the tree, so ConfigSchema can
+        // report an empty `[nope]`.
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.0")),
+                 .upToNextMajor(from: "3.0.2")),
 
         // SwiftDraw (Zlib · zero deps · pure-Swift CoreGraphics SVG renderer,
         // macOS 10.15+) — ThemeKit's SVG rasterizer. The ONLY path that

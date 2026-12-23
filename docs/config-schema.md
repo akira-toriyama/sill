@@ -131,11 +131,6 @@ seed, and if the key is required, or a rule needs it, its row is dropped. Give s
 key a `domain:` when its values can be listed
 (`FieldBuildersTests.testAParseRefusalKeepsTheSeedAndIsNotReported`).
 
-`Toml.parse` leaves a `[header]` with no key under it out of its tree (swift-toml-edit
-3.0.1, measured on 2026-12-22), so neither function sees one. An empty `[nope]`, or an
-empty `[battery]` without its required keys, is an error in the emitted schema only.
-`[[header]]` and `x = {}` are in the tree.
-
 ## Moving an app from v11
 
 `SchemaDescriptor` and its types are gone, not deprecated, and `decode` reads the
