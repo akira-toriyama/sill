@@ -7,7 +7,9 @@
 //   • with `decode`: a value reported as the wrong type is one `decode` did not
 //     use, because both ask `FieldShape.mismatch`, and a name that `decode` accepts
 //     is never reported, because both ask `matchName`. The editor is stricter
-//     there: JSON Schema cannot ignore case, so it still marks `"Neon"`.
+//     there: JSON Schema cannot ignore case, so it still marks `"Neon"`. A report
+//     that says what is used instead says what `decode` does, and is silent where
+//     the app does the reading.
 
 import Foundation
 import Toml
@@ -80,6 +82,11 @@ private extension TableShape {
                 here, .unknownKey(key: name), "unknown \(what) '\(name)'"))
             return
         }
+        let names = open.unquotedNames(value, name)
+        guard names.isEmpty else {
+            errors += names.map { .unquoted($0, at: path) }
+            return
+        }
         guard open.admits(name) else {
             errors.append(ValidationError(
                 here, .unknownKey(key: name),
@@ -90,6 +97,26 @@ private extension TableShape {
         case .table(let shape): shape.validate(value, at: here, &errors)
         case .field(let field): field.validate(value, at: here, &errors)
         }
+    }
+}
+
+private extension OpenShape {
+    /// The names written without the quotes they need, each as its parts: TOML reads
+    /// `[behavior.com.google.Chrome]` as three tables inside `behavior`, and `name` is
+    /// `com`. Empty when `value` can be an entry of its own.
+    func unquotedNames(_ value: Toml.Value, _ name: String) -> [[String]] {
+        // A name with a dot in it was quoted, so what is unknown inside it is a typo.
+        guard case .table(let shape) = entry, shape.open == nil, !name.contains(".")
+        else { return [] }
+        let known = shape.names
+        func names(_ value: Toml.Value, _ parts: [String]) -> [[String]] {
+            guard let table = value.asTable, !table.isEmpty,
+                  table.allSatisfy({ $1.asTable != nil && !known.contains($0) })
+            else { return [parts] }
+            return table.sorted { $0.key < $1.key }.flatMap { names($1, parts + [$0]) }
+        }
+        let found = names(value, [name])
+        return found.allSatisfy { $0.count > 1 && admits($0.joined(separator: ".")) } ? found : []
     }
 }
 
@@ -143,7 +170,7 @@ extension FieldShape {
             return
         }
         if let expected = mismatch(value) {
-            errors.append(.typeMismatch(at: path, expected: expected))
+            errors.append(.typeMismatch(at: path, expected: expected, unused(at: path)))
             return
         }
         switch kind {
@@ -175,9 +202,18 @@ extension FieldShape {
             if let name = element.asString {
                 validate(name: name, in: domain, at: here, &errors)
             } else {
-                errors.append(.typeMismatch(at: here, expected: "string"))
+                errors.append(.typeMismatch(at: here, expected: "string", unused(at: here)))
             }
         }
+    }
+
+    /// How a report ends when `decode` acts as if the value at `path` were not there.
+    /// A required key and an Optional property have no default, and nor does one
+    /// element of a list.
+    private func unused(at path: [Toml.PathSegment]) -> String {
+        if isReadByApp { return "" }
+        if case .key? = path.last, def != nil { return ", so the default is used" }
+        return ", so it is ignored"
     }
 
     private func validate(
@@ -203,17 +239,18 @@ extension FieldShape {
     private func validate(
         number: Double, at path: [Toml.PathSegment], _ errors: inout [ValidationError]
     ) {
-        func report(_ bound: String, _ limit: Double) {
+        func report(_ bound: String, _ limit: Double, _ used: String) {
             let detail = "must be \(bound) \(trim(limit)) (got \(trim(number)))"
             errors.append(ValidationError(
-                path, .outOfRange(key: path.lastKey, detail: detail), detail))
+                path, .outOfRange(key: path.lastKey, detail: detail),
+                detail + (clamps ? used : "")))
         }
         if let above, number <= above {
-            report(">", above)
+            report(">", above, unused(at: path))
         } else if let min, number < min {
-            report("≥", min)
+            report("≥", min, ", so \(trim(min)) is used")
         }
-        if let max, number > max { report("≤", max) }
+        if let max, number > max { report("≤", max, ", so \(trim(max)) is used") }
     }
 
     /// `20`, not `20.0`. `exactly` because the number is the user's: `Int(1e300)`
@@ -251,8 +288,25 @@ extension ConfigSchema.CrossFieldRule {
 }
 
 private extension ValidationError {
-    static func typeMismatch(at path: [Toml.PathSegment], expected: String) -> Self {
-        Self(path, .typeMismatch(key: path.lastKey, expected: expected), "expected \(expected)")
+    static func typeMismatch(
+        at path: [Toml.PathSegment], expected: String, _ used: String = ""
+    ) -> Self {
+        Self(path, .typeMismatch(key: path.lastKey, expected: expected),
+             "expected \(expected)\(used)")
+    }
+
+    /// The table `parts` stands for one entry of the open map at `path`.
+    static func unquoted(_ parts: [String], at path: [Toml.PathSegment]) -> Self {
+        let path = path + parts.map { .key($0) }
+        let above = path.dropLast(parts.count).compactMap { segment -> String? in
+            guard case .key(let key) = segment else { return nil }
+            let isBare = key.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+            return isBare ? key : Toml.encode(.string(key))
+        }
+        let name = Toml.encode(.string(parts.joined(separator: ".")))
+        return Self(path, .unknownKey(key: path.lastKey),
+                    "unknown table '\(path.lastKey)'. Quote a name that has dots: "
+                        + "`[\((above + [name]).joined(separator: "."))]`")
     }
 }
 

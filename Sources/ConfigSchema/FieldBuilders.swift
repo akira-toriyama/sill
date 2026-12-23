@@ -56,7 +56,7 @@ public extension ConfigSchema.Field {
     ) -> Self {
         .init(key: key, kind: .scalar(.integer),
               apply: assign(path) { readInt($0, lo, hi) },
-              def: .int(def), min: lo.map(Double.init), max: hi.map(Double.init), doc: doc)
+              def: .int(def), min: lo.map(Double.init), max: hi.map(Double.init), doc: doc).clamping()
     }
 
     static func int<V: Numeric>(
@@ -65,7 +65,7 @@ public extension ConfigSchema.Field {
     ) -> Self {
         .init(key: key, kind: .scalar(.integer),
               apply: assignOptional(path) { readInt($0, lo, hi) },
-              min: lo.map(Double.init), max: hi.map(Double.init), doc: doc)
+              min: lo.map(Double.init), max: hi.map(Double.init), doc: doc).clamping()
     }
 
     /// A number, whole or fractional in the file (`width = 2` and `width = 1.5`).
@@ -78,7 +78,7 @@ public extension ConfigSchema.Field {
     ) -> Self {
         .init(key: key, kind: .scalar(.number),
               apply: assign(path) { readNumber($0, lo, hi, above) },
-              def: .number(def), min: lo, max: hi, above: above, doc: doc)
+              def: .number(def), min: lo, max: hi, above: above, doc: doc).clamping()
     }
 
     static func number<V: BinaryFloatingPoint>(
@@ -88,7 +88,7 @@ public extension ConfigSchema.Field {
     ) -> Self {
         .init(key: key, kind: .scalar(.number),
               apply: assignOptional(path) { readNumber($0, lo, hi, above) },
-              min: lo, max: hi, above: above, doc: doc)
+              min: lo, max: hi, above: above, doc: doc).clamping()
     }
 
     /// Text, written verbatim, or one of `domain`'s names when there is one.
@@ -214,9 +214,11 @@ public extension ConfigSchema.Field {
         min lo: Double? = nil, max hi: Double? = nil, above: Double? = nil,
         default def: ConfigSchema.DefaultValue? = nil, doc: String? = nil
     ) -> Self {
-        .init(key: key, kind: kind, apply: { _, _ in true },
-              domain: domain, enumDocs: enumDocs, def: def,
-              min: lo, max: hi, above: above, doc: doc)
+        var field = Self(key: key, kind: kind, apply: { _, _ in true },
+                         domain: domain, enumDocs: enumDocs, def: def,
+                         min: lo, max: hi, above: above, doc: doc)
+        field.shape.isReadByApp = true
+        return field
     }
 
     /// A key, a table or rows that no longer work, or never did: `validate` answers
@@ -232,6 +234,12 @@ public extension ConfigSchema.Field {
 // MARK: - Reading
 
 private extension ConfigSchema.Field {
+    func clamping() -> Self {
+        var field = self
+        field.shape.clamps = true
+        return field
+    }
+
     static func assign<V>(
         _ path: WritableKeyPath<Root, V>, _ read: @escaping (Toml.Value) -> V?
     ) -> (inout Root, Toml.Value) -> Bool {

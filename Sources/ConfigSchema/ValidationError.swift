@@ -28,6 +28,10 @@ public struct ValidationError: Sendable, Equatable {
         case empty(key: String)
         /// The app's `finish` refused the entry, or another one took its name. It
         /// is not in the decoded config.
+        ///
+        /// Also a name the file defines twice, which only `ConfigFile` finds. The
+        /// report is at the later place, and what is written there is used: a value
+        /// in place of the earlier one, a table together with it.
         case dropped
         /// The app's `finish` kept the entry and has something to say about it.
         case noted
@@ -51,11 +55,11 @@ public struct ValidationError: Sendable, Equatable {
     }
 
     /// One line for the user, opening with `pathString`:
-    /// `options.scale: must be ≤ 1 (got 3)`.
+    /// `options.scale: must be ≤ 1 (got 3), so 1 is used`.
     public var message: String { path.isEmpty ? text : "\(pathString): \(text)" }
 
     /// `message` with the place in `file`, when it is known:
-    /// `options.scale (config.toml:7:9): must be ≤ 1 (got 3)`.
+    /// `options.scale (config.toml:7:9): must be ≤ 1 (got 3), so 1 is used`.
     public func message(in file: String) -> String {
         span.map { "\(pathString) (\($0.place(in: file))): \(text)" } ?? message
     }
@@ -92,11 +96,6 @@ extension Toml.SpannedTree {
         default: false
         }
         if let span = span(at: error.path, ofKey: isAboutTheName) { return span }
-        // `[a.b]` or `a.b = 1` alone makes a table `a` that no line opens, and
-        // `[[a]]` makes a list of them: the first line inside is where it starts.
-        let inside = entrySpans.filter { $0.key.starts(with: error.path) }.map(\.value.key)
-            + headerSpans.filter { $0.key.starts(with: error.path) }.map(\.value)
-        if let first = inside.min(by: { $0.isBefore($1) }) { return first }
         // An element of a list, or a key of an inline table: the assignment that
         // holds it.
         for length in (1..<error.path.count).reversed() {
@@ -106,9 +105,20 @@ extension Toml.SpannedTree {
         return nil
     }
 
-    /// `k = 5` and a later `[k]` both leave a span. The tree holds the later one.
+    /// A name defined twice leaves a span for each place. The tree holds what the
+    /// later one says: `k = 5` is gone after `[k]` or `[k.x]`, and `k.x = 1` after
+    /// `k = 5`.
     private func span(at path: [Toml.PathSegment], ofKey: Bool) -> Toml.SourceSpan? {
-        let entry = entrySpans[path].map { ofKey ? $0.key : $0.value }
-        return [entry, headerSpans[path]].compactMap { $0 }.max { $0.isBefore($1) }
+        let entry = entrySpans[path]
+        func isLeft(_ span: Toml.SourceSpan) -> Bool { entry?.key.isBefore(span) ?? true }
+        // `[a.b]` or `a.b = 1` alone makes a table `a` that no line opens, and
+        // `[[a]]` makes a list of them: the first line inside is where it starts.
+        let inside = entrySpans.filter { $0.key.starts(with: path) }.map(\.value.key)
+            + headerSpans.filter { $0.key.starts(with: path) }.map(\.value)
+        let opened = headerSpans[path].flatMap { isLeft($0) ? $0 : nil }
+            ?? inside.filter(isLeft).min { $0.isBefore($1) }
+        guard let own = opened ?? entry.map({ ofKey ? $0.key : $0.value }) else { return nil }
+        let above = path.indices.dropFirst().compactMap { entrySpans[Array(path[..<$0])]?.value }
+        return above.first { own.isBefore($0) } ?? own
     }
 }

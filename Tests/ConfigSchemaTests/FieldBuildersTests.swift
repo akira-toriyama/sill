@@ -245,12 +245,54 @@ final class FieldBuildersTests: XCTestCase {
         try check("id = 300", decode: "id: 300 is not accepted")
         try check("width = 1e300", decode: "width: 1e+300 is not accepted")
         try check("tags = { a = \"bluish\" }", decode: "tags.a: 'bluish' is not accepted")
-        try check("color = 3", validate: "color: expected string")
+        try check("color = 3", validate: "color: expected string, so the default is used")
         try check("font = \"serif\"", validate: "font: 'serif' not in [mono]")
 
         var root = Root()
         let refused = spec.decode(["id": .int(300)], into: &root)
         XCTAssertEqual(refused.map(\.rule), [.refused(key: "id")])
+    }
+
+    /// The report names the value `decode` used, whatever the key is declared as.
+    func testTheReportSaysWhatIsUsed() throws {
+        struct Root: Equatable {
+            var plain = 7.0, optional: Double?, id = 7, count: Int?, name = "seed", names = ["seed"]
+        }
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [.init("", fields: [
+            .number("plain", \.plain, min: 0.5, max: 9, above: 0, default: 7),
+            .number("optional", \.optional, min: -1, max: 9),
+            .int("id", \.id, min: 0, max: 9, default: 7),
+            .int("count", \.count, min: 1),
+            .string("name", \.name, default: "seed"),
+            .strings("names", \.names, default: ["seed"]),
+            .schemaOnly("own", .scalar(.integer), min: 0, default: .int(1)),
+            .init(key: "custom", kind: .scalar(.integer), apply: { _, _ in true }, def: .int(1), min: 0),
+        ])])
+        func check(_ toml: String, _ report: String, line: UInt = #line, _ change: (inout Root) -> Void = { _ in }) throws {
+            let tree = try Toml.parse(toml)
+            var root = Root(), want = Root()
+            change(&want)
+            XCTAssertEqual(spec.decode(tree, into: &root), [], line: line)
+            XCTAssertEqual(root, want, line: line)
+            XCTAssertEqual(spec.validate(tree).map(\.message), [report], line: line)
+        }
+        try check("id = -5", "id: must be ≥ 0 (got -5), so 0 is used") { $0.id = 0 }
+        try check("id = 10", "id: must be ≤ 9 (got 10), so 9 is used") { $0.id = 9 }
+        try check("count = 0", "count: must be ≥ 1 (got 0), so 1 is used") { $0.count = 1 }
+        try check("plain = 0.2", "plain: must be ≥ 0.5 (got 0.2), so 0.5 is used") { $0.plain = 0.5 }
+        try check("plain = inf", "plain: must be ≤ 9 (got inf), so 9 is used") { $0.plain = 9 }
+        try check("optional = -2", "optional: must be ≥ -1 (got -2), so -1 is used") { $0.optional = -1 }
+        try check("plain = 0", "plain: must be > 0 (got 0), so the default is used")
+        try check("plain = nan", "plain: expected finite number, so the default is used")
+        try check("id = \"a\"", "id: expected integer, so the default is used")
+        try check("names = \"a\"", "names: expected array of strings, so the default is used")
+        try check("count = \"a\"", "count: expected integer, so it is ignored")
+        try check("names = [\"a\", 1]", "names[1]: expected string, so it is ignored") { $0.names = ["a"] }
+        // Whoever reads the key decides, and the report does not guess.
+        try check("own = -1", "own: must be ≥ 0 (got -1)")
+        try check("own = \"a\"", "own: expected integer")
+        try check("custom = -1", "custom: must be ≥ 0 (got -1)")
+        try check("custom = \"a\"", "custom: expected integer, so the default is used")
     }
 
     func testAHintReplacesTheListOfNames() throws {
