@@ -6,7 +6,8 @@
 //   * a row's `DragGesture` keeps firing after the row has left the list, and
 //     its closures still see the list as it was, so clearing the lift once is
 //     not enough: the next move starts it again
-//     (macOS 27.0 ends the gesture instead: no more moves, and no release);
+//     (macOS 27.0 ends the gesture instead, also when SwiftUI only rebuilds
+//     the row: no more moves, and no release);
 //   * a mouse-up that never arrives leaves the lift behind, and the next drag
 //     that SwiftUI reports belongs to another row.
 //
@@ -49,6 +50,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
             var style = ThemedListStyle()
             style.draggable = true
             style.dragMode = .dropOnto
+            style.showsScrollIndicators = false       // they fade on a clock, and `picture` compares pixels
             return ThemedListView<String>(
                 items: model.items, highlight: $model.highlight, style: style, palette: pal,
                 onDrop: { model.drops.append(Drop(source: $0.sourceID, members: $0.memberIDs, target: $1)) },
@@ -107,6 +109,15 @@ final class ThemedListDragLivenessTests: XCTestCase {
         func release(over id: String) throws { mouse(.leftMouseUp, try middle(of: id)) }
         func drag(_ from: String, onto to: String) throws {
             try press(from); try drag(to: to); try release(over: to)
+        }
+
+        /// What the list draws right now.
+        func picture() throws -> Data {
+            settle()
+            let view = try XCTUnwrap(window.contentView)
+            let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         }
 
         func focus() {
@@ -177,15 +188,66 @@ final class ThemedListDragLivenessTests: XCTestCase {
 
     // MARK: the target
 
-    func testARebuiltRowResolvesAgainstTheRowsOnScreen() throws {
+    func testASectionAddedAboveKeepsTheDrag() throws {
         let b = bench()
         try b.press("A1"); try b.drag(to: "A2")
-        b.model.items = section("Z", 2) + b.model.items   // rebuilds every row: sections are keyed by position
+        b.model.items = section("Z", 2) + b.model.items
         b.settle()
         try b.drag(to: "Z1"); try b.release(over: "Z1")
-        let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("A1", onto: "Z1")] }
+        XCTAssertEqual(b.model.drops, [drop("A1", onto: "Z1")],
+                       "the new section rebuilt the rows below it, or the drop resolved against the old rows")
+    }
+
+    /// Section A with B1 in it, and a row that was not there before.
+    private var b1InSectionA: [ListItem<String>] {
+        var items = section("A", 3)
+        items.append(ListItem<String>(id: "B1", primary: "B1"))
+        items.append(ListItem<String>(id: "N", primary: "N"))
+        return items + section("B", 3).filter { $0.id != "B1" }
+    }
+
+    func testARowThatChangedSectionResolvesAgainstTheRowsOnScreen() throws {
+        let b = bench()
+        try b.press("B1"); try b.drag(to: "B2")
+        b.model.items = b1InSectionA                      // SwiftUI rebuilds B1 in its new section
+        b.settle()
+        try b.drag(to: "N"); try b.release(over: "N")
+        let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("B1", onto: "N")] }
         XCTAssertEqual(b.model.drops, expected,
-                       "Z1 is under the pointer, but the lifted row still resolved against the old rows")
+                       "N is under the pointer, but the lifted row still resolved against the old rows")
+    }
+
+    // MARK: a gesture that stops without an end
+
+    /// Hold `row`, change the list, and let go. Whatever became of the gesture,
+    /// the list must then draw what it draws when nothing was ever lifted. The
+    /// pointer moves once more before the release: a lift is drawn where the
+    /// pointer last was, and after a scroll that place is out of the picture.
+    private func assertNothingStaysLifted(_ items: [ListItem<String>], hold row: String, over: String,
+                                          then change: (Model) -> Void, releaseOver target: String,
+                                          line: UInt = #line) throws {
+        func open() -> Bench {
+            let b = Bench(items)
+            addTeardownBlock { @MainActor in b.close() }
+            return b
+        }
+        let held = open(), untouched = open()
+        try held.press(row); try held.drag(to: over)
+        XCTAssertNotEqual(try held.picture(), try untouched.picture(), "a lift must show, or this proves nothing", line: line)
+        change(held.model); change(untouched.model)
+        held.settle(); untouched.settle()
+        try held.drag(to: target); try held.release(over: target)
+        XCTAssertEqual(try held.picture(), try untouched.picture(), "\(row) still looks lifted", line: line)
+    }
+
+    func testNothingStaysLiftedWhenTheRowChangedSection() throws {
+        try assertNothingStaysLifted(section("A", 3) + section("B", 3), hold: "B1", over: "B2",
+                                     then: { $0.items = self.b1InSectionA }, releaseOver: "A0")
+    }
+
+    func testNothingStaysLiftedWhenTheRowScrolledAway() throws {
+        try assertNothingStaysLifted(section("A", 3) + section("B", 60), hold: "A1", over: "A2",
+                                     then: { $0.highlight = "B50" }, releaseOver: "B50")
     }
 
     func testAReleaseDoesNotCommitATargetThatLeftTheList() throws {

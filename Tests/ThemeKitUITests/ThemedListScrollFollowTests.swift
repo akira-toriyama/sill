@@ -116,12 +116,8 @@ final class ThemedListScrollFollowTests: XCTestCase {
         // facet's tree is ALL section headers (a workspace list with no
         // windows yet). A Section header is not a ForEach child — it renders
         // as the Section's pinned header content — so it is only resolvable
-        // by `scrollTo(id:)` through its explicit `.id`. Losing that `.id`
-        // is invisible to the Int-keyed cases above: an Int id collides with
-        // the outer section ForEach's `\.offset` identity and follows BY
-        // ACCIDENT (measured 2026-08-10 — the live facet tree, String-like
-        // enum ids, never scrolled while every Int probe passed). Hence
-        // String ids here.
+        // by `scrollTo(id:)` through its explicit `.id` (measured 2026-08-10:
+        // without it the live facet tree never scrolled).
         final class StrSink { var last: [String: CGRect] = [:] }
         let sink = StrSink()
         let headers: [ListItem<String>] = (0..<30).map {
@@ -157,6 +153,25 @@ final class ThemedListScrollFollowTests: XCTestCase {
                       "moving the cursor to a section header must scroll it into "
                       + "view — headers without scroll-target identity are the "
                       + "hole the live facet tree shipped into")
+    }
+
+    func testARowIdNeverFindsASection() {
+        // With sections keyed by position, `scrollTo(id: 1)` in an Int-keyed list
+        // went to the header of the second section.
+        let sink = Sink()
+        var items: [ListItem<Int>] = []
+        for section in 1...6 {
+            items.append(ListItem<Int>(id: 1000 + section, primary: "section", kind: .sectionHeader()))
+            for row in 0..<10 { items.append(ListItem<Int>(id: 100 * section + row, primary: "row")) }
+        }
+        items[items.count - 5] = ListItem<Int>(id: 1, primary: "row 1")
+        func list(highlight: Int?) -> ThemedListView<Int> {
+            ThemedListView<Int>(items: items, highlight: .constant(highlight), palette: pal,
+                                onRowRects: { sink.last = $0 })
+        }
+        let r = visibleRows(first: list(highlight: nil), second: list(highlight: 1), sink: sink)
+        XCTAssertFalse(r.before.contains(1), "row 1 starts far below the fold")
+        XCTAssertTrue(r.after.contains(1), "the cursor is on row 1, in the last section")
     }
 
     // MARK: - a pinned capture stays put
