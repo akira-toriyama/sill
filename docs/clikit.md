@@ -211,9 +211,9 @@ verb posts to the daemon, and each handler's own output. Talking to the daemon
 (liveness, posting a command, reading its status file) is `DaemonKit`'s
 ([daemon-link.md](daemon-link.md)).
 
-## Moving an app to v11
+## Moving an app to v12
 
-v11 lists exit 3 from a declaration, and gives a flag that no domain knows its own
+v12 lists exit 3 from a declaration, and gives a flag that no domain knows its own
 error.
 
 1. Add `needsDaemon: true` to each command that exits 3 when no daemon runs.
