@@ -9,7 +9,7 @@ What each type and builder promises is written once, in the comments of
 [`Sources/ConfigSchema/`](../Sources/ConfigSchema): `ConfigSchema.swift` for the
 types, `FieldBuilders.swift` for the keys, `Decode.swift` for rows and maps. This
 page is the guide: how to declare a file, who reports what, and how to move an app
-from the v10 API.
+from the v11 API.
 
 ## Declaring a file
 
@@ -136,7 +136,7 @@ key a `domain:` when its values can be listed
 empty `[battery]` without its required keys, is an error in the emitted schema only.
 `[[header]]` and `x = {}` are in the tree.
 
-## Moving an app from v10
+## Moving an app from v11
 
 `SchemaDescriptor` and its types are gone, not deprecated, and `decode` reads the
 nested tree. Move each app in one pull request.
@@ -153,7 +153,7 @@ nested tree. Move each app in one pull request.
    and keys are reported, and a value of the wrong type that the app used to accept
    is ignored.
 
-| v10 | v11 |
+| v11 | v12 |
 |---|---|
 | `decode(Toml.parseFlat(text).tables, into:)` | `decode(try Toml.parse(text), into:)`, which returns `[ValidationError]` |
 | `Section(h, kind: .arrayOfTables, fields:)` | `.rows(h, …, row:)` |
@@ -187,5 +187,5 @@ Per app:
 - **facet** — `[[exclude]]`, `[[rule]]` and `[desktop.N]` with its `section` rows
   decode through `.rows` and `.tables`. `ConfigSchemaDriftTests` reads a row's
   fields through `Section.fields`, which is empty for rows.
-- **halo** — no rows. `color-cycle-ms = 2500.5` is reported and ignored; v10
+- **halo** — no rows. `color-cycle-ms = 2500.5` is reported and ignored; v11
   reported it and used it.
