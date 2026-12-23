@@ -44,6 +44,15 @@ public struct ListPreview<ID: Hashable & Sendable> {
     /// one chrome layer a static bench shot could never show (t-avbj).
     public var focusRing: Bool = false
 
+    /// Freeze the hovered row's `ListItem.iconEffect` on this frame of its play.
+    public var iconEffect: FrozenFrame?
+
+    /// A copy whose hovered row holds its icon effect on `frame` (same
+    /// API-differ-safe method shape as `hovering`).
+    public func holdingIconEffect(at frame: FrozenFrame) -> ListPreview {
+        var c = self; c.iconEffect = frame; return c
+    }
+
     /// A copy with the pointer parked on `id`. `hovered` arrives as a method
     /// rather than another initialiser parameter on purpose: the API differ reads
     /// any change to this label list as the old initialiser being REMOVED, which
@@ -253,7 +262,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @State private var indicatorShown = false
     @State private var indicatorFade: Task<Void, Never>?
 
-    private var metrics: ListMetrics { .forDensity(style.density) }
+    private var metrics: ListMetrics { style.metrics }
     private var visible: [ListItem<ID>] { ListItem.visibleRows(items, collapsed: collapsed) }
     private var effectiveSelection: Set<ID> { preview?.selection ?? selection }
     private var effectiveHighlight: ID? { preview?.highlight ?? highlight }
@@ -342,7 +351,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                       dividerInset: dividers[item.id],
                       isCollapsed: headerIsCollapsed(item),
                       dimmed: dimmedIDs.contains(item.id),
-                      drop: rowDrop(item.id, band: band))
+                      drop: rowDrop(item.id, band: band),
+                      frozenIconEffect: preview?.hovered == item.id ? preview?.iconEffect : nil)
             .reportRowGeom(item.id)
             .reportRowRect(item.id)
             .contentShape(Rectangle())
@@ -858,9 +868,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
             if hidden > 0 {
                 Text("+\(hidden)")
-                    .font(Font(palette.uiFont(.badge) as CTFont))
+                    .font(Font(metrics.font(.badge, in: palette) as CTFont))
                     .foregroundColor(Color(nsColor: palette.onPrimary(1)))
-                    .padding(.horizontal, 7).frame(height: 16)
+                    .padding(.horizontal, 7).frame(height: 16 * metrics.scale)
                     .background(Capsule().fill(Color(nsColor: palette.primary)))
                     .padding(.horizontal, metrics.leadingInset).padding(.bottom, 6)
             }

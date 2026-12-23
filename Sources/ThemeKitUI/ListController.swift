@@ -91,8 +91,7 @@ public final class ListController<ID: Hashable & Sendable> {
     // opens, before SwiftUI reports `rowRects`. `contentHeight` is pure (metric
     // constants); `fittingWidth` needs `NSFont` so both live here, not in `ListCore`.
 
-    private var metrics: ListMetrics { .forDensity(style.density) }
-    private static var headerKern: CGFloat { 0.5 }          // matches ThemedListRow's `.tracking(0.5)`
+    private var metrics: ListMetrics { style.metrics }
 
     /// Total content height — the sum of every row's height. An empty list keeps one
     /// synthetic row (matching the AppKit widget). The host adds its own border / vpad.
@@ -129,20 +128,20 @@ public final class ListController<ID: Hashable & Sendable> {
             let textX = (isHeader ? m.leadingInset + (row.headerCollapsed != nil ? m.disclosureGutter : 0)
                                   : textXBase) + indent
             let pFont: NSFont = isHeader
-                ? (row.headerSubtitle != nil ? palette.uiFont(.sectionTitle) : palette.uiFont(.sectionHeader))
-                : palette.uiFont(.body)
+                ? m.font(row.headerSubtitle != nil ? .sectionTitle : .sectionHeader, in: palette)
+                : m.font(.body, in: palette)
             let pText = isOneLineHeader ? item.primary.uppercased() : item.primary
             // A 1-line header is drawn with per-char tracking — measure it the same way.
             var textW = isOneLineHeader
-                ? ceil((pText as NSString).size(withAttributes: [.font: pFont, .kern: Self.headerKern]).width)
+                ? ceil((pText as NSString).size(withAttributes: [.font: pFont, .kern: m.headerTracking]).width)
                 : measure(pText, font: pFont)
             if let secondary = item.secondary {
-                let sFont = item.secondaryMono ? NSFont.monospacedSystemFont(ofSize: 11, weight: .medium)
-                                               : palette.uiFont(.secondaryBody)
+                let sFont = item.secondaryMono ? NSFont.monospacedSystemFont(ofSize: m.monoSecondaryPt, weight: .medium)
+                                               : m.font(.secondaryBody, in: palette)
                 textW = max(textW, measure(secondary, font: sFont))
             }
             if let sub = row.headerSubtitle {
-                textW = max(textW, measure(sub, font: palette.uiFont(.caption)))
+                textW = max(textW, measure(sub, font: m.font(.caption, in: palette)))
             }
             let trailing = isHeader ? 0 : trailingClusterWidth(item, palette: palette, m: m)
             // The row keeps `budgetMargin` after its title even with nothing trailing.
@@ -178,7 +177,7 @@ public final class ListController<ID: Hashable & Sendable> {
         switch a {
         case .none:            return 0
         case .chevron:         return m.chevronPt
-        case let .shortcut(s): return ceil((s as NSString).size(withAttributes: [.font: palette.uiFont(.shortcut)]).width) + m.shortcutHPad * 2
+        case let .shortcut(s): return ceil((s as NSString).size(withAttributes: [.font: m.font(.shortcut, in: palette)]).width) + m.shortcutHPad * 2
         case let .custom(img): return img.size.height > 0 ? m.badgeHeight * (img.size.width / img.size.height) : m.badgeHeight
         }
     }
@@ -187,7 +186,7 @@ public final class ListController<ID: Hashable & Sendable> {
         // Same `badgeMaxText` cap the drawn label truncates at (ThemedListRow's
         // badgeView) — a measurer that ignored it would hand the text budget a
         // width the pill never occupies.
-        let text = ceil((b.text as NSString).size(withAttributes: [.font: palette.uiFont(.badge)]).width)
+        let text = ceil((b.text as NSString).size(withAttributes: [.font: m.font(.badge, in: palette)]).width)
         var w = min(text, m.badgeMaxText) + m.badgeHPad * 2
         if b.symbol != nil { w += m.badgeSymbolPt + 3 }
         return w

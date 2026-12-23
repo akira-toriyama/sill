@@ -55,6 +55,15 @@ public struct LinePetsView: View {
     public var lapSeconds: CGFloat?
     /// nil = live; non-nil = hold that frame. A fraction is a share of one lap.
     public var frozen: FrozenFrame?
+    /// Points along the track from one pet to the next; nil = 24 × `scale`, about
+    /// two ghosts. A var, not an `init` label: the API differ reads a changed label
+    /// list as the old initialiser being removed.
+    public var chaseGap: CGFloat?
+    /// The most frames drawn in a second, below what most screens show: each frame
+    /// costs CPU for as long as the pets walk (docs/window-shell.md has the figures).
+    /// Raise it for pets that walk fast: at 160 pt/s a 30th of a second is a step
+    /// of 5 pt.
+    public var maxFramesPerSecond: Double = 30
 
     /// Pets walking at a fixed `speed` in points per second.
     public init(pets: [LinePet] = [.chomp, .ghost], inset: CGFloat = 18,
@@ -95,7 +104,7 @@ public struct LinePetsView: View {
     }
 
     public var body: some View {
-        StillableCanvas(frozen: frozen, run: lapTime(in:)) { ctx, size, now in
+        StillableCanvas(frozen: frozen, maxFramesPerSecond: maxFramesPerSecond, run: lapTime(in:)) { ctx, size, now in
             paint(into: &ctx, size: size, now: now)
         }
     }
@@ -113,7 +122,7 @@ public struct LinePetsView: View {
         guard speed > 0 else { return }
         let perim = 2 * (track.width + track.height)
         let leader = CGFloat(now).truncatingRemainder(dividingBy: perim / speed) * speed
-        let chaseGap: CGFloat = 24 * scale   // ~2× ghost width
+        let chaseGap = self.chaseGap ?? 24 * scale
 
         for (i, pet) in pets.enumerated() {
             var pos = leader - CGFloat(i) * chaseGap

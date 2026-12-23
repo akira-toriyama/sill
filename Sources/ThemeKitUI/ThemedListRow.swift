@@ -26,8 +26,17 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     var isCollapsed: Bool = false      // collapsible-header caret state (binding- or Kind-driven)
     var dimmed: Bool = false           // lifted drag source / chunk member (M2c)
     var drop: RowDrop? = nil           // drop affordance this row draws (M2c)
+    var frozenIconEffect: FrozenFrame? = nil   // a preview's still of `item.iconEffect`
 
     private var rowSurface: NSColor? { style.surfaceColor ?? palette.background }
+    /// The list's palette with `item.accent` in the place of `primary`, and of the
+    /// `selection` wash at the theme's strength. The drop affordances read `palette`:
+    /// they mark a place in the LIST, and a band runs across rows.
+    private var rowPalette: ResolvedPalette {
+        guard let accent = item.accent.map({ NSColor($0) }) else { return palette }
+        return palette.with(primary: accent,
+                            selection: accent.withAlphaComponent(palette.selection.alphaComponent))
+    }
     /// This row's content text x (for a depth-aligned insertion line).
     private var contentTextX: CGFloat {
         (style.reservesLeadingImageColumn ? metrics.textXOrigin : metrics.leadingInset) + indentWidth
@@ -57,8 +66,8 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
 
     private func secondaryFont() -> Font {
         item.secondaryMono
-            ? .system(size: 11, weight: .medium, design: .monospaced)
-            : Font(palette.uiFont(.secondaryBody) as CTFont)
+            ? .system(size: metrics.monoSecondaryPt, weight: .medium, design: .monospaced)
+            : font(.secondaryBody)
     }
     /// NB `disabledInk` (== `muted`), NOT `tertiary`. This row used to resolve
     /// disabled to `tertiary` while every themed CONTROL resolved it to
@@ -66,22 +75,22 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     /// and a disabled row shared a surface. `tertiary` means the third
     /// EMPHASIS tier, which is a different concept from unavailable.
     private var primaryColor: Color {
-        if onAccent { return Color(nsColor: palette.onPrimary(1)) }
+        if onAccent { return Color(nsColor: rowPalette.onPrimary(1)) }
         if item.isDisabled { return Color(nsColor: palette.disabledInk) }
         // `isEmphasized` = "this is the active one" → the accent, the same word
         // every other surface uses for active. Loses to `onAccent`/disabled,
         // which are states of this row rather than statements about it.
-        return Color(nsColor: item.isEmphasized ? palette.primary : palette.foreground)
+        return Color(nsColor: item.isEmphasized ? rowPalette.primary : palette.foreground)
+    }
+
+    private func font(_ role: TypeRole, weight: NSFont.Weight? = nil) -> Font {
+        Font(metrics.font(role, weight: weight, in: palette) as CTFont)
     }
 
     /// This row's font for a type role, one weight notch up when the row is
-    /// emphasized. The SIZE always comes from the fixed scale (emphasis must not
-    /// reflow a row), so an emphasized row keeps its laid-out height; only the
-    /// weight moves. Unemphasized it resolves byte-identically to
-    /// `palette.uiFont(role)`.
+    /// emphasized. Only the weight moves: emphasis must not reflow a row.
     private func rowFont(_ role: TypeRole) -> Font {
-        let weight: NSFont.Weight = item.isEmphasized ? .semibold : role.token.weight.nsWeight
-        return Font(palette.uiFont(CGFloat(role.token.pt), weight) as CTFont)
+        font(role, weight: item.isEmphasized ? .semibold : nil)
     }
     /// A row that draws a selection/highlight WASH has to re-check its
     /// secondary line against the wash, not against the background: `muted` on
@@ -90,21 +99,21 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     /// returns `muted` unchanged wherever it is already legible, so themes that
     /// were fine are untouched.
     private var secondaryColor: Color {
-        if onAccent { return Color(nsColor: palette.onPrimary(0.65)) }
+        if onAccent { return Color(nsColor: rowPalette.onPrimary(0.65)) }
         if item.isDisabled { return Color(nsColor: palette.disabledInk) }
-        if drawsFill { return Color(nsColor: palette.secondaryInk(on: flattenedSelection)) }
+        if drawsFill { return Color(nsColor: rowPalette.secondaryInk(on: flattenedSelection)) }
         return Color(nsColor: palette.muted)
     }
 
     /// The opaque colour a selection/highlight wash actually resolves to on
     /// this row's surface — what the secondary line is really drawn on.
     private var flattenedSelection: NSColor {
-        palette.flatten(palette.selection, over: rowSurface ?? .textBackgroundColor)
+        palette.flatten(rowPalette.selection, over: rowSurface ?? .textBackgroundColor)
     }
     private var tintColor: Color {
         switch item.tint {
         case .none:            return .clear
-        case .primary:         return Color(nsColor: palette.primary)
+        case .primary:         return Color(nsColor: rowPalette.primary)
         case .secondary:       return Color(nsColor: palette.secondary)
         case .error:           return Color(nsColor: palette.error)
         case let .custom(hex): return Color(nsColor: NSColor(hex))
@@ -273,7 +282,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             EmptyView()
         case .chevron:
             templateGlyph("caret-right", pt: metrics.chevronPt,
-                          color: Color(nsColor: onAccent ? palette.onPrimary(0.55) : palette.tertiary))
+                          color: Color(nsColor: onAccent ? rowPalette.onPrimary(0.55) : palette.tertiary))
                 .padding(.leading, leadGap)
         case let .shortcut(text):
             shortcutLozenge(text).padding(.leading, leadGap)
@@ -291,7 +300,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                     .foregroundColor(ink)
             }
             Text(badge.text)
-                .font(Font(palette.uiFont(.badge) as CTFont))
+                .font(font(.badge))
                 .foregroundColor(ink)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -305,11 +314,11 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     /// Badge fill (a @0.16 wash of the role) + ink (the full role color); onAccent flips
     /// to onPrimary (ThemedList :1508-1516).
     private func badgeColors(_ role: BadgeRole) -> (fill: Color, ink: Color) {
-        if onAccent { return (Color(nsColor: palette.onPrimary(0.18)), Color(nsColor: palette.onPrimary(1))) }
+        if onAccent { return (Color(nsColor: rowPalette.onPrimary(0.18)), Color(nsColor: rowPalette.onPrimary(1))) }
         let base: NSColor
         switch role {
         case .neutral:   base = palette.muted
-        case .primary:   base = palette.primary
+        case .primary:   base = rowPalette.primary
         case .secondary: base = palette.secondary
         case .error:     base = palette.error
         }
@@ -318,12 +327,12 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
 
     private func shortcutLozenge(_ text: String) -> some View {
         Text(text)
-            .font(Font(palette.uiFont(.shortcut) as CTFont))
-            .foregroundColor(Color(nsColor: onAccent ? palette.onPrimary(1) : palette.muted))
+            .font(font(.shortcut))
+            .foregroundColor(Color(nsColor: onAccent ? rowPalette.onPrimary(1) : palette.muted))
             .padding(.horizontal, metrics.shortcutHPad)
             .frame(height: metrics.shortcutHeight)
             .overlay(RoundedRectangle(cornerRadius: metrics.shortcutRadius)
-                .stroke(Color(nsColor: onAccent ? palette.onPrimary(0.4) : palette.border), lineWidth: 1))
+                .stroke(Color(nsColor: onAccent ? rowPalette.onPrimary(0.4) : palette.border), lineWidth: 1))
     }
 
     @ViewBuilder private func customAccessory(_ img: NSImage) -> some View {
@@ -331,7 +340,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         if img.isTemplate {
             Image(nsImage: img).renderingMode(.template).resizable().scaledToFit()
                 .frame(width: w, height: metrics.badgeHeight)
-                .foregroundColor(Color(nsColor: onAccent ? palette.onPrimary(1) : palette.foreground))
+                .foregroundColor(Color(nsColor: onAccent ? rowPalette.onPrimary(1) : palette.foreground))
         } else {
             Image(nsImage: img).renderingMode(.original).resizable().scaledToFit()
                 .frame(width: w, height: metrics.badgeHeight)
@@ -356,7 +365,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     }
 
     private var reorderGrip: some View {
-        let dot: CGFloat = 2, gap: CGFloat = 2.5
+        let dot = 2 * metrics.scale, gap = 2.5 * metrics.scale
         return VStack(spacing: gap) {
             ForEach(0..<3, id: \.self) { _ in
                 HStack(spacing: gap) {
@@ -395,7 +404,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         if let image = item.image {
             let side = image.isTemplate ? metrics.iconGlyph : metrics.imageBox
             if image.isTemplate {
-                let ink: NSColor = item.isEmphasized ? palette.primary
+                let ink: NSColor = item.isEmphasized ? rowPalette.primary
                     : (hasSubtitle ? palette.foreground : palette.muted)
                 Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                     .frame(width: side, height: side)
@@ -417,7 +426,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 if image.isTemplate {
                     Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                         .frame(width: side, height: side)
-                        .foregroundColor(Color(nsColor: onAccent ? palette.onPrimary(1) : palette.foreground))
+                        .foregroundColor(Color(nsColor: onAccent ? rowPalette.onPrimary(1) : palette.foreground))
                 } else {
                     Image(nsImage: image).renderingMode(.original).interpolation(.high)
                         .resizable().scaledToFit()
@@ -427,7 +436,14 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 Color.clear      // keep the column reserved even when this row has no image
             }
         }
+        .modifier(OptionalIconEffect(effect: item.iconEffect, isPointed: isPointed, frozen: frozenIconEffect))
         .frame(width: metrics.imageBox, height: metrics.imageBox)
+    }
+
+    /// Whether the pointer is on this row, for `iconEffect`. A `hosted` list gets no
+    /// hover of its own: there the highlight that follows the pointer stands for it.
+    private var isPointed: Bool {
+        isHovered || (style.hosted && style.highlightFollowsHover && isHighlighted)
     }
 
     @ViewBuilder private var textStack: some View {
@@ -450,18 +466,18 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             VStack(alignment: .leading, spacing: metrics.lineGap) {
                 Text(item.primary)
                     .font(rowFont(TypeRole.sectionTitle))
-                    .foregroundColor(Color(nsColor: item.isEmphasized ? palette.primary : palette.foreground))
+                    .foregroundColor(Color(nsColor: item.isEmphasized ? rowPalette.primary : palette.foreground))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(Font(palette.uiFont(.caption) as CTFont))
+                    .font(font(.caption))
                     .foregroundColor(Color(nsColor: palette.muted))
                     .lineLimit(1)
             }
         } else {
             Text(item.primary.uppercased())
                 .font(rowFont(TypeRole.sectionHeader))
-                .tracking(0.5)
-                .foregroundColor(Color(nsColor: item.isEmphasized ? palette.primary : palette.muted))
+                .tracking(metrics.headerTracking)
+                .foregroundColor(Color(nsColor: item.isEmphasized ? rowPalette.primary : palette.muted))
                 .lineLimit(1)
         }
     }
@@ -523,12 +539,12 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
 
     @ViewBuilder private var selectionFill: some View {
         if onAccent {
-            selectionShape(Color(nsColor: palette.primary))       // opaque accent (wand's tome)
+            selectionShape(Color(nsColor: rowPalette.primary))       // opaque accent (wand's tome)
         } else {
             ZStack(alignment: .leading) {
-                selectionShape(Color(nsColor: palette.selection))  // wash
+                selectionShape(Color(nsColor: rowPalette.selection))  // wash
                 if style.showsSelectionAccentBar {                 // 3pt primary accent bar (combo's)
-                    Rectangle().fill(Color(nsColor: palette.primary))
+                    Rectangle().fill(Color(nsColor: rowPalette.primary))
                         .frame(width: metrics.accentBar)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -557,13 +573,27 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         if isHighlighted, style.highlightStyle == .outline, !isSeparator {
             RoundedRectangle(cornerRadius: metrics.roundedRadius)
                 .inset(by: 1.5)
-                .stroke(Color(nsColor: palette.primary), lineWidth: 1.5)
+                .stroke(Color(nsColor: rowPalette.primary), lineWidth: 1.5)
         }
     }
 
     private var isSeparator: Bool {
         if case .separator = item.kind { return true }
         return false
+    }
+}
+
+/// `IconEffectPlayer` on a row that has an effect; nothing at all on one that has none.
+private struct OptionalIconEffect: ViewModifier {
+    let effect: ListIconEffect?
+    let isPointed: Bool
+    let frozen: FrozenFrame?
+    func body(content: Content) -> some View {
+        if let effect {
+            content.modifier(IconEffectPlayer(effect: effect, isPointed: isPointed, frozen: frozen))
+        } else {
+            content
+        }
     }
 }
 

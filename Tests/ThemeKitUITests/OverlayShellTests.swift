@@ -13,7 +13,7 @@ import XCTest
 import AppKit
 import SwiftUI
 import ThemeKit
-import ThemeKitUI
+@testable import ThemeKitUI
 
 @MainActor
 final class OverlayShellTests: XCTestCase {
@@ -46,7 +46,7 @@ final class OverlayShellTests: XCTestCase {
 
     func testHostedViewTakesNoSizeOrSafeAreaOfItsOwn() throws {
         let shell = OverlayShell(rootView: Color.red)
-        let host = try XCTUnwrap(shell.panel.contentView as? NSHostingView<Color>)
+        let host = try XCTUnwrap(shell.panel.contentView as? NSHostingView<OverlayContent<Color>>)
         XCTAssertEqual(host.sizingOptions, [])
         XCTAssertEqual(host.safeAreaRegions, [])
     }

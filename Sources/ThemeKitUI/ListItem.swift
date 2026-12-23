@@ -8,6 +8,7 @@
 
 import AppKit
 import ListCore
+import Palette
 
 /// What a click on a row resolves to. Three INDEPENDENT decisions, so none of
 /// them can quietly acquire a gate on another — which is exactly how tapping a
@@ -103,6 +104,34 @@ public struct ListItem<ID: Hashable & Sendable> {
     /// copy-method shape as `emphasized(_:)`.
     public func dimmed(_ on: Bool = true) -> ListItem {
         var c = self; c.isDimmed = on; return c
+    }
+
+    /// This row's own accent, in the place of the theme's `primary`: its
+    /// selection/highlight fill (with the ink on it, and the wash), accent bar,
+    /// cursor ring, emphasized title, and `.primary` tint and badges. nil (default)
+    /// = the theme's. For a list whose rows are told apart by colour (wand's
+    /// `splatoon` tome rolls an ink per row). A drop affordance keeps the theme's
+    /// `primary`: it marks a place in the list, not this row.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var accent: HexColor?
+
+    /// A copy that paints in its own accent (see ``accent``).
+    public func accented(_ color: HexColor?) -> ListItem {
+        var c = self; c.accent = color; return c
+    }
+
+    /// What the leading image does each time the pointer comes onto the row — once
+    /// per visit, whatever the image is (a Phosphor glyph, a favicon, an app icon).
+    /// nil (default) = nothing. In a `hosted` list whose highlight follows the
+    /// pointer, the highlight's arrival plays it. Not played under Reduce Motion.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var iconEffect: ListIconEffect?
+
+    /// A copy whose leading image plays `effect` (see ``iconEffect``).
+    public func animatingIcon(_ effect: ListIconEffect?) -> ListItem {
+        var c = self; c.iconEffect = effect; return c
     }
 
     /// The pure shadow the cores see — no NSImage crosses into `ListCore`.

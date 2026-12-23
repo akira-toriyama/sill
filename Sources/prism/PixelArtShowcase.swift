@@ -155,7 +155,17 @@ struct MockPixelArt: View {
                 LinePetsView(pets: [.chomp, .ghost], inset: 18 * uiScale,
                              scale: 1.6 * uiScale, speed: 70 * uiScale, frozen: petFreeze)
             }
+
+            caption("LinePetsView · chaseGap — the same pets, twice as far apart (default 24 × scale):")
+            panel(96 * uiScale) { spacedPets }
         }
+    }
+
+    private var spacedPets: LinePetsView {
+        var pets = LinePetsView(pets: [.chomp, .ghost], inset: 18 * uiScale,
+                                scale: 1.6 * uiScale, speed: 70 * uiScale, frozen: petFreeze)
+        pets.chaseGap = 48 * 1.6 * uiScale
+        return pets
     }
 
     private var replayButton: some View {
