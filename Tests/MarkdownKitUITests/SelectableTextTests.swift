@@ -62,6 +62,32 @@ final class SelectableTextTests: XCTestCase {
         XCTAssertEqual(searchField.selectedRange, NSRange(location: 0, length: 3))
     }
 
+    func testTheTextThatOpenedTheFindBarHasTheFocusOnceItCloses() throws {
+        let hosted = try host(ScrollView {
+            VStack {
+                PlainTextView(palette: palette, text: "first")
+                PlainTextView(palette: palette, text: "second")
+            }
+        })
+        let scrollView = try XCTUnwrap(hosted.textView.enclosingScrollView)
+        for opener in allTextViews(in: try XCTUnwrap(hosted.window.contentView)) {
+            for close in [pressDone, pressEscape] {
+                XCTAssertTrue(hosted.window.makeFirstResponder(opener))
+                XCTAssertTrue(hosted.window.performKeyEquivalent(with: commandF()))
+                XCTAssertNotIdentical(hosted.window.firstResponder, opener)
+                try close(scrollView)
+                XCTAssertFalse(scrollView.isFindBarVisible)
+                XCTAssertIdentical(hosted.window.firstResponder, opener)
+            }
+        }
+
+        // Hidden by the host, which leaves the focus alone, unlike Done and Esc.
+        XCTAssertTrue(hosted.window.performKeyEquivalent(with: commandF()))
+        XCTAssertTrue(hosted.window.makeFirstResponder(hosted.textView))
+        scrollView.isFindBarVisible = false
+        XCTAssertIdentical(hosted.window.firstResponder, hosted.textView)
+    }
+
     func testCommandFGoesToTheFocusedTextOfTwo() throws {
         let hosted = try host(HStack {
             ScrollView { PlainTextView(palette: palette, text: "first") }
@@ -132,6 +158,20 @@ final class SelectableTextTests: XCTestCase {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
                          windowNumber: 0, context: nil, characters: "f",
                          charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3)!
+    }
+
+    private func pressDone(in scrollView: NSScrollView) throws {
+        func buttons(in view: NSView) -> [NSButton] {
+            (view as? NSButton).map { [$0] } ?? view.subviews.flatMap(buttons)
+        }
+        // The title is in the language of the system.
+        let done = buttons(in: try XCTUnwrap(scrollView.findBarView))
+            .first { $0.action == Selector(("_doneButton:")) }
+        try XCTUnwrap(done).performClick(nil)
+    }
+
+    private func pressEscape(in scrollView: NSScrollView) throws {
+        try XCTUnwrap(scrollView.window?.firstResponder).doCommand(by: #selector(NSResponder.cancelOperation))
     }
 
     /// The horizontal extent, in the text view's own coordinates, of everything the

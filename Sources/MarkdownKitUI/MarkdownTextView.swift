@@ -115,4 +115,25 @@ final class SelectableTextView: NSTextView {
         performTextFinderAction(sender)
         return true
     }
+
+    private var findBarObservation: NSKeyValueObservation?
+
+    /// Every way to open the find bar comes through here: ⌘F above, and a host's Edit menu.
+    override func performTextFinderAction(_ sender: Any?) {
+        super.performTextFinderAction(sender)
+        guard let scrollView = enclosingScrollView, scrollView.isFindBarVisible else { return }
+        findBarObservation = scrollView.observe(\.isFindBarVisible) { [weak self] scrollView, _ in
+            MainActor.assumeIsolated {
+                if !scrollView.isFindBarVisible { self?.findBarDidClose() }
+            }
+        }
+    }
+
+    /// Done and Esc leave the focus with no view, so the arrow and Page keys would do
+    /// nothing until the next click. This view takes it, unless another one has it.
+    private func findBarDidClose() {
+        findBarObservation = nil
+        guard let window, window.firstResponder === window else { return }
+        window.makeFirstResponder(self)
+    }
 }
