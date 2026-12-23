@@ -104,6 +104,39 @@ final class HelpTests: XCTestCase {
         """)
     }
 
+    /// Without domains: one action line in USAGE, and FLAGS where the domains
+    /// would be.
+    func testHelpWithoutDomains() {
+        XCTAssertEqual(CLIKit.help(Fixture.glance), """
+        glance — display stdin in a non-activating macOS popover
+
+        USAGE
+          glance [--<flag> …]   show stdin in a panel
+          glance --help, -h     this help
+          glance --version, -V  print the version
+
+        FLAGS
+          --title TEXT          window title
+          --at X Y              the panel's top-left (Cocoa screen point, Y-up)
+                                (default: screen center)
+          --markdown            render stdin as Markdown
+          --copy                also copy stdin to the clipboard
+          --auto-close SECONDS  dismiss after SECONDS (> 0)
+          --width PT            panel width (> 0)
+          --height PT           panel height, title bar not included (> 0)
+          --font-size PT        body font size (> 0)
+          --hud                 borderless rounded-corner mode
+          --sticky              only the close button dismisses the panel
+
+        EXIT CODES
+          0   success
+          2   usage error (stderr says why)
+
+        EXAMPLES
+          printf 'Hello world' | glance --title 'Greeting'
+        """)
+    }
+
     /// The whole help and each domain's, for every app.
     private func helps(_ g: CLIKit.Grammar) -> [String] {
         [CLIKit.help(g)] + g.domains.map { CLIKit.help(g, domain: $0.name) }

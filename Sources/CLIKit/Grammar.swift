@@ -1,5 +1,6 @@
 // The grammar table an app declares once: domains → verbs (with handlers) and
-// modifiers. `resolve`, `dispatch` and `help` all read this one value.
+// modifiers, or, without domains, one handler and its modifiers. `resolve`,
+// `dispatch` and `help` all read this one value.
 
 import Foundation
 
@@ -19,10 +20,16 @@ public extension CLIKit {
         /// The first line of help, after `<tool> — `.
         public let summary: String
         /// What bare `<tool>` does, for help's USAGE block (`run the daemon`).
-        /// `dispatch` returns nil for a bare argv; the app runs that mode.
+        /// With domains, `dispatch` returns nil for a bare argv and the app runs
+        /// that mode; without them, this names what `run` does.
         public let bare: String
-        /// In help order.
+        /// In help order. Empty in a grammar without domains.
         public let domains: [Domain]
+        /// Every flag of a grammar without domains, in help order. Empty in one
+        /// with domains, whose modifiers belong to each `Domain`.
+        public let modifiers: [Modifier]
+        /// The one action of a grammar without domains. Nil in one with domains.
+        public let run: Handler?
         /// The app's own exit codes, and notes on the floor's. A code help
         /// already lists (0, 2, and 3 when a verb needs the daemon) keeps the
         /// floor's wording and gains this text as a second line; any other
@@ -31,13 +38,36 @@ public extension CLIKit {
         /// Prose help prints after EXIT CODES (CONFIG, DOCS, environment …).
         public let footer: String
 
+        /// A grammar with domains: `<tool> <domain> --<verb> …`.
+        ///
         /// Crashes with every problem listed when the table is inconsistent
         /// (a modifier no verb lists, a name declared twice, a malformed flag
         /// …): a broken grammar is a programming error that any test calling
         /// `resolve` or `dispatch` catches.
         public init(tool: String, version: String, summary: String, bare: String,
                     domains: [Domain], exitCodes: [Int32: String] = [:], footer: String = "") {
-            let problems = Grammar.problems(tool: tool, domains: domains, exitCodes: exitCodes)
+            self.init(tool: tool, version: version, summary: summary, bare: bare,
+                      domains: domains, modifiers: [], run: nil, exitCodes: exitCodes, footer: footer,
+                      problems: Grammar.problems(tool: tool, domains: domains, exitCodes: exitCodes))
+        }
+
+        /// A grammar without domains, for a tool with one action:
+        /// `<tool> [--<modifier> …]`. `run` gets every flag given, and an
+        /// `Invocation` whose `domain` and `verb` are empty. It runs for a bare
+        /// argv too, so `dispatch` never returns nil.
+        ///
+        /// Crashes on an inconsistent table, as the other `init` does.
+        public init(tool: String, version: String, summary: String, bare: String,
+                    modifiers: [Modifier], exitCodes: [Int32: String] = [:], footer: String = "",
+                    run: @escaping Handler) {
+            self.init(tool: tool, version: version, summary: summary, bare: bare,
+                      domains: [], modifiers: modifiers, run: run, exitCodes: exitCodes, footer: footer,
+                      problems: Grammar.problems(tool: tool, modifiers: modifiers, exitCodes: exitCodes))
+        }
+
+        private init(tool: String, version: String, summary: String, bare: String,
+                     domains: [Domain], modifiers: [Modifier], run: Handler?,
+                     exitCodes: [Int32: String], footer: String, problems: [String]) {
             precondition(problems.isEmpty,
                          "CLIKit.Grammar(\(tool)) is inconsistent: " + problems.joined(separator: "; "))
             self.tool = tool
@@ -45,12 +75,21 @@ public extension CLIKit {
             self.summary = summary
             self.bare = bare
             self.domains = domains
+            self.modifiers = modifiers
+            self.run = run
             self.exitCodes = exitCodes
             self.footer = footer
         }
 
         func domain(named name: String) -> Domain? {
             domains.first { $0.name == name }
+        }
+
+        /// The flags of a grammar without domains, as a domain whose name is
+        /// empty, so that the rules of flags are written once. Nil in a grammar
+        /// with domains, where no name may be empty.
+        var unnamedDomain: Domain? {
+            run == nil ? nil : Domain("", summary, verbs: [], modifiers: modifiers)
         }
 
         /// Whether any command of the tool needs a running daemon, which is
@@ -87,10 +126,13 @@ public extension CLIKit {
             verb(flag)?.arity ?? modifier(flag)?.arity
         }
 
-        /// Every flag this domain knows plus `--help` — the candidates of an
+        /// `Grammar.unnamedDomain`.
+        var isUnnamed: Bool { name.isEmpty }
+
+        /// Every flag that may be typed here — the candidates of an
         /// unknown-flag hint.
         var flags: [String] {
-            verbs.map(\.flag) + modifiers.map(\.flag) + ["--help"]
+            verbs.map(\.flag) + modifiers.map(\.flag) + ["--help"] + (isUnnamed ? ["--version"] : [])
         }
     }
 
@@ -136,7 +178,7 @@ public extension CLIKit {
     }
 
     /// A flag that changes how a verb runs. It applies only to the verbs that
-    /// list it.
+    /// list it — or, in a grammar without domains, to the tool's one action.
     struct Modifier: Sendable {
         public let flag: String
         public let arity: Arity
@@ -183,18 +225,8 @@ extension CLIKit.Grammar {
             if !seenDomains.insert(d.name).inserted { out.append("domain '\(d.name)' declared twice") }
             if d.verbs.isEmpty { out.append("domain '\(d.name)' has no verb") }
 
-            var seenFlags = Set<String>()
-            let declared = d.verbs.map { ($0.flag, $0.arity) } + d.modifiers.map { ($0.flag, $0.arity) }
-            for (flag, arity) in declared {
-                if !isLongFlag(flag) {
-                    out.append("'\(flag)' in '\(d.name)' must be a long flag: '--' then a word")
-                }
-                if flag == "--help" { out.append("'--help' in '\(d.name)' is reserved for domain help") }
-                if !seenFlags.insert(flag).inserted { out.append("'\(flag)' declared twice in '\(d.name)'") }
-                for label in arity.required + (arity.optional.map { [$0] } ?? []) where !isWord(label) {
-                    out.append("value label '\(label)' of '\(flag)' in '\(d.name)' must be one word")
-                }
-            }
+            out += flagProblems(d.verbs.map { ($0.flag, $0.arity) } + d.modifiers.map { ($0.flag, $0.arity) },
+                                in: " in '\(d.name)'", reserved: ["--help": "domain help"])
 
             let modifierFlags = Set(d.modifiers.map(\.flag))
             var listed = Set<String>()
@@ -223,10 +255,40 @@ extension CLIKit.Grammar {
             }
         }
 
-        for code in exitCodes.keys.sorted() where !(0...255).contains(code) {
-            out.append("exit code \(code) is outside 0...255")
+        return out + exitCodeProblems(exitCodes)
+    }
+
+    /// The same check for a grammar without domains.
+    static func problems(tool: String, modifiers: [CLIKit.Modifier], exitCodes: [Int32: String]) -> [String] {
+        var out: [String] = []
+        if !isWord(tool) { out.append("tool name '\(tool)' must be one word") }
+        if modifiers.isEmpty { out.append("no modifiers") }
+        out += flagProblems(modifiers.map { ($0.flag, $0.arity) }, in: "",
+                            reserved: ["--help": "help", "--version": "the version"])
+        for m in modifiers where m.standalone != nil || m.needsDaemon {
+            out.append("modifier '\(m.flag)' is standalone or needs the daemon, which only a grammar with domains allows")
+        }
+        return out + exitCodeProblems(exitCodes)
+    }
+
+    /// `place` names the domain in each sentence; it is empty without domains.
+    private static func flagProblems(_ declared: [(flag: String, arity: CLIKit.Arity)], in place: String,
+                                     reserved: [String: String]) -> [String] {
+        var out: [String] = []
+        var seen = Set<String>()
+        for (flag, arity) in declared {
+            if !isLongFlag(flag) { out.append("'\(flag)'\(place) must be a long flag: '--' then a word") }
+            if let use = reserved[flag] { out.append("'\(flag)'\(place) is reserved for \(use)") }
+            if !seen.insert(flag).inserted { out.append("'\(flag)' declared twice\(place)") }
+            for label in arity.required + (arity.optional.map { [$0] } ?? []) where !isWord(label) {
+                out.append("value label '\(label)' of '\(flag)'\(place) must be one word")
+            }
         }
         return out
+    }
+
+    private static func exitCodeProblems(_ exitCodes: [Int32: String]) -> [String] {
+        exitCodes.keys.sorted().filter { !(0...255).contains($0) }.map { "exit code \($0) is outside 0...255" }
     }
 
     /// Non-empty, no whitespace.

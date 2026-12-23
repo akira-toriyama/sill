@@ -76,6 +76,27 @@ final class GrammarTests: XCTestCase {
                        ["exit code -1 is outside 0...255", "exit code 256 is outside 0...255"])
     }
 
+    func testAGrammarWithoutDomains() {
+        func problems(tool: String = "t", _ modifiers: [CLIKit.Modifier],
+                      exitCodes: [Int32: String] = [:]) -> [String] {
+            CLIKit.Grammar.problems(tool: tool, modifiers: modifiers, exitCodes: exitCodes)
+        }
+        let m = Fixture.modifier("--m", "m")
+        XCTAssertEqual(problems(Fixture.glance.modifiers), [])
+        XCTAssertEqual(problems(tool: "two words", [m]), ["tool name 'two words' must be one word"])
+        XCTAssertEqual(problems([]), ["no modifiers"])
+        XCTAssertEqual(problems([m, m]), ["'--m' declared twice"])
+        XCTAssertEqual(problems([Fixture.modifier("-m", "m")]), ["'-m' must be a long flag: '--' then a word"])
+        XCTAssertEqual(problems([Fixture.modifier("--help", "h"), Fixture.modifier("--version", "v")]),
+                       ["'--help' is reserved for help", "'--version' is reserved for the version"])
+        XCTAssertEqual(problems([Fixture.modifier("--m", .takes("TWO WORDS"), "m")]),
+                       ["value label 'TWO WORDS' of '--m' must be one word"])
+        let refused = "modifier '--m' is standalone or needs the daemon, which only a grammar with domains allows"
+        XCTAssertEqual(problems([Fixture.modifier("--m", .flag, "m", standalone: true)]), [refused])
+        XCTAssertEqual(problems([CLIKit.Modifier("--m", "m", needsDaemon: true)]), [refused])
+        XCTAssertEqual(problems([m], exitCodes: [256: "x"]), ["exit code 256 is outside 0...255"])
+    }
+
     func testAritiesNameTheirValues() {
         XCTAssertEqual(CLIKit.Arity.flag.usage, "")
         XCTAssertEqual(CLIKit.Arity.takes("NAME").usage, "NAME")

@@ -96,16 +96,18 @@ static func reload(_: CLIKit.Invocation) -> CLIKit.Outcome {
     link.send(ControlCommand.reload.rawValue)
 }
 
-// More than one post after one check (perch: the theme, then the mode).
-static func overlay(_ mode: ControlCommand?, _ inv: CLIKit.Invocation) -> CLIKit.Outcome {
-    if let refused = link.requireRunning() { return refused }
-    if let name = inv.value("--theme") { link.post(ControlCommand.theme(name)) }
-    if let mode { link.post(mode.rawValue) }
-    return .ok()
+// A verb and its modifier in one post (perch: the mode, and the theme it opens with).
+static func overlay(_ mode: ControlCommand, _ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+    link.send(mode.rawValue, userInfo: inv.value("--theme").map { ["theme": $0] })
 }
 
 static func show(_: CLIKit.Invocation) -> CLIKit.Outcome { link.showStatus() }
 ```
+
+**Post once per command**, and put what goes with the command in `userInfo`. The
+client exits right after it posts, and a second post often does not arrive: when
+perch posted the theme and then the mode, the mode opened in 12 of 20 runs
+(2026-12-22, [perch#230](https://github.com/akira-toriyama/perch/pull/230)).
 
 | call | returns |
 |---|---|
@@ -138,7 +140,7 @@ Delete, per app, and call the link instead:
 
 | app | delete | becomes |
 |---|---|---|
-| perch | `enum DaemonLink` in PerchCLI.swift (`post`, `isServerRunning`), `noDaemon`, the hand-written `showStatus`, `writeStatus`'s `try? text.write(toFile: statusPath …)`, `installControlObserver`'s DNC block, `controlNotificationName` / `statusPath` as standalone constants | `link.send` / `requireRunning` + `post`, `link.showStatus()`, `link.writeStatus`, `link.observe`, `link.doctorCheck()` in Doctor.swift |
+| perch | `enum DaemonLink` in PerchCLI.swift (`post`, `isServerRunning`), `noDaemon`, the hand-written `showStatus`, `writeStatus`'s `try? text.write(toFile: statusPath …)`, `installControlObserver`'s DNC block, `controlNotificationName` / `statusPath` as standalone constants | `link.send`, `link.showStatus()`, `link.writeStatus`, `link.observe`, `link.doctorCheck()` in Doctor.swift |
 | wand | `isServerRunning` and `runClient` (Commands+Tome.swift), `runShow` (Commands+Diagnostics.swift), the daemon line of `doctor`, `installCLIControl`'s DNC block and its userInfo unpacking | the same calls; `tome --open` posts its userInfo through `send`, and the daemon reads `message.strings` / `message.numbers` |
 | facet | `isServerRunning` and `requireServerAlive` (Main.swift), `postControl` (FacetApp+Client.swift), the DNC block in Controller+CLIDispatch.swift | `requireRunning` + `post`; `facet query` reads `/tmp/facet-status.json` only after `probe` says running; FacetApp+Rescue's "server is running" note asks `probe` |
 | chord | `Control.postAndWait`'s use as a liveness check, the doctor's socket-as-liveness line | `requireRunning` + `post`, `doctorCheck()`. See below |

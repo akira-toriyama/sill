@@ -1,9 +1,10 @@
 # CLIKit — the family's one command-line grammar
 
 `CLIKit` is the pure module (Foundation only) that owns the command line of the
-daemon apps: chord, perch, wand, facet and halo. An app declares its command line
-once, as a `CLIKit.Grammar`, and CLIKit derives from that one table how argv
-resolves, which handler runs, what help prints, and how the process exits.
+daemon apps (chord, perch, wand, facet and halo) and of a tool with one action
+(glance). An app declares its command line once, as a `CLIKit.Grammar`, and CLIKit
+derives from that one table how argv resolves, which handler runs, what help
+prints, and how the process exits.
 
 The rules themselves, and the order in which they are checked, are written once
 in the header of [`Sources/CLIKit/CLIKit.swift`](../Sources/CLIKit/CLIKit.swift).
@@ -16,6 +17,15 @@ to move an app to a new major.
 <tool>                                    bare: the app runs its daemon
 <tool> <domain> --<verb> [VALUE …] [--<modifier> [VALUE …] …]
 <tool> [<domain>] --help | -h             help for the tool, or for one domain
+<tool> --version | -V                     the version
+```
+
+A tool with one action has no domain. Bare `<tool>` is the action, and every flag
+modifies it:
+
+```
+<tool> [--<modifier> [VALUE …] …]         run the action
+<tool> --help | -h                        help
 <tool> --version | -V                     the version
 ```
 
@@ -82,6 +92,51 @@ enum PerchCLI {
   itself (a name declared twice, a modifier no verb lists, a malformed flag …):
   a broken grammar is a programming error, and any test that calls `resolve` or
   `dispatch` finds it. `GrammarTests` pins each problem.
+
+## Declaring a grammar without domains
+
+Give `Grammar` its `modifiers` and one `run` handler in place of `domains`:
+
+```swift
+enum GlanceCLI {
+    static let grammar = CLIKit.Grammar(
+        tool: "glance", version: GlanceVersion.current,
+        summary: "display stdin in a non-activating macOS popover",
+        bare: "show stdin in a panel",
+        modifiers: [
+            CLIKit.Modifier("--title", .takes("TEXT"), "window title"),
+            CLIKit.Modifier("--at", .takes("X", "Y"), "the panel's top-left"),
+            CLIKit.Modifier("--markdown", "render stdin as Markdown"),
+            CLIKit.Modifier("--hud", "borderless rounded-corner mode"),
+            CLIKit.Modifier("--sticky", "only the close button dismisses the panel"),
+        ],
+        run: show)
+
+    @MainActor static func show(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        if inv.has("--sticky"), inv.has("--hud") {
+            return .fail(CLIKit.ExitCode.usage,
+                         "glance: --sticky needs a close button, and --hud has none. See `glance --help`.")
+        }
+        …
+    }
+}
+```
+
+- **The handler runs for every argv that resolves, the bare one included**, so
+  `dispatch` never returns nil. `main` keeps the same
+  `if let outcome = CLIKit.dispatch(argv, grammar) { CLIKit.finish(outcome) }`.
+- **`inv.domain` and `inv.verb` are empty.** So is the `domain` of every
+  `UsageError`, and the message leaves the domain out:
+  ``glance: '--at' needs 2 values (X Y), got 1. See `glance --help`.``
+- **`--help` and `--version` answer wherever a flag belongs**, as `--help` does after
+  a domain: `glance --markdown --help` prints help.
+- **Help has one FLAGS block** where the domains would be
+  (`HelpTests.testHelpWithoutDomains`).
+- **A pair of flags that contradict each other is the handler's to refuse**, as
+  `--sticky` with `--hud` is above. Return exit 2 with one line that ends by
+  pointing at help, like CLIKit's own usage errors.
+- A modifier here cannot be `standalone` or declare `needsDaemon`: there is no verb
+  to stand in for, and no daemon.
 
 ## What argv resolves to
 
@@ -210,6 +265,22 @@ depends on a value (facet: `--edge` only with `--view rail`), the wire strings a
 verb posts to the daemon, and each handler's own output. Talking to the daemon
 (liveness, posting a command, reading its status file) is `DaemonKit`'s
 ([daemon-link.md](daemon-link.md)).
+
+## Moving a tool without domains
+
+To move glance off its hand-written `Args.swift` and `HelpText.swift`:
+
+1. Declare each flag as a `Modifier`, with the summary from the hand-written help.
+   Keep the help's EXAMPLES and links in `footer`.
+2. Build `Args` from the `Invocation` in the `run` handler. The rules about values
+   stay there: a number that does not parse, a size that is not above 0, and
+   `--sticky` with `--hud` or `--auto-close`. Each returns `.fail(CLIKit.ExitCode.usage, …)`.
+3. Read stdin only after those checks, so that a bad flag fails before it waits for
+   input.
+4. Delete `parseArgs`, its `Cursor`, `ArgsParseError` and `HelpText`.
+5. Say in the release notes what a user sees change: a flag given twice is an error
+   (`parseArgs` takes the last one), and a usage error is one line that may name the
+   nearest flag.
 
 ## Moving an app to v12
 

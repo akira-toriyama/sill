@@ -87,6 +87,28 @@ final class DispatchTests: XCTestCase {
         XCTAssertNil(report(Fixture.wand, "cast", "--record"))
     }
 
+    // MARK: without domains
+
+    func testWithoutDomainsTheHandlerRunsForEveryArgvBareIncluded() {
+        let g = Fixture.glance
+        XCTAssertEqual(dispatch([], g), .ok(""))
+        XCTAssertEqual(dispatch(["--markdown", "--at", "-1", "2"], g), .ok("--at[-1,2] --markdown[]"))
+        XCTAssertEqual(dispatch(["--copy", "--help"], g), .ok(CLIKit.help(g)))
+        XCTAssertEqual(dispatch(["-V"], g), .ok("glance 1.0.0"))
+    }
+
+    func testWithoutDomainsUsageErrorLines() {
+        let g = Fixture.glance
+        usage(["--bogus"], g, "glance: unknown flag '--bogus'. See `glance --help`.")
+        usage(["--markdwon"], g,
+              "glance: unknown flag '--markdwon' (did you mean '--markdown'?). See `glance --help`.")
+        usage(["--at", "800"], g, "glance: '--at' needs 2 values (X Y), got 1. See `glance --help`.")
+        usage(["--title"], g, "glance: '--title' needs 1 value (TEXT), got 0. See `glance --help`.")
+        usage(["--copy", "--copy"], g, "glance: '--copy' is given twice. See `glance --help`.")
+        usage(["notes.md"], g,
+              "glance: unexpected argument 'notes.md': no flag before it takes a value. See `glance --help`.")
+    }
+
     // MARK: usage errors — one line on stderr, exit 2, pointing at the help that answers it
 
     func testUsageErrorLines() {

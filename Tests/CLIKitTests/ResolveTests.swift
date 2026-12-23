@@ -250,6 +250,58 @@ final class ResolveTests: XCTestCase {
         check(Fixture.chord, ["config", ""], .failure(.unexpectedArgument("", domain: "config")))
     }
 
+    // MARK: Without domains (rule 9) — glance
+
+    private func glance(_ argv: [String], _ flags: [String: [String]], line: UInt = #line) {
+        check(Fixture.glance, argv, run("", "", flags), line: line)
+    }
+
+    func testWithoutDomainsEveryFlagModifiesTheOneAction() {
+        glance([], [:])
+        glance(["--markdown"], ["--markdown": []])
+        glance(["--title", "T", "--at", "10", "20", "--markdown"],
+               ["--title": ["T"], "--at": ["10", "20"], "--markdown": []])
+        var argv: [String] = [], flags: [String: [String]] = [:]
+        for m in Fixture.glance.modifiers {
+            glance([m.flag] + sample(m.arity), [m.flag: sample(m.arity)])
+            argv += [m.flag] + sample(m.arity)
+            flags[m.flag] = sample(m.arity)
+        }
+        glance(argv, flags)
+    }
+
+    /// Rule 7 holds: a value is taken verbatim, whatever it looks like.
+    func testWithoutDomainsValuesAreVerbatim() {
+        glance(["--at", "-1440", "-90"], ["--at": ["-1440", "-90"]])
+        glance(["--title", "--help"], ["--title": ["--help"]])
+        glance(["--title", ""], ["--title": [""]])
+    }
+
+    /// `--help` and `--version` answer in any flag position, the first of them
+    /// winning over what follows, as `<domain> --help` does.
+    func testWithoutDomainsHelpAndVersionAnswerInAnyFlagPosition() {
+        let g = Fixture.glance
+        for (flag, want) in [("--help", R.help(domain: nil)), ("-h", .help(domain: nil)),
+                             ("--version", .version), ("-V", .version)] {
+            check(g, [flag], .success(want))
+            check(g, ["--markdown", flag], .success(want))
+            check(g, [flag, "--bogus"], .success(want))
+            check(g, ["--bogus", flag], .failure(.unknownFlag("--bogus", domain: "", suggestion: nil)))
+        }
+    }
+
+    func testWithoutDomainsUsageErrors() {
+        let g = Fixture.glance
+        check(g, ["--copy", "--copy"], .failure(.duplicateFlag("--copy", domain: "")))
+        check(g, ["--at", "100"], .failure(.missingValue(flag: "--at", domain: "", expected: 2, got: 1)))
+        check(g, ["--title"], .failure(.missingValue(flag: "--title", domain: "", expected: 1, got: 0)))
+        check(g, ["notes.md"], .failure(.unexpectedArgument("notes.md", domain: "")))
+        check(g, ["--copy", "notes.md"], .failure(.unexpectedArgument("notes.md", domain: "")))
+        check(g, ["--markdwon"], .failure(.unknownFlag("--markdwon", domain: "", suggestion: "--markdown")))
+        check(g, ["--copy", "--versoin"], .failure(.unknownFlag("--versoin", domain: "", suggestion: "--version")))
+        check(g, ["-v"], .failure(.unknownFlag("-v", domain: "", suggestion: nil)))
+    }
+
     // MARK: The app tables, exhaustively
 
     /// Every verb of every app resolves, with values for its arity and its
