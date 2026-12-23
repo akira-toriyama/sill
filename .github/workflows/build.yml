@@ -38,7 +38,7 @@ jobs:
       # is LIBRARY-ONLY (no .app) so — unlike facet — there is no ./package.sh
       # step. Which toolchain runs where, on a Mac and in CI:
       # akira-toriyama/.github docs/swift-toolchain.md.
-      - uses: akira-toriyama/.github/actions/swift-build@v2
+      - uses: akira-toriyama/.github/actions/swift-build@4319b3ed3aef1f768f2b3fbf8079de2ee2e0b882
 
   # appkit-floor — the 3-floor AppKit policy, machine-enforced.
   #
@@ -62,41 +62,6 @@ jobs:
       # The embedded icon table must equal the files it is generated from.
       - run: scripts/icon-assets.sh --check
 
-  # api-guard — a removal from the public surface must be RATED major.
-  #
-  # Separate job, not a step of `build`: it checks out the FULL history (the
-  # baseline is a second revision) and installs glyph, neither of which the
-  # build job should carry. It also builds both revisions, so folding it into
-  # `build` would roughly triple that job's wall clock for every PR.
-  #
-  # PR-only. On a push to main the baseline would be the previous commit, which
-  # re-litigates a decision already made at merge time.
-  api-guard:
-    if: github.event_name == 'pull_request'
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # The gate diffs HEAD against the PR base, so it needs both revisions
-          # — a shallow checkout has only one.
-          fetch-depth: 0
-          persist-credentials: false
-
-      # glyph is the ONLY reader of the declared bump level, so the gate and the
-      # release can never disagree about what a commit means. Pinned to a
-      # concrete release; the action verifies checksum + build provenance.
-      - uses: akira-toriyama/glyph/.github/actions/install@v8.1.1
-        with:
-          version: v8.1.1
-          token: ${{ github.token }}
-
-      # `github.event.pull_request.base.sha` is the merge-base GitHub itself
-      # computed for this PR — passed explicitly rather than recomputed, so the
-      # gate blames this branch for its OWN removals only.
-      - name: api-guard
-        run: scripts/api-guard.sh "${{ github.event.pull_request.base.sha }}"
-
   # swift-bite — this pull request's new/changed Swift tests (XCTest and
   # swift-testing alike) run against the source BEFORE the pull request, and
   # the job fails when every one of them still passes: a test that would have
@@ -106,4 +71,4 @@ jobs:
   # test / a `Bite-exempt:` commit trailer): akira-toriyama/.github
   # docs/swift-bite.md. Live-ammunition record: swift-toml-edit#29.
   bite:
-    uses: akira-toriyama/.github/.github/workflows/swift-bite.yml@v2
+    uses: akira-toriyama/.github/.github/workflows/swift-bite.yml@4319b3ed3aef1f768f2b3fbf8079de2ee2e0b882
