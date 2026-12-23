@@ -57,8 +57,8 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
 
     private func secondaryFont() -> Font {
         item.secondaryMono
-            ? .system(size: 11, weight: .medium, design: .monospaced)
-            : Font(palette.uiFont(.secondaryBody) as CTFont)
+            ? .system(size: metrics.monoSecondaryPt, weight: .medium, design: .monospaced)
+            : font(.secondaryBody)
     }
     /// NB `disabledInk` (== `muted`), NOT `tertiary`. This row used to resolve
     /// disabled to `tertiary` while every themed CONTROL resolved it to
@@ -74,14 +74,14 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         return Color(nsColor: item.isEmphasized ? palette.primary : palette.foreground)
     }
 
+    private func font(_ role: TypeRole, weight: NSFont.Weight? = nil) -> Font {
+        Font(metrics.font(role, weight: weight, in: palette) as CTFont)
+    }
+
     /// This row's font for a type role, one weight notch up when the row is
-    /// emphasized. The SIZE always comes from the fixed scale (emphasis must not
-    /// reflow a row), so an emphasized row keeps its laid-out height; only the
-    /// weight moves. Unemphasized it resolves byte-identically to
-    /// `palette.uiFont(role)`.
+    /// emphasized. Only the weight moves: emphasis must not reflow a row.
     private func rowFont(_ role: TypeRole) -> Font {
-        let weight: NSFont.Weight = item.isEmphasized ? .semibold : role.token.weight.nsWeight
-        return Font(palette.uiFont(CGFloat(role.token.pt), weight) as CTFont)
+        font(role, weight: item.isEmphasized ? .semibold : nil)
     }
     /// A row that draws a selection/highlight WASH has to re-check its
     /// secondary line against the wash, not against the background: `muted` on
@@ -291,7 +291,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                     .foregroundColor(ink)
             }
             Text(badge.text)
-                .font(Font(palette.uiFont(.badge) as CTFont))
+                .font(font(.badge))
                 .foregroundColor(ink)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -318,7 +318,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
 
     private func shortcutLozenge(_ text: String) -> some View {
         Text(text)
-            .font(Font(palette.uiFont(.shortcut) as CTFont))
+            .font(font(.shortcut))
             .foregroundColor(Color(nsColor: onAccent ? palette.onPrimary(1) : palette.muted))
             .padding(.horizontal, metrics.shortcutHPad)
             .frame(height: metrics.shortcutHeight)
@@ -356,7 +356,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     }
 
     private var reorderGrip: some View {
-        let dot: CGFloat = 2, gap: CGFloat = 2.5
+        let dot = 2 * metrics.scale, gap = 2.5 * metrics.scale
         return VStack(spacing: gap) {
             ForEach(0..<3, id: \.self) { _ in
                 HStack(spacing: gap) {
@@ -453,14 +453,14 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                     .foregroundColor(Color(nsColor: item.isEmphasized ? palette.primary : palette.foreground))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(Font(palette.uiFont(.caption) as CTFont))
+                    .font(font(.caption))
                     .foregroundColor(Color(nsColor: palette.muted))
                     .lineLimit(1)
             }
         } else {
             Text(item.primary.uppercased())
                 .font(rowFont(TypeRole.sectionHeader))
-                .tracking(0.5)
+                .tracking(metrics.headerTracking)
                 .foregroundColor(Color(nsColor: item.isEmphasized ? palette.primary : palette.muted))
                 .lineLimit(1)
         }

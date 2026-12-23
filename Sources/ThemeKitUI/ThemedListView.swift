@@ -253,7 +253,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @State private var indicatorShown = false
     @State private var indicatorFade: Task<Void, Never>?
 
-    private var metrics: ListMetrics { .forDensity(style.density) }
+    private var metrics: ListMetrics { style.metrics }
     private var visible: [ListItem<ID>] { ListItem.visibleRows(items, collapsed: collapsed) }
     private var effectiveSelection: Set<ID> { preview?.selection ?? selection }
     private var effectiveHighlight: ID? { preview?.highlight ?? highlight }
@@ -858,9 +858,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
             if hidden > 0 {
                 Text("+\(hidden)")
-                    .font(Font(palette.uiFont(.badge) as CTFont))
+                    .font(Font(metrics.font(.badge, in: palette) as CTFont))
                     .foregroundColor(Color(nsColor: palette.onPrimary(1)))
-                    .padding(.horizontal, 7).frame(height: 16)
+                    .padding(.horizontal, 7).frame(height: 16 * metrics.scale)
                     .background(Capsule().fill(Color(nsColor: palette.primary)))
                     .padding(.horizontal, metrics.leadingInset).padding(.bottom, 6)
             }

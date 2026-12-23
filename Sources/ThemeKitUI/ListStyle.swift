@@ -10,6 +10,8 @@
 
 import AppKit
 import ListCore
+import Palette
+import PaletteKit
 
 public enum Density: Equatable { case comfortable, compact }
 public enum SelectionMode: Equatable { case none, single, multiple }   // .multiple is NEW (M2b)
@@ -23,6 +25,12 @@ public enum HighlightStyle: Equatable { case fill, outline }
 
 public struct ThemedListStyle {
     public var density: Density = .comfortable
+    /// Draws the rows larger or smaller as one piece: type, row heights, icons,
+    /// badges, insets and gaps are the density's own × this, on whole points. For
+    /// a list whose text size the user picks: pass
+    /// `size / TypeRole.body.token.pt`, the title's size at 1. Strokes, the
+    /// accent bar and corner radii keep their size.
+    public var rowScale: CGFloat = 1
     public var selectionMode: SelectionMode = .single
     public var selectionInk: SelectionInk = .wash
     public var highlightStyle: HighlightStyle = .fill
@@ -101,6 +109,11 @@ public struct ThemedListStyle {
     public var showsReorderGrip: Bool = true
 
     public init() {}
+
+    /// The metrics a list with this style lays its rows out by. A host that sizes
+    /// its window to the rows measures with these
+    /// (``ListItem/contentHeight(of:collapsed:metrics:)``).
+    public var metrics: ListMetrics { .forDensity(density, scale: rowScale) }
 }
 
 public struct ListMetrics {
@@ -117,6 +130,8 @@ public struct ListMetrics {
     public let badgeMaxText: CGFloat
     public let chevronPt, shortcutHeight, shortcutHPad, clusterGap, budgetMargin: CGFloat
     public let separatorBand, indentStep, disclosurePt, disclosureGap: CGFloat
+    /// What the row's type is multiplied by. The sizes above already hold it.
+    public let scale: CGFloat
 
     public var roundedRadius: CGFloat { 6 }            // Radius.md
     public var shortcutRadius: CGFloat { 4 }           // Radius.sm
@@ -124,6 +139,25 @@ public struct ListMetrics {
     public var textXOrigin: CGFloat { leadingInset + imageBox + gapImageToText }
     /// Header title left-shift when the header is collapsible (disclosurePt + disclosureGap).
     public var disclosureGutter: CGFloat { disclosurePt + disclosureGap }
+
+    /// The table for `d` with every row size × `scale`, on whole points
+    /// (`ThemedListStyle.rowScale`). An overload, not a default argument: the API
+    /// differ reads a changed label list as the old function being removed.
+    public static func forDensity(_ d: Density, scale: CGFloat) -> ListMetrics {
+        let m = forDensity(d)
+        func s(_ v: CGFloat) -> CGFloat { (v * scale).rounded() }
+        return ListMetrics(
+            singleRow: s(m.singleRow), twoLineRow: s(m.twoLineRow), header1: s(m.header1), header2: s(m.header2),
+            leadingInset: s(m.leadingInset), trailingInset: s(m.trailingInset), imageBox: s(m.imageBox),
+            iconGlyph: s(m.iconGlyph), gapImageToText: s(m.gapImageToText),
+            twoLineTop: s(m.twoLineTop), lineGap: s(m.lineGap), accentBar: m.accentBar, roundedHInset: m.roundedHInset,
+            badgeHeight: s(m.badgeHeight), badgeHPad: s(m.badgeHPad), badgeSymbolPt: s(m.badgeSymbolPt),
+            badgeGap: s(m.badgeGap), badgeMaxText: s(m.badgeMaxText),
+            chevronPt: s(m.chevronPt), shortcutHeight: s(m.shortcutHeight), shortcutHPad: s(m.shortcutHPad),
+            clusterGap: s(m.clusterGap), budgetMargin: s(m.budgetMargin),
+            separatorBand: s(m.separatorBand), indentStep: s(m.indentStep), disclosurePt: s(m.disclosurePt),
+            disclosureGap: s(m.disclosureGap), scale: scale)
+    }
 
     public static func forDensity(_ d: Density) -> ListMetrics {
         switch d {
@@ -134,7 +168,7 @@ public struct ListMetrics {
                 twoLineTop: 8, lineGap: 2, accentBar: 3, roundedHInset: 3,
                 badgeHeight: 16, badgeHPad: 6, badgeSymbolPt: 11, badgeGap: 4, badgeMaxText: 96,
                 chevronPt: 11, shortcutHeight: 16, shortcutHPad: 5, clusterGap: 6, budgetMargin: 8,
-                separatorBand: 9, indentStep: 16, disclosurePt: 11, disclosureGap: 5)
+                separatorBand: 9, indentStep: 16, disclosurePt: 11, disclosureGap: 5, scale: 1)
         case .compact:
             return ListMetrics(
                 singleRow: 26, twoLineRow: 40, header1: 24, header2: 40,   // header2 NOT shrunk in compact
@@ -142,7 +176,20 @@ public struct ListMetrics {
                 twoLineTop: 6, lineGap: 2, accentBar: 3, roundedHInset: 3,
                 badgeHeight: 14, badgeHPad: 6, badgeSymbolPt: 11, badgeGap: 4, badgeMaxText: 88,
                 chevronPt: 10, shortcutHeight: 14, shortcutHPad: 5, clusterGap: 6, budgetMargin: 8,
-                separatorBand: 7, indentStep: 14, disclosurePt: 10, disclosureGap: 5)
+                separatorBand: 7, indentStep: 14, disclosurePt: 10, disclosureGap: 5, scale: 1)
         }
     }
+}
+
+// The type of a row, for the drawing (`ThemedListRow`) and the measuring
+// (`ListController`) alike.
+extension ListMetrics {
+    /// `role`'s font at `scale`, in `weight` instead of the role's own when given.
+    @MainActor func font(_ role: TypeRole, weight: NSFont.Weight? = nil, in palette: ResolvedPalette) -> NSFont {
+        palette.uiFont(CGFloat(role.token.pt) * scale, weight ?? role.token.weight.nsWeight)
+    }
+    /// The size of a `secondaryMono` line.
+    var monoSecondaryPt: CGFloat { 11 * scale }
+    /// The letter spacing of a one-line section header.
+    var headerTracking: CGFloat { 0.5 * scale }
 }
