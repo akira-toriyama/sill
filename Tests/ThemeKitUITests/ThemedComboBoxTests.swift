@@ -217,7 +217,7 @@ final class ThemedComboBoxTests: XCTestCase {
         let (w, c) = hosted(["Apple", "Banana"])
         c.previewOpen = true
         let pr = c.comboProbe
-        XCTAssertFalse(pr.hasOpacityAnimation, "previewOpen snaps — no fade")
+        XCTAssertEqual(c.panel?.alphaValue, 1, "previewOpen snaps — no fade")
         XCTAssertTrue(pr.reduceMotionRespected, "and can never violate reduce-motion")
         _ = w
     }

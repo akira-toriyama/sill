@@ -248,7 +248,7 @@ public final class ThemedMenu: NSObject {
     private var _horizPreviewHighlight: String?
     private let container = NSView()             // rounded, bordered menu surface
 
-    private var panel: PopupPanel?
+    private(set) var panel: PopupPanel?
     private var isOpen = false
     private var isInvalidated = false
 
@@ -272,7 +272,6 @@ public final class ThemedMenu: NSObject {
     private var hoverWork: DispatchWorkItem?
     private let submenuHoverDelay: TimeInterval = 0.16
 
-    private var fadeGen = 0
     /// The in-flight deferred-submenu fetch while THIS menu is an open child.
     /// Cancelled on teardown so a hover-away / re-target stops the provider's work.
     private var itemsTask: Task<Void, Never>?
@@ -281,9 +280,7 @@ public final class ThemedMenu: NSObject {
 
     /// 0.14 s fade (a hair longer than the combo's 0.12 — a menu is taller, and the
     /// Grow scale wants a beat to read) + host glue (dismiss on move / close / resign).
-    /// `PopupFade.duration` is module-internal, so the Grow reads this local copy.
-    private let fadeDuration: TimeInterval = 0.14
-    private lazy var fade = PopupFade(duration: fadeDuration)
+    var fade = PopupFade(duration: 0.14)
     private let glue = PopupGlue()
 
     // Metrics (native-menu trims — MUI's 48/8 px touch metrics shrunk for macOS).
@@ -598,7 +595,7 @@ public final class ThemedMenu: NSObject {
         toolbar?.palette = palette          // transparent surface → the container shows through
         // Snap the panel surface / edge (these CALayer props would otherwise
         // implicitly cross-fade on a theme switch — combo parity).
-        layerTxn(animated: false) {
+        snapLayers {
             container.layer?.backgroundColor = menuSurface.cgColor
             container.layer?.borderColor = palette.border.cgColor
         }
@@ -637,7 +634,7 @@ public final class ThemedMenu: NSObject {
         removeMouseMonitor()
         glue.stop()
         clearContentHighlight()
-        fadeOut(animated: animated && !reduceMotion)
+        if let panel { fade.fadeOut(panel, animated: animated && !reduceMotion) }
         onOpenChange?(false)
     }
 
@@ -673,7 +670,6 @@ public final class ThemedMenu: NSObject {
             if installDismiss { startGlue() }           // rebind glue to the (possibly new) host / anchor
             return
         }
-        fadeGen &+= 1
         ensurePanel()
         isOpen = true
         filterText = ""
@@ -685,13 +681,12 @@ public final class ThemedMenu: NSObject {
         if installDismiss { previewHighlight = nil; clearContentHighlight() }
         if highlightsFirstOnOpen { moveContentHighlight(1) }
         reframe()
-        panel?.orderFrontRegardless()                   // NEVER makeKey — keep the host's focus
+        growIn(animated: animated)                      // NEVER makeKey — keep the host's focus
         if installDismiss {
             installKeyMonitor()
             installMouseMonitor(deferred: deferMouseMonitor)
             startGlue()
         }
-        growIn(animated: animated)
         onOpenChange?(true)
     }
 
@@ -903,7 +898,7 @@ public final class ThemedMenu: NSObject {
         guard isOpen else { return }
         isOpen = false
         clearContentHighlight()
-        fadeOut(animated: false)
+        if let panel { fade.fadeOut(panel, animated: false) }
         submenuRowOnScreen = nil
     }
 
@@ -1069,37 +1064,20 @@ public final class ThemedMenu: NSObject {
     // MARK: - Grow (corner-anchored scale + fade; reduce-motion gated)
 
     private func growIn(animated: Bool) {
-        guard let cl = container.layer else { return }
-        if !animated {
-            fade.fadeIn(cl, animated: false)            // snap to opacity 1, identity transform
-            return
-        }
-        // Opacity AND a transient corner-anchored scale in ONE transaction (MUI Grow,
+        guard let panel, let cl = container.layer else { return }
+        fade.fadeIn(panel, animated: animated)
+        guard animated else { return }
+        // The fade AND a transient corner-anchored scale together (MUI Grow,
         // simultaneous). The transform's MODEL stays identity (only an animation) so
         // a placement reframe mid-Grow never fights it.
         let from = ThemedMenu.growTransform(about: cornerPoint(in: cl.bounds), scale: growScale, bounds: cl.bounds)
-        cl.opacity = 0
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(fadeDuration)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-        cl.opacity = 1                                  // implicit fade (model → 1)
         let grow = CABasicAnimation(keyPath: "transform")
         grow.fromValue = NSValue(caTransform3D: from)
         grow.toValue = NSValue(caTransform3D: CATransform3DIdentity)
-        grow.duration = fadeDuration
+        grow.duration = fade.duration
         grow.timingFunction = CAMediaTimingFunction(name: .easeOut)
         grow.isRemovedOnCompletion = true
         cl.add(grow, forKey: "grow")
-        CATransaction.commit()
-    }
-
-    private func fadeOut(animated: Bool) {
-        guard let panel, let cl = container.layer else { return }
-        let gen = fadeGen
-        fade.fadeOut(cl, panel: panel, animated: animated) { [weak self] in
-            guard let self else { return false }
-            return self.fadeGen == gen && !self.isOpen
-        }
     }
 
     /// The pinned corner in the (UN-FLIPPED, y-up) layer space — the Grow origin.
@@ -1126,7 +1104,9 @@ public final class ThemedMenu: NSObject {
         return m
     }
 
-    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var reduceMotion: Bool {
+        fade.reduceMotion ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     deinit {
         removeMonitorSafely(keyMon)
@@ -1154,7 +1134,6 @@ extension ThemedMenu {
         let hasKeyMonitor: Bool
         let hasMouseMonitor: Bool
         let axMenuItemLabels: [String]    // synthetic per-row AX labels (actionable rows only)
-        let hasOpacityAnimation: Bool
         let reduceMotionRespected: Bool
         let childOpen: Bool               // a submenu child is currently shown
         let childRowID: String?           // the parent row owning the open child
@@ -1163,7 +1142,6 @@ extension ThemedMenu {
         let leafIsChild: Bool             // the active leaf is the child (keys route there)
     }
     var menuProbe: MenuProbe {
-        let animating = container.layer?.animation(forKey: "opacity") != nil
         return MenuProbe(
             isOpen: isOpen,
             filterText: filterText,
@@ -1178,8 +1156,7 @@ extension ThemedMenu {
             hasKeyMonitor: keyMon != nil,
             hasMouseMonitor: mouseMon != nil,
             axMenuItemLabels: axMenuItemLabels,
-            hasOpacityAnimation: animating,
-            reduceMotionRespected: !(reduceMotion && animating),
+            reduceMotionRespected: !(reduceMotion && (panel?.alphaValue ?? 1) < 1),
             childOpen: child?.isOpen ?? false,
             childRowID: childRowID,
             childRowCount: child?.controller.items.count ?? 0,

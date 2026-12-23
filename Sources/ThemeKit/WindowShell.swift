@@ -10,9 +10,9 @@
 // `PopupPanel.swift` (`themedPopupPanel` / `placePopup` / `PopupFade` — it moved up
 // with the tooltip / combo / menu at the #17b M5 retire): a transient popup is
 // `.popUpMenu`-level, never-key, and lives for one hover/open; a shell is
-// long-lived and can take key on demand. The two share only the tiny
-// `removeMonitorSafely` idea (each module keeps its own internal copy —
-// ThemeKit's lives in `Shared.swift`).
+// long-lived and can take key on demand. The two share the fade (`PopupFade` runs
+// `ShellFade`) and the tiny `removeMonitorSafely` idea (each module keeps its own
+// internal copy — ThemeKit's lives in `Shared.swift`).
 //
 // Why a factory, not a controller: the existing transient widgets each COMPOSE the
 // helpers their own way (tooltip ≠ combo ≠ menu), and the five apps' shells differ
@@ -261,14 +261,14 @@ public func sizeShellToContent(_ panel: NSPanel, max maxSize: CGSize? = nil) {
     panel.invalidateShadow()
 }
 
-// MARK: - Fade (the shell's own; separate from transient PopupFade)
+// MARK: - Fade (the transient popups' `PopupFade` runs on it too)
 
-/// Order a shell in/out with a window-opacity fade. The shell fades the WHOLE window
-/// (`animator().alphaValue`) — robust regardless of content layer-backing — where the
-/// transient `PopupFade` fades a content LAYER inside a shared `CATransaction`. The
-/// fade-out's deferred `orderOut` is gated by the caller's monotonic generation token
-/// (`shouldOrderOut`) so a quick re-show inside the fade can't be clobbered by a stale
-/// `orderOut`. Duration defaults to the family's standard enter step.
+/// Order a shell in/out with a window-opacity fade. It fades the WHOLE window
+/// (`animator().alphaValue`) — robust regardless of content layer-backing, and the
+/// shadow goes with it. The fade-out's deferred `orderOut` is gated by the caller's
+/// monotonic generation token (`shouldOrderOut`) so a quick re-show inside the fade
+/// can't be clobbered by a stale `orderOut`. Duration defaults to the family's
+/// standard enter step.
 @MainActor
 public struct ShellFade {
     public var duration: TimeInterval
