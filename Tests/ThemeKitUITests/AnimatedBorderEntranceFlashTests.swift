@@ -168,23 +168,27 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
                       "an entrance burst must survive a cold summon that outlives it before attach")
     }
 
+    /// The burst sits at an instant that the test cannot know: the roll stamps it on the
+    /// view's own clock, which starts at attach, and a loaded host delays either by more
+    /// than the burst lasts. So the frozen sample walks over the view's whole life, in
+    /// steps shorter than the burst.
     func testBumpAfterBirthStillRolls() {
-        let birth = Date()                 // ≈ the view's own @State birth stamp
+        let birth = Date()                 // no later than the view's own clock starts
         let (win, hosting) = host(border(token: 0))
         defer { win.orderOut(nil) }
         pump()
         let before = snapshot(hosting)
-
-        // Roll happens NOW — aim the frozen sample instant just past the roll's
-        // own stamp (elapsed at the swap + slack inside the 167 ms burst).
-        let elapsed = Date().timeIntervalSince(birth)
-        hosting.rootView = AnyView(border(token: 1, sampleAt: elapsed + 0.05)
-            .frame(width: side, height: side))
-        pump()
-        let after = snapshot(hosting)
-
         XCTAssertFalse(before.isEmpty)
-        XCTAssertNotEqual(before, after,
-                          "bumping flashToken after birth must still roll the burst")
+
+        var sampleAt = 0.0
+        var sawFlash = false
+        repeat {
+            hosting.rootView = AnyView(border(token: 1, sampleAt: sampleAt)
+                .frame(width: side, height: side))
+            pump(sampleAt == 0 ? 0.2 : 0.02)   // the first swap also rolls the burst
+            sawFlash = snapshot(hosting) != before
+            sampleAt += 0.1
+        } while !sawFlash && sampleAt < Date().timeIntervalSince(birth) + 0.1
+        XCTAssertTrue(sawFlash, "bumping flashToken after birth must still roll the burst")
     }
 }
