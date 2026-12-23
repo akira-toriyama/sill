@@ -104,11 +104,6 @@ public final class ThemedTooltip: NSObject {
     private var pendingShow: DispatchWorkItem?
     private var pendingHide: DispatchWorkItem?
 
-    /// Monotonic fade token. A fade-out's deferred `orderOut` only fires if no
-    /// newer present/hide superseded it — so a quick re-show inside the 0.16 s
-    /// fade can't be clobbered by the stale completion.
-    private var fadeGen = 0
-
     /// The shared 0.16 s fade (MUI Tooltip timing) + host glue.
     var fade = PopupFade(duration: ThemedTransition.Duration.enter)
     private let glue = PopupGlue()
@@ -190,7 +185,7 @@ public final class ThemedTooltip: NSObject {
         guard isShown else { return }
         isShown = false
         stopGlue()
-        fadeOut(animated: !reduceMotion)
+        if let panel { fade.fadeOut(panel, animated: !reduceMotion) }
     }
 
     /// Deterministic teardown: order out, drop the panel, remove the tracking
@@ -217,7 +212,6 @@ public final class ThemedTooltip: NSObject {
         // Already up → just re-resolve placement; don't re-register glue or
         // re-fade (a redundant show() / previewVisible toggle is idempotent).
         if isShown { reposition(); return }
-        fadeGen &+= 1               // supersede any pending fade-out completion
         ensurePanel()
         rebuild()
         reposition()
@@ -268,16 +262,6 @@ public final class ThemedTooltip: NSObject {
         p.contentView = host
         p.contentView?.setAccessibilityElement(false)
         panel = p
-    }
-
-    private func fadeOut(animated: Bool) {
-        guard let panel else { return }
-        // Order out only if this fade still stands (no re-show superseded it).
-        let gen = fadeGen
-        fade.fadeOut(panel, animated: animated) { [weak self] in
-            guard let self else { return true }      // nobody left to show it again
-            return self.fadeGen == gen && !self.isShown
-        }
     }
 
     // MARK: - Content (measure the text; the drawing is the SwiftUI bubble)

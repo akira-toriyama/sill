@@ -272,7 +272,6 @@ public final class ThemedMenu: NSObject {
     private var hoverWork: DispatchWorkItem?
     private let submenuHoverDelay: TimeInterval = 0.16
 
-    private var fadeGen = 0
     /// The in-flight deferred-submenu fetch while THIS menu is an open child.
     /// Cancelled on teardown so a hover-away / re-target stops the provider's work.
     private var itemsTask: Task<Void, Never>?
@@ -635,7 +634,7 @@ public final class ThemedMenu: NSObject {
         removeMouseMonitor()
         glue.stop()
         clearContentHighlight()
-        fadeOut(animated: animated && !reduceMotion)
+        if let panel { fade.fadeOut(panel, animated: animated && !reduceMotion) }
         onOpenChange?(false)
     }
 
@@ -671,7 +670,6 @@ public final class ThemedMenu: NSObject {
             if installDismiss { startGlue() }           // rebind glue to the (possibly new) host / anchor
             return
         }
-        fadeGen &+= 1
         ensurePanel()
         isOpen = true
         filterText = ""
@@ -900,7 +898,7 @@ public final class ThemedMenu: NSObject {
         guard isOpen else { return }
         isOpen = false
         clearContentHighlight()
-        fadeOut(animated: false)
+        if let panel { fade.fadeOut(panel, animated: false) }
         submenuRowOnScreen = nil
     }
 
@@ -1080,15 +1078,6 @@ public final class ThemedMenu: NSObject {
         grow.timingFunction = CAMediaTimingFunction(name: .easeOut)
         grow.isRemovedOnCompletion = true
         cl.add(grow, forKey: "grow")
-    }
-
-    private func fadeOut(animated: Bool) {
-        guard let panel else { return }
-        let gen = fadeGen
-        fade.fadeOut(panel, animated: animated) { [weak self] in
-            guard let self else { return true }         // nobody left to show it again
-            return self.fadeGen == gen && !self.isOpen
-        }
     }
 
     /// The pinned corner in the (UN-FLIPPED, y-up) layer space — the Grow origin.

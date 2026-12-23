@@ -37,6 +37,7 @@ import ThemeKit
 @MainActor
 final class PopupPanel: NSPanel {
     fileprivate(set) var interactive = false
+    fileprivate var fades = 0
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -351,11 +352,11 @@ func popupOriginFor(_ side: PopupSide, onScreen: CGRect, size: CGSize, gap: CGFl
 // MARK: - Fade (monotonic-token discipline)
 
 /// Order a popup in/out with `ShellFade`, the fade of the long-lived shells: the
-/// window's alpha, so the shadow fades with the content, and a timer that ends the
-/// fade-out with the display asleep too. The fade-out's deferred `orderOut` is gated
-/// by the caller's monotonic generation token (`shouldOrderOut`) so a quick re-show
-/// inside the fade can't be clobbered by a stale one — the #1 child-window bug after
-/// invalidateShadow.
+/// window's alpha, so the shadow fades with the content.
+///
+/// A timer ends each fade, unless a newer fade of the same panel has begun: without
+/// that check the end of a fade-out orders out a popup that was shown again meanwhile,
+/// the #1 child-window bug after invalidateShadow.
 ///
 /// A popup that fades out is already closed for its owner, so it takes no more
 /// pointer events: a click on it lands in the window below.
@@ -366,14 +367,28 @@ struct PopupFade {
     /// Order `panel` front (never key) and bring it to full opacity.
     func fadeIn(_ panel: PopupPanel, animated: Bool) {
         panel.ignoresMouseEvents = !panel.interactive
+        let isLatest = begin(on: panel)
         ShellFade(duration: duration).fadeIn(panel, animated: animated)
+        guard animated else { return }
+        // AppKit does not always move the alpha: in a test run on a host at load 180 no
+        // popup became opaque for over a minute. It would be open and invisible.
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            if isLatest() { panel.alphaValue = 1 }
+        }
     }
 
-    /// Fade `panel` out, then order it out if `shouldOrderOut()` still holds.
-    func fadeOut(_ panel: PopupPanel, animated: Bool,
-                 shouldOrderOut: @escaping @MainActor () -> Bool) {
+    /// Fade `panel` out, then order it out.
+    func fadeOut(_ panel: PopupPanel, animated: Bool) {
         panel.ignoresMouseEvents = true
-        ShellFade(duration: duration).fadeOut(panel, animated: animated, shouldOrderOut: shouldOrderOut)
+        ShellFade(duration: duration).fadeOut(panel, animated: animated,
+                                              shouldOrderOut: begin(on: panel))
+    }
+
+    /// Count a new fade of `panel`; the answer says whether it is still the last one.
+    private func begin(on panel: PopupPanel) -> @MainActor () -> Bool {
+        panel.fades &+= 1
+        let mine = panel.fades
+        return { panel.fades == mine }
     }
 }
 

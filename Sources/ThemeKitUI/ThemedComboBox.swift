@@ -186,7 +186,6 @@ public final class ThemedComboBox: NSObject {
     /// single row 0 is then the action row (highlightable / clickable / Enter).
     private var isActionRowActive: Bool { filtered.isEmpty && emptyActionText != nil }
 
-    private var fadeGen = 0                       // monotonic fade token (tooltip discipline)
     nonisolated(unsafe) private var localMon: Any?
 
     /// The shared 0.12 s fade + host glue (combo dismisses on the host resigning key).
@@ -505,7 +504,6 @@ public final class ThemedComboBox: NSObject {
     private func presentPopup(animated: Bool = true, installDismiss: Bool = true) {
         guard !isInvalidated, field.window != nil else { return }
         if isOpen { reframe(); return }              // idempotent re-show
-        fadeGen &+= 1
         ensurePanel()
         isOpen = true
         refilter()                                   // the field value may have changed since the last open
@@ -530,7 +528,7 @@ public final class ThemedComboBox: NSObject {
         controller.clearHighlight()
         stopGlue()
         removeMouseMonitor()
-        fadeOut(animated: animated && !reduceMotion)
+        if let panel { fade.fadeOut(panel, animated: animated && !reduceMotion) }
         onOpenChange?(false)
     }
 
@@ -618,18 +616,6 @@ public final class ThemedComboBox: NSObject {
         container.layer?.contentsScale = win.backingScaleFactor
 
         lastPopupFrame = frame
-    }
-
-    // MARK: - Fade (tooltip discipline: monotonic fadeGen guards the orderOut)
-
-    private func fadeOut(animated: Bool) {
-        guard let panel else { return }
-        // Order out only if this fade still stands (same generation, still closed).
-        let gen = fadeGen
-        fade.fadeOut(panel, animated: animated) { [weak self] in
-            guard let self else { return true }      // nobody left to show it again
-            return self.fadeGen == gen && !self.isOpen
-        }
     }
 
     // MARK: - Outside-click dismiss (single LOCAL monitor + key-window glue)
