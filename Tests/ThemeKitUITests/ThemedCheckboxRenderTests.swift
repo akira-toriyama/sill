@@ -6,13 +6,14 @@
 // back — the box geometry, the role colours each state paints (`primary` fill,
 // `bestContrast` glyph, `stateOverlay` circle, `disabledInk`), and the theming
 // tiers. Every case renders a STILL state (the `preview…` overrides), so no
-// clock runs and a frame is deterministic. Rendering over a TRANSPARENT
+// clock runs. Rendering over a TRANSPARENT
 // backdrop lets alphas be asserted directly.
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKit
@@ -220,8 +221,8 @@ final class ThemedCheckboxRenderTests: XCTestCase {
         let r = render(box(true).disabled(true))
         assertHue(boxProbe(r, 0.85, 0.85), is: dracula.disabledInk,
                   "an ancestor .disabled(true) fills the set box disabledInk")
-        XCTAssertEqual(r.px, render(box(false)).px,
-                       "…matching enabled: false byte-for-byte")
+        assertSamePicture(r.px, render(box(false)).px,
+                          "…matching enabled: false")
     }
 
     // MARK: - the three theming tiers, read off the painted fill

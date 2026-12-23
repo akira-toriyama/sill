@@ -51,8 +51,10 @@ final class PreviewSeamFrontTests: XCTestCase {
 
     /// The popup family's `PopupPanel` is internal to ThemeKitUI — matched by
     /// class name so this file needs no `@testable` (see the header note).
+    /// `NSApplication.shared`, not `NSApp`, which is nil until something touches
+    /// the singleton: these tests also run alone.
     private func visiblePanels() -> [NSWindow] {
-        NSApp.windows.filter { String(describing: type(of: $0)) == "PopupPanel" && $0.isVisible }
+        NSApplication.shared.windows.filter { String(describing: type(of: $0)) == "PopupPanel" && $0.isVisible }
     }
 
     // MARK: - (a) combo front seam

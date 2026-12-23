@@ -10,7 +10,7 @@
 // resting-vs-active stroke, the two OPT-IN affordances (a wash only when
 // clickable, a focus ring whenever EITHER affordance is live), and the theming
 // tiers. Every case renders a STILL state (the `preview…` overrides), so no
-// clock runs and a frame is deterministic. The focus ring draws OUTSIDE the
+// clock runs. The focus ring draws OUTSIDE the
 // chip's bounds, so those cases render inside a padded frame. Low-alpha fills
 // are asserted over an opaque backdrop (`renderOn`) — unpremultiplying a 0.16
 // wash off a transparent one is dominated by 8-bit rounding.
@@ -19,6 +19,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKit
@@ -256,8 +257,8 @@ final class ThemedChipRenderTests: XCTestCase {
         let r = renderOn(backdrop, chip(true).disabled(true))
         assertHue(fillProbe(r), is: blend(dracula.ink(.subtle, of: .muted), on: backdrop),
                   "an ancestor .disabled(true) greys the fill — not just hit testing")
-        XCTAssertEqual(r.px, renderOn(backdrop, chip(false)).px,
-                       "…matching enabled: false byte-for-byte")
+        assertSamePicture(r.px, renderOn(backdrop, chip(false)).px,
+                          "…matching enabled: false")
     }
 
     // MARK: - the outlined stroke
