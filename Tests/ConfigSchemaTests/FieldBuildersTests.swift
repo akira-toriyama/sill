@@ -184,7 +184,7 @@ final class FieldBuildersTests: XCTestCase {
             ("plain", "color = 3"), ("plain", "cols = 2.0"), ("plain", "gap = 1.5"),
             ("plain", "volume = inf"), ("plain", "path = 1"),
             ("plain", "edge = \"middle\""), ("plain", "intensity = \"\""),
-            ("plain", "speed = 0"), ("plain", "speed = nan"), ("plain", "noop = false"),
+            ("plain", "speed = 0"), ("plain", "speed = -1"), ("plain", "speed = nan"), ("plain", "noop = false"),
             ("plain", "noop = 1"), ("plain", "keys = 3"),
             ("plain", "pets = \"ghost\""), ("plain", "apps = \"x\""),
             ("optional", "cols = \"2\""), ("optional", "width = nan"),
@@ -203,18 +203,75 @@ final class FieldBuildersTests: XCTestCase {
         XCTAssertEqual(decode("[plain]\nwidth = inf").ring.width, 30)
         XCTAssertEqual(decode("[plain]\nwidth = -inf").ring.width, 0.5)
         XCTAssertEqual(try errors("[plain]\nwidth = inf").count, 1)
-        var narrow: Float = 7
-        XCTAssertFalse(ConfigSchema.Field<Float>.number("f", \.self, default: 7)
-            .take(.double(1e300), into: &narrow))
-        XCTAssertEqual(narrow, 7, "1e300 is infinite as a Float, and there is no bound")
     }
 
-    func testAParseRefusalKeepsTheSeedAndIsNotReported() throws {
-        var seed = Settings()
-        seed.tintOpt = HexColor(0x123456)
-        let toml = "[plain]\ncolor = \"bluish\"\npeek = \" \"\n[optional]\ntint = \"bluish\""
-        XCTAssertEqual(decode(toml, seed: seed), seed)
-        XCTAssertEqual(try errors(toml), [])
+    /// A refusal by the app's own conversion keeps the seed, and `decode` reports it,
+    /// because the declaration has nothing against the value.
+    func testOnlyDecodeReportsARefusal() throws {
+        struct Root: Equatable {
+            var color = HexColor(0x123456)
+            var tint: HexColor?
+            var font = "seed"
+            var id: UInt8 = 7
+            var width: Float = 7
+            var tags: [String: HexColor] = [:]
+        }
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
+            .init("", fields: [
+                .string("color", \.color, default: "red", parse: parseColorToken)
+                    .hint { $0.isEmpty ? nil : "write a color name or #RRGGBB" },
+                .string("tint", \.tint, parse: parseColorToken),
+                .string("font", \.font, domain: ["mono"], default: "mono") { $0 == "any" ? $0 : nil },
+                .int("id", \.id, default: 1),
+                .number("width", \.width, default: 1),
+            ]),
+            .map("tags", \.tags, entry: .string("<name>", \.self, parse: parseColorToken)),
+        ])
+        func check(
+            _ toml: String, decode: String? = nil, validate: String? = nil, line: UInt = #line
+        ) throws {
+            let tree = try Toml.parse(toml)
+            var root = Root()
+            XCTAssertEqual(spec.decode(tree, into: &root).map(\.message),
+                           decode.map { [$0] } ?? [], line: line)
+            XCTAssertEqual(root, Root(), line: line)
+            XCTAssertEqual(spec.validate(tree).map(\.message),
+                           validate.map { [$0] } ?? [], line: line)
+        }
+        try check("color = \"bluish\"",
+                  decode: "color: 'bluish' is not accepted: write a color name or #RRGGBB")
+        try check("color = \"\"", decode: "color: '' is not accepted")
+        try check("tint = \"bluish\"", decode: "tint: 'bluish' is not accepted")
+        try check("id = 300", decode: "id: 300 is not accepted")
+        try check("width = 1e300", decode: "width: 1e+300 is not accepted")
+        try check("tags = { a = \"bluish\" }", decode: "tags.a: 'bluish' is not accepted")
+        try check("color = 3", validate: "color: expected string")
+        try check("font = \"serif\"", validate: "font: 'serif' not in [mono]")
+
+        var root = Root()
+        let refused = spec.decode(["id": .int(300)], into: &root)
+        XCTAssertEqual(refused.map(\.rule), [.refused(key: "id")])
+    }
+
+    func testAHintReplacesTheListOfNames() throws {
+        struct Root { var theme = "", pets: [String] = [] }
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [.init("", fields: [
+            .string("theme", \.theme, domain: canonicalThemeNames, default: "nord")
+                .hint { themeNameHint($0) },
+            .strings("pets", \.pets, domain: ["chomp", "ghost"], default: [])
+                .hint { $0 == "gost" ? "did you mean 'ghost'?" : nil },
+        ])])
+        func messages(_ toml: String) throws -> [String] {
+            spec.validate(try Toml.parse(toml)).map(\.message)
+        }
+        XCTAssertEqual(try messages("theme = \"drakula\""),
+                       ["theme: 'drakula' is not accepted: did you mean 'dracula'?"])
+        let retired = try XCTUnwrap(try messages("theme = \"catppuccin-latte\"").first)
+        XCTAssertTrue(retired.hasPrefix(
+            "theme: 'catppuccin-latte' is not accepted: retired from the sill catalog in v1.36.0"), retired)
+        XCTAssertEqual(try messages("theme = \"Dracula\"\npets = [\"gost\", \"ghost\", \"cat\"]"),
+                       ["pets[0]: 'gost' is not accepted: did you mean 'ghost'?",
+                        "pets[2]: 'cat' not in [chomp, ghost]"])
     }
 
     func testListsDropOnlyTheBadElement() throws {
@@ -234,10 +291,11 @@ final class FieldBuildersTests: XCTestCase {
             $0 = $1.asDouble ?? -1
             return true
         })
+        let spec = ConfigSchema.Spec(title: "t", sections: [.init("", fields: [field])])
         var seconds = 3.0
-        XCTAssertFalse(field.take(.double(2500.5), into: &seconds))
+        XCTAssertEqual(spec.decode(["ms": .double(2500.5)], into: &seconds), [])
         XCTAssertEqual(seconds, 3)
-        XCTAssertTrue(field.take(.int(2500), into: &seconds))
+        XCTAssertEqual(spec.decode(["ms": .int(2500)], into: &seconds), [])
         XCTAssertEqual(seconds, 2500)
     }
 

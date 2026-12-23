@@ -39,7 +39,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `PaletteKit` | `resolve(ThemeSpec) → ResolvedPalette` · `pal` · `ink`/`onPrimary` · フォント | AppKit / `@MainActor` |
 | `Effects` | `EffectSpec` · アニメーションするテーマ · 粒子 · 退場と登場の動き（`resolveExit` / `resolveEntrance`。語彙は `Palette` の `ExitEffect` / `EntranceEffect`、数値はアプリが渡す） | AppKit（animator） |
 | `ColorBridge` | `NSColor(_: HexColor)` だけ。`PaletteKit` と `Effects` の両方が再 export するので、どちらを import しても、両方を import しても使える。product は無い | AppKit |
-| `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、誤りを報告し、その JSON Schema も出力する。行（`[[x]]`）と、名前をユーザーが決める表（`[x.<name>]`）も同じ宣言で書く。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視する。log は出さず、`validate` と `decode` が報告を返す（[docs/config-schema.md](docs/config-schema.md)） | 純粋 |
+| `ConfigSchema` | 1 つの `Spec<Root>` が、config.toml を decode し、誤りを報告し、その JSON Schema も出力する。行（`[[x]]`）と、名前をユーザーが決める表（`[x.<name>]`）も同じ宣言で書く。キーは型付きの builder（`FieldBuilders.swift`）で書く: 範囲外は丸め、使えない値は無視する。`ConfigFile` が、ファイルを 1 回だけ読んで parse し、報告に行と桁を付け、エディタ用の schema を横に書き出す。log は出さず、報告を返す（[docs/config-schema.md](docs/config-schema.md)） | 純粋 |
 | `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`（[docs/clikit.md](docs/clikit.md)） | 純粋 |
 | `LogKit` | `Log(app:)` — family の `/tmp/<app>.log` + `<APP>_DEBUG` の 2 段階の logger。追記用の handle は 1 プロセスに 1 つ | 純粋 |
 | `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — family の設定ファイルの watcher: atomic な保存をまたいでパスを追い、無いファイルやディレクトリを待つ。trailing debounce、`@MainActor` | 純粋 |

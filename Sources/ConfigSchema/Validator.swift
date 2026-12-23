@@ -135,7 +135,7 @@ extension FieldShape {
         }
     }
 
-    fileprivate func validate(
+    func validate(
         _ value: Toml.Value, at path: [Toml.PathSegment], _ errors: inout [ValidationError]
     ) {
         if rejected {
@@ -187,7 +187,17 @@ extension FieldShape {
         guard let domain, matchName(name, in: domain) == nil else { return }
         errors.append(ValidationError(
             path, .notInEnum(key: path.lastKey, value: name, allowed: domain),
-            "'\(name)' not in [\(domain.joined(separator: ", "))]"))
+            hint?(name).map { "'\(name)' is not accepted: \($0)" }
+                ?? "'\(name)' not in [\(domain.joined(separator: ", "))]"))
+    }
+
+    /// The report of a value that is right by the declaration, and that the app's
+    /// own conversion refused.
+    func refusal(of value: Toml.Value, at path: [Toml.PathSegment]) -> ValidationError {
+        let shown = value.asString.map { "'\($0)'" } ?? value.asDouble.map(trim) ?? "the value"
+        let hint = value.asString.flatMap { self.hint?($0) }.map { ": \($0)" } ?? ""
+        return ValidationError(
+            path, .refused(key: path.lastKey), "\(shown) is not accepted\(hint)")
     }
 
     private func validate(
@@ -198,8 +208,11 @@ extension FieldShape {
             errors.append(ValidationError(
                 path, .outOfRange(key: path.lastKey, detail: detail), detail))
         }
-        if let above, number <= above { report(">", above) }
-        if let min, number < min { report("≥", min) }
+        if let above, number <= above {
+            report(">", above)
+        } else if let min, number < min {
+            report("≥", min)
+        }
         if let max, number > max { report("≤", max) }
     }
 

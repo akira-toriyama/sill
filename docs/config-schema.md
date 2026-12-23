@@ -3,13 +3,14 @@
 `ConfigSchema` is the pure module (Foundation and `Toml`) through which the apps
 read `config.toml`. An app declares the file once, as a `ConfigSchema.Spec<Root>`,
 and that one value fills the app's config struct, reports what is wrong with the
-file, and emits the JSON Schema the editor uses.
+file, and emits the JSON Schema the editor uses. A `ConfigFile` puts the spec to
+work on the file on disk.
 
 What each type and builder promises is written once, in the comments of
 [`Sources/ConfigSchema/`](../Sources/ConfigSchema): `ConfigSchema.swift` for the
-types, `FieldBuilders.swift` for the keys, `Decode.swift` for rows and maps. This
-page is the guide: how to declare a file, who reports what, and how to move an app
-from the v11 API.
+types, `FieldBuilders.swift` for the keys, `Decode.swift` for rows and maps,
+`ConfigFile.swift` for the file. This page is the guide: how to declare a file and
+load it, who reports what, and how to move an app from the v11 API.
 
 ## Declaring a file
 
@@ -59,12 +60,7 @@ let spec = ConfigSchema.Spec<Config>(title: "demo config", sections: [
     .map("alias", \.aliases, entry: .string("<name>", \.self)),
 ])
 
-func load(_ text: String) throws -> (Config, [ValidationError]) {
-    let tree = try Toml.parse(text)
-    var config = Config()
-    let found = spec.decode(tree, into: &config)
-    return (config, spec.validate(tree) + found)
-}
+let file = ConfigFile("~/.config/demo/config.toml", seed: Config(), spec: spec)
 ```
 
 - A key path reaches any depth of the model (`\.trail.width`), so the config struct
@@ -88,13 +84,51 @@ func load(_ text: String) throws -> (Config, [ValidationError]) {
 
 `AppConfigTests` declares the shapes of perch, wand, facet and chord, one spec each.
 
+## Loading the file
+
+`file.load()` reads the file once and parses it once. It answers with a
+`ConfigLoad`:
+
+| `status` | The file | `root` | `isValid` |
+|---|---|---|---|
+| `.missing` | does not exist | the seed | true |
+| `.unreadable` | cannot be read, or is not UTF-8 | nil | false |
+| `.malformed` | is not TOML | nil | false |
+| `.read` | was decoded | the config | false when something is reported that is not a note |
+
+`ConfigFileTests` has a test for each row. An app uses the answer in three places:
+
+```swift
+let load = file.load()
+for line in load.messages { log.line("config: \(line)") }
+
+config = load.root ?? file.seed              // at start
+if let root = load.root { config = root }    // after the file changed
+
+// `config --validate`
+let lines = load.messages.map { "demo: \($0)" }
+guard load.isValid else { return .fail(1, lines.joined(separator: "\n")) }
+```
+
+A refused file exits 1, as a violation does. Exit 2 is the usage error of
+[CLIKit](clikit.md#exit-codes).
+
+- `messages` gives each report its line and column in the file, as in
+  `ring.width (config.toml:2:9): must be ≤ 30 (got 99)`. An app that has error
+  kinds of its own reads `errors`, and takes the place from `span`.
+- `tree` is the parsed file with the place of every key. An app that reads some
+  rows itself reads them there, and does not parse the file again.
+- `load(text:)` answers the same for text that is not on disk, such as a test's.
+- `installSchema()` writes `config.schema.json` beside the file, where the
+  directive `#:schema ./config.schema.json` finds it.
+
 ## What `finish` is for
 
 `finish` receives a decoded row and answers what the config stores. Use it for what
 one table's declaration cannot say: a rule about a value (`isolate` needs a
 `match`), a conversion of the whole row, a name the app reserves. Answering nil
-drops the entry. `entry.report` tells the user why, and `entry[key]` reads the raw
-value of a key.
+drops the entry. `entry.report` tells the user why, and points at one key with
+`at:`. `entry[key]` reads the raw value of a key.
 
 A rule that compares two rows, such as unique names, runs in the app after the
 decode. Put it in `constraints:` so that a reader of the schema learns about it.
@@ -104,10 +138,11 @@ decode. Put it in `constraints:` so that a reader of the schema learns about it.
 | | reports |
 |---|---|
 | `validate` | everything the declaration can judge: unknown and rejected names, missing keys, broken rules, wrong types, values out of range or outside a domain |
-| `decode` | what `finish` reported, and an entry whose name means the same as another's (`[desktop.01]` beside `[desktop.1]`) |
+| `decode` | a value that a `parse:` or an `apply` refused, what `finish` reported, and an entry whose name means the same as another's (`[desktop.01]` beside `[desktop.1]`) |
 
-The two lists do not overlap, so an app shows both. Three properties hold between
-them:
+The two lists do not overlap, so `ConfigFile` shows both, and one mistake is one
+line (`ConfigFileTests.testEveryMistakeIsReportedOnceAndPlaced`). An app that also
+logs from a `parse:` says it twice. Three properties hold between the lists:
 
 - A value reported as a wrong type is not used, and a name that `decode` accepts is
   not reported. `" Neon "` reads as `neon` in both. The editor is stricter: JSON
@@ -126,35 +161,37 @@ them:
   `validate` and marked by the editor
   (`ValidatorTests.testUnknownTopLevelNamesAreReported`).
 
-One refusal has no report: a `parse:` closure that answers nil. The key keeps its
-seed, and if the key is required, or a rule needs it, its row is dropped. Give such a
-key a `domain:` when its values can be listed
-(`FieldBuildersTests.testAParseRefusalKeepsTheSeedAndIsNotReported`).
+A refused value is reported as `'bluish' is not accepted`, or with the list of its
+`domain:`. `Field.hint` puts something more useful in place of the list: what to
+write, or the name the user probably meant. For a key that holds a theme name,
+Palette has the text, retired themes included:
 
-`Toml.parse` leaves a `[header]` with no key under it out of its tree (swift-toml-edit
-3.0.1, measured on 2026-12-22), so neither function sees one. An empty `[nope]`, or an
-empty `[battery]` without its required keys, is an error in the emitted schema only.
-`[[header]]` and `x = {}` are in the tree.
+```swift
+.string("theme", \.theme, domain: canonicalThemeNames, default: "nord")
+    .hint { themeNameHint($0) }     // 'drakula' is not accepted: did you mean 'dracula'?
+```
 
 ## Moving an app from v11
 
 `SchemaDescriptor` and its types are gone, not deprecated, and `decode` reads the
 nested tree. Move each app in one pull request.
 
-1. Decode from `Toml.parse`, and show `validate(tree) + decode(tree, into:)`.
-   `Toml.parse` throws on a file it cannot read, where `parseFlat` skipped the line,
-   so decide what the app does then (keep the last good config, or the seeds).
+1. Declare a `ConfigFile`, and delete the app's own load, validate and schema
+   writer. A file with a line that is not TOML is refused as a whole, where
+   `parseFlat` skipped the line.
 2. Point the key paths at the real model and delete the flat struct in between.
 3. Move each hand-written row loop into `.rows` or `.tables`: the keys become
    builders, "drop the row without X" becomes `.required()` or a rule, and the rest
    of the loop body becomes `finish`.
 4. Regenerate the committed schema and read its diff.
-5. Say in the app's release notes what a user sees change: unknown top-level tables
-   and keys are reported, and a value of the wrong type that the app used to accept
-   is ignored.
+5. Say in the app's release notes what a user sees change: a file that is not TOML
+   is refused as a whole, unknown top-level tables and keys are reported, and a value
+   of the wrong type that the app used to accept is ignored.
 
-| v11 | v12 |
+| v11 | v13 |
 |---|---|
+| the app's `load`, `validate`, `warnSchemaViolations`, `schemaPath`, `installSchema` | `ConfigFile` |
+| a builder that logs a clamp, an unknown name or a refusal | the builder without the log; `ConfigLoad.messages` has the line |
 | `decode(Toml.parseFlat(text).tables, into:)` | `decode(try Toml.parse(text), into:)`, which returns `[ValidationError]` |
 | `Section(h, kind: .arrayOfTables, fields:)` | `.rows(h, …, row:)` |
 | `Section(h, kind: .dynamicTable, dynamicValue: DynamicValue(keyPattern:shape:))` | `.tables(h, …, keyPattern:, table:)` |
@@ -188,4 +225,5 @@ Per app:
   decode through `.rows` and `.tables`. `ConfigSchemaDriftTests` reads a row's
   fields through `Section.fields`, which is empty for rows.
 - **halo** — no rows. `color-cycle-ms = 2500.5` is reported and ignored; v11
-  reported it and used it.
+  reported it and used it. `color = "not a color"` is reported; v11 ignored it
+  without a word.

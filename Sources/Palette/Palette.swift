@@ -824,6 +824,17 @@ extension RetiredTheme {
     }
 }
 
+/// What to tell the user about a name `classifyThemeName` does not accept: the
+/// tombstone's `story`, or the nearest name. nil for a live name, and when
+/// nothing reads close. Its shape is the one `ConfigSchema.Field.hint` takes.
+public func themeNameHint(_ raw: String, extras: [String] = []) -> String? {
+    switch classifyThemeName(raw, extras: extras) {
+    case .canonical: return nil
+    case .retired(let theme): return theme.story
+    case .unknown(let suggestion): return suggestion.map { "did you mean '\($0)'?" }
+    }
+}
+
 /// Resolve the `random` meta-name to a concrete catalog name, stable for
 /// the caller to keep (paletteFor's own `random` roll re-rolls per call,
 /// which is why every app resolved the NAME first). Excludes `system` —

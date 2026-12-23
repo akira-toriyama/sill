@@ -109,6 +109,25 @@ final class ValidatorTests: XCTestCase {
         ])
     }
 
+    /// swift-toml-edit 3.0.1 left a `[header]` without a key out of the tree.
+    func testEmptyTablesAreChecked() throws {
+        XCTAssertEqual(try messages("[nope]\n[options]"), ["nope: unknown table 'nope'"])
+        let battery = ConfigSchema.Spec<Root>(title: "t", sections: [
+            .init("battery", fields: [.schemaOnly("threshold").required()]),
+        ])
+        XCTAssertEqual(battery.validate(try Toml.parse("[battery]")).map(\.message),
+                       ["battery: required key 'threshold' is missing"])
+        XCTAssertEqual(battery.validate(try Toml.parse("")), [])
+    }
+
+    func testANumberBelowTwoBoundsIsReportedOnce() throws {
+        let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
+            .init("", fields: [.schemaOnly("n", .scalar(.number), min: 0.5, above: 0)]),
+        ])
+        XCTAssertEqual(spec.validate(["n": .int(-1)]).map(\.message), ["n: must be > 0 (got -1)"])
+        XCTAssertEqual(spec.validate(["n": .double(0.2)]).map(\.message), ["n: must be ≥ 0.5 (got 0.2)"])
+    }
+
     func testRequiredAtTheTopLevel() throws {
         let spec = ConfigSchema.Spec<Root>(title: "t", sections: [
             .init("", fields: [.schemaOnly("name").required()]),
