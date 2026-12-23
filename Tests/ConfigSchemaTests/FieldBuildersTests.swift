@@ -3,7 +3,7 @@ import Foundation
 import Palette
 import Toml
 import XCTest
-import ConfigSchema
+@testable import ConfigSchema
 
 private enum Edge: String, CaseIterable { case top, bottom, leftSide = "Left-Side" }
 
@@ -18,6 +18,7 @@ private struct Settings: Equatable {
     var cols = 4
     var gap: CGFloat = 0
     var volume = 0.3
+    var speed = 1.0
     var path = "seed"
     var peek = "seed"
     var edge = Edge.bottom
@@ -26,6 +27,8 @@ private struct Settings: Equatable {
     var apps = ["seed"]
     var tags = ["seed"]
     var bespoke = "seed"
+    var keys = ["seed"]
+    var noop = false
 
     var glowOpt: Bool?
     var colsOpt: Int?
@@ -63,6 +66,9 @@ private func makeSpec() -> ConfigSchema.Spec<Settings> {
         .strings("apps", \.apps, default: []),
         .strings("tags", \.tags, domain: ["red", "blue"], default: ["red"]),
         .schemaOnly("bespoke", .scalar(.integer), min: 1, max: 9, default: .int(5)),
+        .number("speed", \.speed, above: 0, default: 1),
+        .stringOrStrings("keys", \.keys),
+        .flag("noop", \.noop),
     ]
     let optional: [Field] = [
         .bool("glow", \.glowOpt),
@@ -84,7 +90,7 @@ final class FieldBuildersTests: XCTestCase {
 
     private func decode(_ toml: String, seed: Settings = Settings()) -> Settings {
         var out = seed
-        makeSpec().decode(Toml.parseFlat(toml).tables, into: &out)
+        XCTAssertEqual(makeSpec().decode(try Toml.parse(toml), into: &out), [])
         return out
     }
 
@@ -110,6 +116,9 @@ final class FieldBuildersTests: XCTestCase {
         apps = ["A*", ""]
         tags = ["blue", "red"]
         bespoke = 7
+        speed = 0.5
+        keys = "cmd - c"
+        noop = true
         [optional]
         glow = true
         cols = 2
@@ -127,6 +136,7 @@ final class FieldBuildersTests: XCTestCase {
         want.path = " As Is "; want.peek = "tab"
         want.edge = .top; want.intensity = .wild; want.pets = [.ghost, .chomp]
         want.apps = ["A*", ""]; want.tags = ["blue", "red"]
+        want.speed = 0.5; want.keys = ["cmd - c"]; want.noop = true
         want.glowOpt = true; want.colsOpt = 2; want.gapOpt = 3; want.widthOpt = 1.5
         want.pathOpt = "p"; want.themeOpt = ""; want.edgeOpt = .leftSide
         want.tintOpt = HexColor(0xFF0000); want.rolesOpt = []
@@ -150,7 +160,7 @@ final class FieldBuildersTests: XCTestCase {
             XCTAssertEqual(decode(toml)[keyPath: path], want, line, line: at)
             let key = String(line.prefix { $0 != " " })
             let found = try errors(toml)
-            XCTAssertEqual(found.map(\.path), [[section, key]], line, line: at)
+            XCTAssertEqual(found.map(\.pathString), ["\(section).\(key)"], line, line: at)
             guard case .outOfRange? = found.first?.rule else {
                 return XCTFail("\(line): \(found)", line: at)
             }
@@ -174,6 +184,8 @@ final class FieldBuildersTests: XCTestCase {
             ("plain", "color = 3"), ("plain", "cols = 2.0"), ("plain", "gap = 1.5"),
             ("plain", "volume = inf"), ("plain", "path = 1"),
             ("plain", "edge = \"middle\""), ("plain", "intensity = \"\""),
+            ("plain", "speed = 0"), ("plain", "speed = nan"), ("plain", "noop = false"),
+            ("plain", "noop = 1"), ("plain", "keys = 3"),
             ("plain", "pets = \"ghost\""), ("plain", "apps = \"x\""),
             ("optional", "cols = \"2\""), ("optional", "width = nan"),
             ("optional", "width = -inf"), ("optional", "edge = \"middle\""),
@@ -192,7 +204,8 @@ final class FieldBuildersTests: XCTestCase {
         XCTAssertEqual(decode("[plain]\nwidth = -inf").ring.width, 0.5)
         XCTAssertEqual(try errors("[plain]\nwidth = inf").count, 1)
         var narrow: Float = 7
-        ConfigSchema.Field<Float>.number("f", \.self, default: 7).apply(&narrow, .double(1e300))
+        XCTAssertFalse(ConfigSchema.Field<Float>.number("f", \.self, default: 7)
+            .take(.double(1e300), into: &narrow))
         XCTAssertEqual(narrow, 7, "1e300 is infinite as a Float, and there is no bound")
     }
 
@@ -210,7 +223,22 @@ final class FieldBuildersTests: XCTestCase {
         XCTAssertEqual(got.pets, [.chomp])
         XCTAssertEqual(got.tags, ["blue"])
         XCTAssertEqual(Set(try errors(toml).map(\.pathString)),
-                       ["plain.pets[1]", "plain.pets[2]", "plain.tags[0]", "plain.tags[1]"])
+                       ["plain.pets[1]", "plain.pets[2]", "plain.tags[0]"])
+        XCTAssertEqual(decode("[plain]\nkeys = [\"a\", 1, \"b\"]").keys, ["a", "b"])
+    }
+
+    /// halo's `color-cycle-ms = 2500.5` was reported as "expected integer" and used
+    /// all the same, because its own `apply` read a double.
+    func testAnApplyNeverSeesAValueOfAnotherType() throws {
+        let field = ConfigSchema.Field<Double>(key: "ms", kind: .scalar(.integer), apply: {
+            $0 = $1.asDouble ?? -1
+            return true
+        })
+        var seconds = 3.0
+        XCTAssertFalse(field.take(.double(2500.5), into: &seconds))
+        XCTAssertEqual(seconds, 3)
+        XCTAssertTrue(field.take(.int(2500), into: &seconds))
+        XCTAssertEqual(seconds, 2500)
     }
 
     func testNamesMatchLooselyAndAreWrittenInTheDomainSpelling() {
@@ -238,6 +266,8 @@ final class FieldBuildersTests: XCTestCase {
         XCTAssertEqual(try field("plain", "pets"),
                        ["type": "array", "default": [String](),
                         "items": ["type": "string", "enum": ["chomp", "ghost"]]])
+        XCTAssertEqual(try field("plain", "speed"),
+                       ["type": "number", "exclusiveMinimum": 0, "default": 1])
         XCTAssertEqual(try field("plain", "bespoke"),
                        ["type": "integer", "minimum": 1, "maximum": 9, "default": 5])
         let edge = try field("plain", "edge")
