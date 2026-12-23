@@ -50,11 +50,12 @@ final class PopupPanel: NSPanel {
         super.sendEvent(event)
     }
 
+    /// Not `mouseExited`, which only ends a hover.
     private static let pointerEvents: NSEvent.EventTypeMask = [
         .leftMouseDown, .leftMouseUp, .leftMouseDragged,
         .rightMouseDown, .rightMouseUp, .rightMouseDragged,
         .otherMouseDown, .otherMouseUp, .otherMouseDragged,
-        .mouseMoved, .mouseEntered, .mouseExited, .scrollWheel,
+        .mouseMoved, .mouseEntered, .scrollWheel,
     ]
 }
 
