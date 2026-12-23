@@ -163,7 +163,7 @@ public final class ThemedComboBox: NSObject {
     private var committedValue = ""             // last committed label; the blur-revert target
     private var filtered: [Item] = []
 
-    private var panel: PopupPanel?
+    private(set) var panel: PopupPanel?
     private let container = NSView()             // rounded, bordered popup surface
     // #17b M3: the SwiftUI list, driven imperatively via `controller`, hosted in an
     // AppKit `HostingListView` (its `mouseUp` does the synchronous row-click commit).
@@ -190,7 +190,7 @@ public final class ThemedComboBox: NSObject {
     nonisolated(unsafe) private var localMon: Any?
 
     /// The shared 0.12 s fade + host glue (combo dismisses on the host resigning key).
-    private let fade = PopupFade(duration: ThemedTransition.Duration.exit)
+    var fade = PopupFade(duration: ThemedTransition.Duration.exit)
     private let glue = PopupGlue()
 
     // Probe state (set by reframe()).
@@ -256,7 +256,7 @@ public final class ThemedComboBox: NSObject {
         // container edge + surface are ALSO read back by `comboProbe` as the real
         // rendered state, so keep painting them here even though the hosted list
         // paints its own surface on top.
-        layerTxn(animated: false) {
+        snapLayers {
             container.layer?.backgroundColor = listSurface.cgColor
             container.layer?.borderColor = palette.border.cgColor
         }
@@ -512,9 +512,8 @@ public final class ThemedComboBox: NSObject {
                                                      // (a commit pushes the label silently) → never reopen stale
         syncList()
         reframe()
-        if let panel { panel.orderFrontRegardless() }   // NEVER makeKey — keep the field first responder
         if installDismiss { startGlue(); installMouseMonitor() }
-        fadeIn(animated: animated && !reduceMotion)
+        if let panel { fade.fadeIn(panel, animated: animated && !reduceMotion) }   // NEVER makeKey — keep the field first responder
         onOpenChange?(true)
     }
 
@@ -623,17 +622,12 @@ public final class ThemedComboBox: NSObject {
 
     // MARK: - Fade (tooltip discipline: monotonic fadeGen guards the orderOut)
 
-    private func fadeIn(animated: Bool) {
-        guard panel != nil, let cl = container.layer else { return }
-        fade.fadeIn(cl, animated: animated)
-    }
-
     private func fadeOut(animated: Bool) {
-        guard let panel, let cl = container.layer else { return }
+        guard let panel else { return }
         // Order out only if this fade still stands (same generation, still closed).
         let gen = fadeGen
-        fade.fadeOut(cl, panel: panel, animated: animated) { [weak self] in
-            guard let self else { return false }
+        fade.fadeOut(panel, animated: animated) { [weak self] in
+            guard let self else { return true }      // nobody left to show it again
             return self.fadeGen == gen && !self.isOpen
         }
     }
@@ -723,7 +717,6 @@ extension ThemedComboBox {
         let noOptions: Bool
         let emptyActionActive: Bool     // an actionable empty row is offered (0 matches + emptyActionRow)
         let emptyActionLabel: String?   // its resolved label
-        let hasOpacityAnimation: Bool
         let reduceMotionRespected: Bool
     }
 
@@ -741,7 +734,6 @@ extension ThemedComboBox {
     }
 
     var comboProbe: ComboProbe {
-        let animating = container.layer?.animation(forKey: "opacity") != nil
         return ComboProbe(
             isOpen: isOpen,
             filteredCount: filtered.count,
@@ -756,8 +748,7 @@ extension ThemedComboBox {
             noOptions: filtered.isEmpty,
             emptyActionActive: isActionRowActive,
             emptyActionLabel: emptyActionText,
-            hasOpacityAnimation: animating,
-            reduceMotionRespected: !(reduceMotion && animating))
+            reduceMotionRespected: !(reduceMotion && (panel?.alphaValue ?? 1) < 1))
     }
 }
 #endif

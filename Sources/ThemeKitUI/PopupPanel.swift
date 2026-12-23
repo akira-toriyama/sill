@@ -9,9 +9,9 @@
 // `ThemedMenu` was the third consumer. The factory is a PURE refactor —
 // every per-widget DIFFERENCE is preserved as an explicit parameter, NOT unified:
 //   * `interactive` → `ignoresMouseEvents` (tooltip click-through, combo/menu live);
-//   * `PopupFade(duration:)` keeps each widget's own fade (combo 0.12s, tooltip
-//     0.16s) — a static screenshot can't catch a 20 ms delta, so unifying here
-//     would falsely read green;
+//   * `PopupFade(duration:)` keeps each widget's own fade (combo 0.12s, menu 0.14s,
+//     tooltip 0.16s) — a static screenshot can't catch a 20 ms delta, so unifying
+//     here would falsely read green;
 //   * placement is a per-case enum so the combo's 1-D below/above flip and the
 //     tooltip's 4-side arrow placement each reproduce byte-for-byte.
 //
@@ -19,12 +19,12 @@
 // app that builds a popup window of its own (facet's inline editors, on a
 // `ThemeKit.WindowShell`) takes only the frame arithmetic from here, so that it
 // opens where a themed menu would. The shell for long-lived panels is separate
-// (#17i); the two share only the tiny `removeMonitorSafely` idea (each module keeps
-// its own copy).
+// (#17i); the two share the fade (`ShellFade`) and the tiny `removeMonitorSafely`
+// idea (each module keeps its own copy).
 
 import AppKit
 import QuartzCore
-import Motion
+import ThemeKit
 
 // MARK: - PopupPanel (never key — the non-activating discipline)
 
@@ -32,12 +32,29 @@ import Motion
 /// ordering it in front cannot resign the host window's key state or its first
 /// responder. Combo relies on this (a row click must not steal the field's first
 /// responder); the tooltip never makes itself key anyway (it is click-through),
-/// so the override is harmless there. Receives mouse events only when its owner
-/// sets `ignoresMouseEvents = false` (see `themedPopupPanel(interactive:)`).
+/// so the override is harmless there. Receives mouse events only when it is
+/// `interactive` and not fading out (see `PopupFade`).
 @MainActor
 final class PopupPanel: NSPanel {
+    fileprivate(set) var interactive = false
+
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// `ignoresMouseEvents` only keeps the window server from choosing this window
+    /// for the next event. One already on its way, such as the release of a press
+    /// that began before the popup closed, still arrives and would commit a row.
+    override func sendEvent(_ event: NSEvent) {
+        if ignoresMouseEvents, Self.pointerEvents.contains(.init(type: event.type)) { return }
+        super.sendEvent(event)
+    }
+
+    private static let pointerEvents: NSEvent.EventTypeMask = [
+        .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+        .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+        .otherMouseDown, .otherMouseUp, .otherMouseDragged,
+        .mouseMoved, .mouseEntered, .mouseExited, .scrollWheel,
+    ]
 }
 
 /// Build the shared themed popup panel: a borderless `.nonactivatingPanel` at
@@ -88,6 +105,7 @@ func themedPopupPanel(interactive: Bool, role: NSAccessibility.Role) -> PopupPan
     // instance instead.
     p.hidesOnDeactivate = popupHidesOnDeactivate(NSApplication.shared.activationPolicy())
     p.level = .popUpMenu                 // above .floating
+    p.interactive = interactive
     p.ignoresMouseEvents = !interactive  // tooltip click-through; combo/menu live
     p.hasShadow = true
     p.isOpaque = false
@@ -332,74 +350,39 @@ func popupOriginFor(_ side: PopupSide, onScreen: CGRect, size: CGSize, gap: CGFl
 
 // MARK: - Fade (monotonic-token discipline)
 
-/// Order a panel in/out with an opacity fade. The fade-out's deferred `orderOut`
-/// is gated by the caller's monotonic generation token (`shouldOrderOut`) so a
-/// quick re-show inside the fade can't be clobbered by a stale completion — the
-/// #1 child-window bug after invalidateShadow. Duration is a PARAM (combo 0.12s,
-/// tooltip 0.16s) so this is behavior-neutral for both consumers.
+/// Order a popup in/out with `ShellFade`, the fade of the long-lived shells: the
+/// window's alpha, so the shadow fades with the content, and a timer that ends the
+/// fade-out with the display asleep too. The fade-out's deferred `orderOut` is gated
+/// by the caller's monotonic generation token (`shouldOrderOut`) so a quick re-show
+/// inside the fade can't be clobbered by a stale one — the #1 child-window bug after
+/// invalidateShadow.
+///
+/// A popup that fades out is already closed for its owner, so it takes no more
+/// pointer events: a click on it lands in the window below.
 @MainActor
 struct PopupFade {
-    let duration: TimeInterval
+    var duration: TimeInterval
 
-    init(duration: TimeInterval) { self.duration = duration }
-
-    /// Bring `layer` to opacity 1. The caller orders the panel front BEFORE this
-    /// (the two widgets do it at different points in their show flow).
-    func fadeIn(_ layer: CALayer, animated: Bool) {
-        if animated {
-            layer.opacity = 0
-            transact(animated: true) { layer.opacity = 1 }
-        } else {
-            transact(animated: false) { layer.opacity = 1 }
-        }
+    /// Order `panel` front (never key) and bring it to full opacity.
+    func fadeIn(_ panel: PopupPanel, animated: Bool) {
+        panel.ignoresMouseEvents = !panel.interactive
+        ShellFade(duration: duration).fadeIn(panel, animated: animated)
     }
 
-    /// Fade `layer` to 0, then `orderOut` the panel — but only if `shouldOrderOut()`
-    /// still holds when the animation completes (same fade generation, still hidden).
-    func fadeOut(_ layer: CALayer, panel: NSPanel, animated: Bool,
+    /// Fade `panel` out, then order it out if `shouldOrderOut()` still holds.
+    func fadeOut(_ panel: PopupPanel, animated: Bool,
                  shouldOrderOut: @escaping @MainActor () -> Bool) {
-        if animated {
-            CATransaction.begin()
-            CATransaction.setAnimationDuration(duration)
-            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-            CATransaction.setCompletionBlock {
-                MainActor.assumeIsolated {
-                    if shouldOrderOut() { panel.orderOut(nil) }
-                }
-            }
-            layer.opacity = 0
-            CATransaction.commit()
-        } else {
-            transact(animated: false) { layer.opacity = 0 }
-            panel.orderOut(nil)
-        }
-    }
-
-    /// A snapped (or `duration`-eased) layer mutation. Delegates to the shared
-    /// `layerTxn`, passing this fade's own length (combo / tooltip) as the
-    /// animated duration.
-    func transact(animated: Bool, _ body: () -> Void) {
-        layerTxn(animated: animated, duration: duration, body)
+        panel.ignoresMouseEvents = true
+        ShellFade(duration: duration).fadeOut(panel, animated: animated, shouldOrderOut: shouldOrderOut)
     }
 }
 
-/// A snapped or eased CALayer mutation — the single `CATransaction` wrapper the
-/// popup widgets share (ThemeKitUI's copy of ThemeKit's internal helper, moved
-/// here with this file at the #17b M5 retire; the M3/M4 per-widget inline snap
-/// blocks fold back into it). `animated: true` eases over `duration` (default =
-/// the standard enter step) with the system ease-out; `animated: false` disables
-/// implicit actions so the change snaps (a theme switch must not smear).
+/// A CALayer mutation with implicit actions off, so the change snaps (a theme switch
+/// must not smear).
 @MainActor
-func layerTxn(animated: Bool,
-              duration: TimeInterval = ThemedTransition.Duration.enter,
-              _ body: () -> Void) {
+func snapLayers(_ body: () -> Void) {
     CATransaction.begin()
-    if animated {
-        CATransaction.setAnimationDuration(duration)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-    } else {
-        CATransaction.setDisableActions(true)
-    }
+    CATransaction.setDisableActions(true)
     body()
     CATransaction.commit()
 }

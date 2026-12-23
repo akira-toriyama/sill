@@ -97,7 +97,7 @@ public final class ThemedTooltip: NSObject {
     /// rebuild / reposition.
     private var hosting: NSHostingView<TooltipBubble>?
 
-    private var panel: PopupPanel?
+    private(set) var panel: PopupPanel?
     private var isShown = false
     private var isInvalidated = false
 
@@ -110,7 +110,7 @@ public final class ThemedTooltip: NSObject {
     private var fadeGen = 0
 
     /// The shared 0.16 s fade (MUI Tooltip timing) + host glue.
-    private let fade = PopupFade(duration: ThemedTransition.Duration.enter)
+    var fade = PopupFade(duration: ThemedTransition.Duration.enter)
     private let glue = PopupGlue()
 
     /// Last measured fill (surface) size, padding included; arrow excluded.
@@ -223,7 +223,7 @@ public final class ThemedTooltip: NSObject {
         reposition()
         isShown = true
         startGlue()
-        fadeIn(animated: animated)
+        if let panel { fade.fadeIn(panel, animated: animated) }   // NEVER makeKey — must not steal focus
     }
 
     // MARK: - Hover debounce (tracking area ON THE ANCHOR; owner = self)
@@ -264,25 +264,18 @@ public final class ThemedTooltip: NSObject {
         // the anchor's accessibilityHelp instead).
         let p = themedPopupPanel(interactive: false, role: .unknown)
         let host = NSHostingView(rootView: bubble())
-        host.wantsLayer = true                     // the PopupFade surface
         hosting = host
         p.contentView = host
         p.contentView?.setAccessibilityElement(false)
         panel = p
     }
 
-    private func fadeIn(animated: Bool) {
-        guard let panel, let hl = hosting?.layer else { return }
-        panel.orderFrontRegardless()         // NEVER makeKey — must not steal focus
-        fade.fadeIn(hl, animated: animated)
-    }
-
     private func fadeOut(animated: Bool) {
-        guard let panel, let hl = hosting?.layer else { return }
+        guard let panel else { return }
         // Order out only if this fade still stands (no re-show superseded it).
         let gen = fadeGen
-        fade.fadeOut(hl, panel: panel, animated: animated) { [weak self] in
-            guard let self else { return false }
+        fade.fadeOut(panel, animated: animated) { [weak self] in
+            guard let self else { return true }      // nobody left to show it again
             return self.fadeGen == gen && !self.isShown
         }
     }
@@ -612,13 +605,11 @@ extension ThemedTooltip {
         let bubbleFrame: CGRect        // screen coords, post-clamp
         let arrowCross: CGFloat        // arrow centre, panel-local (cross axis)
         let cornerRadius: CGFloat
-        let hasOpacityAnimation: Bool   // a live fade is attached to the bubble layer
         let panelOrderedIn: Bool        // the panel window is actually on screen
         let reduceMotionRespected: Bool
         let axHelpOnAnchor: String?
     }
     var tooltipProbe: TooltipProbe {
-        let animating = hosting?.layer?.animation(forKey: "opacity") != nil
         return TooltipProbe(
             isVisible: isShown,
             resolvedSide: resolvedSide,
@@ -627,9 +618,8 @@ extension ThemedTooltip {
             bubbleFrame: lastBubbleFrame,
             arrowCross: lastArrowCross,
             cornerRadius: cornerRadius,
-            hasOpacityAnimation: animating,
             panelOrderedIn: panel?.isVisible ?? false,
-            reduceMotionRespected: !(reduceMotion && animating),
+            reduceMotionRespected: !(reduceMotion && (panel?.alphaValue ?? 1) < 1),
             axHelpOnAnchor: _anchor?.accessibilityHelp())
     }
 }

@@ -177,13 +177,13 @@ final class ThemedTooltipTests: XCTestCase {
     }
 
     /// The preview / capture seam force-shows WITHOUT a fade — deterministic in
-    /// CI regardless of the system reduce-motion setting (a previewed bubble must
-    /// never attach an opacity animation, so a static screenshot is stable).
+    /// CI regardless of the system reduce-motion setting (a previewed bubble is
+    /// opaque at once, so a static screenshot is stable).
     func testPreviewVisibleSnapsWithoutAnimation() {
         let (w, _, t) = anchored(at: NSRect(x: 300, y: 300, width: 40, height: 24))
         t.previewVisible = true
         let pr = t.tooltipProbe
-        XCTAssertFalse(pr.hasOpacityAnimation, "previewVisible snaps — no fade animation attached")
+        XCTAssertEqual(t.panel?.alphaValue, 1, "previewVisible snaps — no fade")
         XCTAssertTrue(pr.reduceMotionRespected, "and so it can never violate reduce-motion")
         _ = w
     }
