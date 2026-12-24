@@ -121,6 +121,31 @@ public struct ListItem<ID: Hashable & Sendable> {
         var c = self; c.accent = color; return c
     }
 
+    /// The ink on this row's `.solidAccent` fill, in the place of black or white,
+    /// whichever contrasts more with the fill. For a look that puts white on a fill
+    /// where the rule picks black, as a macOS menu does on the system blue. It also
+    /// counts on a row without an `accent` of its own. nil (default) = the rule.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var accentInk: HexColor?
+
+    /// A copy that paints in its own accent, with `ink` on it (see ``accentInk``).
+    public func accented(_ color: HexColor?, ink: HexColor?) -> ListItem {
+        var c = accented(color); c.accentInk = ink; return c
+    }
+
+    /// The ink of this row's text while it is disabled, in the place of the theme's:
+    /// a "(no items)" row is quieter than a row that cannot be used now. nil
+    /// (default) = the theme's `disabledInk`.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var disabledInk: HexColor?
+
+    /// A disabled copy with its text in `ink` (see ``disabledInk``).
+    public func disabled(ink: HexColor?) -> ListItem {
+        var c = self; c.isDisabled = true; c.disabledInk = ink; return c
+    }
+
     /// `tint` colours the whole row in the place of the 3pt bar: the title, a template
     /// leading image, and the fill, wash and ring of a selected or highlighted row. A
     /// section header takes it for its title and glyph. Badges, the trailing accessory

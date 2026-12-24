@@ -30,6 +30,8 @@ public final class OffscreenWindow {
         settle()
     }
     public func close() { window.orderOut(nil) }
+    /// The pixels the view shows now.
+    public var picture: Raster { rasterize(window.contentView!) }
 
     /// Let SwiftUI lay out and deliver what the last change caused.
     public func settle() {

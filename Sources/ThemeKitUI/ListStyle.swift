@@ -31,8 +31,19 @@ public struct ThemedListStyle {
     /// `size / TypeRole.body.token.pt`, the title's size at 1. Strokes, the
     /// accent bar and corner radii keep their size.
     public var rowScale: CGFloat = 1
+    /// Sizes to use in the place of the density's, in points as drawn: `rowScale` does
+    /// not change them. For a list that has to match a look the density table does not
+    /// hold: `[\.twoLineRow: 38, \.header1: 22]`.
+    public var sizes: [WritableKeyPath<ListMetrics, CGFloat>: CGFloat] = [:]
+    /// The size and weight of a text of the rows, in the place of its role's own;
+    /// `rowScale` does not change it either. `.body` is the title, `.secondaryBody` the
+    /// second line, `.sectionHeader` a section header without a subtitle.
+    public var types: [TypeRole: TypeToken] = [:]
     public var selectionMode: SelectionMode = .single
     public var selectionInk: SelectionInk = .wash
+    /// How strong the second line of a row is on a `.solidAccent` fill: the alpha of
+    /// the ink that the title has there.
+    public var accentSecondaryStrength: CGFloat = 0.65
     public var highlightStyle: HighlightStyle = .fill
     public var roundedSelection: Bool = false
     /// Draw a 1.5pt ring in the accent around the highlighted row's fill, for a wash too
@@ -113,36 +124,62 @@ public struct ThemedListStyle {
     public var draggable: Bool = false
     public var dragMode: DragMode = .both
     public var showsReorderGrip: Bool = true
+    /// Draw the lifted rows under the pointer as the highlight draws a row, in the
+    /// place of rows at rest on a card with an accent border.
+    public var highlightsDragGhost: Bool = false
+    /// Lean the lifted rows into the sideways motion of the pointer.
+    public var tiltsDragGhost: Bool = true
+    /// How far the insertion line stays from both edges of the list. nil (default): the
+    /// line runs from the text of the row, where it starts with a dot, to the edge.
+    public var insertionLineInset: CGFloat? = nil
 
     public init() {}
 
     /// The metrics a list with this style lays its rows out by. A host that sizes
     /// its window to the rows measures with these
     /// (``ListItem/contentHeight(of:collapsed:metrics:)``).
-    public var metrics: ListMetrics { .forDensity(density, scale: rowScale) }
+    public var metrics: ListMetrics {
+        var m = ListMetrics.forDensity(density, scale: rowScale)
+        for (size, value) in sizes { m[keyPath: size] = value }
+        m.types = types
+        return m
+    }
 }
 
 public struct ListMetrics {
-    public let singleRow, twoLineRow, header1, header2: CGFloat
-    public let leadingInset, trailingInset, imageBox, iconGlyph, gapImageToText: CGFloat
-    public let twoLineTop, lineGap, accentBar, roundedHInset: CGFloat
-    public let badgeHeight, badgeHPad, badgeSymbolPt, badgeGap: CGFloat
+    public var singleRow, twoLineRow, header1, header2: CGFloat
+    /// Where a section header starts, before its indent.
+    public var headerInset: CGFloat
+    /// The letter spacing of a section header without a subtitle.
+    public var headerTracking: CGFloat
+    public var leadingInset, trailingInset, imageBox, iconGlyph, gapImageToText: CGFloat
+    /// Where the title of a row with a second line starts, from the top of the row, once
+    /// `ThemedListStyle.sizes` sets it. Until then the two lines are in the row's middle.
+    public var twoLineTop: CGFloat
+    /// The gap between the two lines of a row or of a section header.
+    public var lineGap: CGFloat
+    public var accentBar, roundedHInset: CGFloat
+    /// The corners of the rounded fill (`roundedSelection`), of the cursor ring and of
+    /// the drop ring.
+    public var roundedRadius: CGFloat
+    public var badgeHeight, badgeHPad, badgeSymbolPt, badgeGap: CGFloat
     /// Cap on a badge's TEXT width; past it the label truncates (tail) instead
     /// of pushing the row's title out. The cluster is `.fixedSize()` — it never
     /// compresses, the text budget yields — so without a cap one long mark name
     /// eats the whole primary line, and a host that wants readable words is
     /// forced to drop the words. Measured by `ListController.badgeWidth` under
     /// the same cap, so layout and draw agree.
-    public let badgeMaxText: CGFloat
+    public var badgeMaxText: CGFloat
     /// The column of `ThemedListStyle.showsCheckColumn`, its gap to the text included, and
     /// the size of the checkmark at its leading edge.
-    public let checkColumn, checkPt: CGFloat
-    public let chevronPt, shortcutHeight, shortcutHPad, clusterGap, budgetMargin: CGFloat
-    public let separatorBand, indentStep, disclosurePt, disclosureGap: CGFloat
+    public var checkColumn, checkPt: CGFloat
+    public var chevronPt, shortcutHeight, shortcutHPad, clusterGap, budgetMargin: CGFloat
+    public var separatorBand, indentStep, disclosurePt, disclosureGap: CGFloat
     /// What the row's type is multiplied by. The sizes above already hold it.
     public let scale: CGFloat
+    /// `ThemedListStyle.types`.
+    fileprivate(set) var types: [TypeRole: TypeToken] = [:]
 
-    public var roundedRadius: CGFloat { 6 }            // Radius.md
     public var shortcutRadius: CGFloat { 4 }           // Radius.sm
     /// Text x when the leading image column is reserved (leadingInset + imageBox + gap).
     public var textXOrigin: CGFloat { leadingInset + imageBox + gapImageToText }
@@ -162,9 +199,11 @@ public struct ListMetrics {
         func s(_ v: CGFloat) -> CGFloat { (v * scale).rounded() }
         return ListMetrics(
             singleRow: s(m.singleRow), twoLineRow: s(m.twoLineRow), header1: s(m.header1), header2: s(m.header2),
+            headerInset: s(m.headerInset), headerTracking: m.headerTracking * scale,
             leadingInset: s(m.leadingInset), trailingInset: s(m.trailingInset), imageBox: s(m.imageBox),
             iconGlyph: s(m.iconGlyph), gapImageToText: s(m.gapImageToText),
             twoLineTop: s(m.twoLineTop), lineGap: s(m.lineGap), accentBar: m.accentBar, roundedHInset: m.roundedHInset,
+            roundedRadius: m.roundedRadius,
             badgeHeight: s(m.badgeHeight), badgeHPad: s(m.badgeHPad), badgeSymbolPt: s(m.badgeSymbolPt),
             badgeGap: s(m.badgeGap), badgeMaxText: s(m.badgeMaxText),
             checkColumn: s(m.checkColumn), checkPt: s(m.checkPt),
@@ -179,8 +218,9 @@ public struct ListMetrics {
         case .comfortable:
             return ListMetrics(
                 singleRow: 30, twoLineRow: 46, header1: 28, header2: 40,
+                headerInset: 12, headerTracking: 0.5,
                 leadingInset: 12, trailingInset: 12, imageBox: 24, iconGlyph: 18, gapImageToText: 8,
-                twoLineTop: 8, lineGap: 2, accentBar: 3, roundedHInset: 3,
+                twoLineTop: 8, lineGap: 2, accentBar: 3, roundedHInset: 3, roundedRadius: 6,
                 badgeHeight: 16, badgeHPad: 6, badgeSymbolPt: 11, badgeGap: 4, badgeMaxText: 96,
                 checkColumn: 18, checkPt: 12,
                 chevronPt: 11, shortcutHeight: 16, shortcutHPad: 5, clusterGap: 6, budgetMargin: 8,
@@ -188,8 +228,9 @@ public struct ListMetrics {
         case .compact:
             return ListMetrics(
                 singleRow: 26, twoLineRow: 40, header1: 24, header2: 40,   // header2 NOT shrunk in compact
+                headerInset: 10, headerTracking: 0.5,
                 leadingInset: 10, trailingInset: 10, imageBox: 20, iconGlyph: 16, gapImageToText: 6,
-                twoLineTop: 6, lineGap: 2, accentBar: 3, roundedHInset: 3,
+                twoLineTop: 6, lineGap: 2, accentBar: 3, roundedHInset: 3, roundedRadius: 6,
                 badgeHeight: 14, badgeHPad: 6, badgeSymbolPt: 11, badgeGap: 4, badgeMaxText: 88,
                 checkColumn: 18, checkPt: 12,
                 chevronPt: 10, shortcutHeight: 14, shortcutHPad: 5, clusterGap: 6, budgetMargin: 8,
@@ -201,12 +242,19 @@ public struct ListMetrics {
 // The type of a row, for the drawing (`ThemedListRow`) and the measuring
 // (`ListController`) alike.
 extension ListMetrics {
-    /// `role`'s font at `scale`, in `weight` instead of the role's own when given.
-    @MainActor func font(_ role: TypeRole, weight: NSFont.Weight? = nil, in palette: ResolvedPalette) -> NSFont {
-        palette.uiFont(CGFloat(role.token.pt) * scale, weight ?? role.token.weight.nsWeight)
+    /// The size and weight `role` has in a row.
+    private func type(of role: TypeRole) -> (pt: CGFloat, weight: NSFont.Weight) {
+        if let own = types[role] { return (CGFloat(own.pt), own.weight.nsWeight) }
+        return (CGFloat(role.token.pt) * scale, role.token.weight.nsWeight)
     }
-    /// The size of a `secondaryMono` line.
-    var monoSecondaryPt: CGFloat { 11 * scale }
-    /// The letter spacing of a one-line section header.
-    var headerTracking: CGFloat { 0.5 * scale }
+    /// `role`'s font in a row, in `weight` instead of the role's own when given.
+    @MainActor func font(_ role: TypeRole, weight: NSFont.Weight? = nil, in palette: ResolvedPalette) -> NSFont {
+        let type = type(of: role)
+        return palette.uiFont(type.pt, weight ?? type.weight)
+    }
+    /// The font of a `secondaryMono` line: the second line's, monospaced in every theme.
+    var monoSecondaryFont: NSFont {
+        let type = type(of: .secondaryBody)
+        return .monospacedSystemFont(ofSize: type.pt, weight: type.weight)
+    }
 }

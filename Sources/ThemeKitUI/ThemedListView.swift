@@ -866,12 +866,33 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     @ViewBuilder private func ghostCard(width: CGFloat) -> some View {
+        let ground = Color(nsColor: palette.background ?? .windowBackgroundColor)
+        let rows = ghostRows.frame(width: width, alignment: .leading)
+        Group {
+            if style.highlightsDragGhost {
+                // The ground is for a wash and for a header, which cover nothing.
+                let rounded = style.roundedSelection
+                rows.background(RoundedRectangle(cornerRadius: rounded ? metrics.roundedRadius : 0).fill(ground)
+                    .padding(.horizontal, rounded ? metrics.roundedHInset : 0))
+                    // One shadow for the card; without it each text and row casts its own.
+                    .compositingGroup()
+            } else {
+                rows.background(ground)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: palette.primary), lineWidth: 1))
+            }
+        }
+        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+    }
+
+    @ViewBuilder private var ghostRows: some View {
         let shown = Array(ghostItems.prefix(ghostRowCap))
         let hidden = ghostItems.count - shown.count
         VStack(alignment: .leading, spacing: 0) {
             ForEach(shown, id: \.id) { item in
                 ThemedListRow(item: item, metrics: metrics, style: style, palette: palette,
-                              isSelected: false, isHighlighted: false, surfaceOpaque: true)
+                              isSelected: false, isHighlighted: style.highlightsDragGhost,
+                              surfaceOpaque: true)
             }
             if hidden > 0 {
                 Text("+\(hidden)")
@@ -882,11 +903,6 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                     .padding(.horizontal, metrics.leadingInset).padding(.bottom, 6)
             }
         }
-        .frame(width: width, alignment: .leading)
-        .background(Color(nsColor: palette.background ?? .windowBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: palette.primary), lineWidth: 1))
-        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
     }
 
     @ViewBuilder private var dragGhostLayer: some View {
@@ -895,7 +911,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                 if let centre = ghostCentre(in: proxy.size) {
                     let width = max(120, proxy.size.width - 24)
                     ghostCard(width: width)
-                        .rotationEffect(.degrees(Double(dragState?.tilt ?? 0)))
+                        .rotationEffect(.degrees(style.tiltsDragGhost ? Double(dragState?.tilt ?? 0) : 0))
                         .position(CGPoint(x: ghostClampedX(centre.x, ghostWidth: width,
                                                            contentWidth: proxy.size.width),
                                           y: centre.y))
