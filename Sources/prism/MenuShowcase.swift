@@ -128,6 +128,7 @@ private let mockMenuContentHeight: CGFloat = 196
     m.widthRange = 180...360
     m.ownsKeyboard = true
     m.dismissesFromOtherApps = true
+    m.dismissesOnHostFrameChange = false
 }
 
 /// Right-click a row and the pop-up menu opens at the pointer.

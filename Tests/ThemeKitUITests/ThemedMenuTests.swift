@@ -1026,6 +1026,73 @@ final class ThemedMenuTests: XCTestCase {
         m.dismiss(animated: false)
     }
 
+    /// A host on the screen with room around it, and a menu open at a point in it.
+    private func pointMenu(_ configure: (ThemedMenu) -> Void = { _ in }) throws -> (ThemedMenu, NSWindow) {
+        guard let vf = NSScreen.main?.visibleFrame else { throw XCTSkip("no screen") }
+        let (m, anchor) = anchoredMenuAt(CGPoint(x: vf.midX, y: vf.midY), cascadeItems())
+        configure(m)
+        let win = try XCTUnwrap(anchor.window)
+        win.isReleasedWhenClosed = false
+        m.present(at: CGPoint(x: 40, y: 40), in: win)
+        return (m, win)
+    }
+
+    /// The host grows at its bottom edge, as facet's tree does when it gets a row.
+    private func addARow(to win: NSWindow) {
+        var frame = win.frame
+        frame.size.height += 30
+        frame.origin.y -= 30
+        win.setFrame(frame, display: false)
+    }
+
+    func testAMenuAtAPointClosesWhenItsHostMovesOrChangesSize() throws {
+        let (resized, resizedHost) = try pointMenu()
+        addARow(to: resizedHost)
+        XCTAssertFalse(resized.menuProbe.isOpen)
+        let (moved, movedHost) = try pointMenu()
+        movedHost.setFrameOrigin(CGPoint(x: movedHost.frame.minX - 50, y: movedHost.frame.minY))
+        XCTAssertFalse(moved.menuProbe.isOpen)
+    }
+
+    func testAMenuAtAPointStaysWhereItOpenedWhenAsked() throws {
+        let (m, win) = try pointMenu { $0.dismissesOnHostFrameChange = false; $0.filtersByTyping = true }
+        let opened = m.menuProbe.menuFrame
+        m._openSubmenu("more")
+        let submenu = m._child?.menuProbe.menuFrame
+        addARow(to: win)
+        win.setFrameOrigin(CGPoint(x: win.frame.minX - 50, y: win.frame.minY))
+        XCTAssertTrue(m.menuProbe.isOpen)
+        XCTAssertEqual(m.menuProbe.menuFrame, opened)
+        XCTAssertTrue(m.menuProbe.childOpen)
+        XCTAssertEqual(m._child?.menuProbe.menuFrame, submenu)
+        // Typing places the menu again.
+        type("b", into: m)
+        XCTAssertEqual(m.menuProbe.rowTitles, ["B"])
+        XCTAssertEqual(m.menuProbe.menuFrame.maxY, opened.maxY)
+        XCTAssertEqual(m.menuProbe.menuFrame.minX, opened.minX)
+        m.dismiss(animated: false)
+    }
+
+    func testAMenuAtAPointClosesWithItsHost() throws {
+        for closesOnFrameChange in [true, false] {
+            let (m, win) = try pointMenu { $0.dismissesOnHostFrameChange = closesOnFrameChange }
+            win.close()
+            XCTAssertFalse(m.menuProbe.isOpen, "dismissesOnHostFrameChange \(closesOnFrameChange)")
+        }
+    }
+
+    func testADropDownFollowsItsAnchorWhateverTheOptionSays() throws {
+        let (m, win) = try pointMenu { $0.dismissesOnHostFrameChange = false }
+        m.dismiss(animated: false)
+        let anchor = try XCTUnwrap(win.contentView?.subviews.first)
+        m.present(from: anchor)
+        let opened = m.menuProbe.menuFrame
+        win.setFrameOrigin(CGPoint(x: win.frame.minX - 50, y: win.frame.minY))
+        XCTAssertTrue(m.menuProbe.isOpen)
+        XCTAssertEqual(m.menuProbe.menuFrame, opened.offsetBy(dx: -50, dy: 0))
+        m.dismiss(animated: false)
+    }
+
     /// A list's `onSecondaryClick` hears of the click in a monitor of its own, which may run
     /// before the menu's.
     func testARightClickElsewhereMovesAnOpenContextMenu() throws {
