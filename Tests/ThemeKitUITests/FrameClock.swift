@@ -35,10 +35,11 @@ final class FrameClock {
         return reaches { count.frames >= goal }
     }
 
-    /// Whether `draws`, a count of what another view drew, comes to a stop within 300
-    /// frames: it stays the same for 30.
+    /// Whether `draws`, a count of what another view drew, comes to a stop within 90
+    /// frames: it stays the same for 30. More frames would let a clock run on for seconds
+    /// after a flash, and a loaded host draws fewer of them in the same time, not more.
     func seesTheEnd(of draws: () -> Int) -> Bool {
-        for _ in 0 ..< 10 {
+        for _ in 0 ..< 3 {
             let before = draws()
             guard pass(30) else { return false }
             if draws() == before { return true }
