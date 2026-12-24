@@ -54,6 +54,10 @@ let package = Package(
         .library(name: "ThemeKit", targets: ["ThemeKit"]),
         .library(name: "ThemeKitUI", targets: ["ThemeKitUI"]),
         .library(name: "MarkdownKitUI", targets: ["MarkdownKitUI"]),
+        // For TEST targets only, here and in the apps. `swift build -c release`
+        // of an app leaves it out while only test targets name it (measured
+        // with wand, Swift 6.3.3 and 6.4.2, 2026-12-24).
+        .library(name: "TestSupport", targets: ["TestSupport"]),
     ],
     dependencies: [
         // The family's ONE TOML implementation now lives in its own repo
@@ -275,11 +279,13 @@ let package = Package(
         // no drift debt). The visual verification bench for the catalog.
         .executableTarget(name: "prism", dependencies: ["Palette", "PaletteKit", "Effects", "Motion", "ThemeKit", "ThemeKitUI", "PixelArt", "MarkdownKitUI", "GridCore"]),
 
-        // Shared helpers for the widget test targets (test targets can't
-        // depend on each other, so this is a plain target). The assertions are
-        // `#if canImport(XCTest)`-gated to keep the CLT `swift build` bar; the
-        // rasteriser needs no XCTest and compiles everywhere.
+        // Shared helpers for the widget test targets, here and in the apps
+        // (test targets can't depend on each other, so this is a plain target).
+        // The assertions are `#if canImport(XCTest)`-gated to keep the CLT
+        // `swift build` bar; the rasteriser needs no XCTest and compiles
+        // everywhere.
         .target(name: "TestSupport"),
+        .testTarget(name: "TestSupportTests", dependencies: ["TestSupport"]),
 
         .testTarget(name: "PaletteTests", dependencies: ["Palette"]),
         // MemberImportVisibility: without it a file sees the members of modules

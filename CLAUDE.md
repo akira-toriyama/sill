@@ -30,6 +30,10 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
   `.build/debug/prism` を起動し、window id を取り、`screencapture -l<winid> -o out.png` を実行する。
   `osascript` でのアクティブ化は**しない**（Space が移り、撮影が不安定になる）。hover / pressed / popup /
   アニメーションの状態には、widget の `preview…` の上書きを使い、静止画のスクリーンショットを決定的にする。
+- **見た目を変えないはずの変更は、前と後の絵を画素で比べる** — test の中で `TestSupport` の `comparePicture("名前", 絵)` を
+  呼び、`main` の worktree で `RENDER_OUT=<dir> swift test --filter <test>`、branch で
+  `RENDER_BASE=<dir> swift test --filter <test>` を実行する。絵の作り方と、動く絵の時刻の止め方は、関数の doc コメントに
+  ある。`TestSupport` は product なので、アプリも test の target から使える。アプリ本体の target の依存には**入れない**。
 
 ## モジュール（飾りの無い名詞で、`Sill` の prefix は付けない。`Sources/<Name>/`）
 
