@@ -1,0 +1,285 @@
+// A list that has to match a look the kit does not have (wand's tome): sizes and type
+// in the place of the density's, the inks on a row's fill and on a disabled row, and
+// what a drag draws. Each one is off by default, and the default draws what the
+// density, the palette and the kit's own drag affordances always drew.
+import XCTest
+import TestSupport
+import SwiftUI
+import AppKit
+import ListCore
+import Palette
+import PaletteKit
+import ThemeKit
+@testable import ThemeKitUI
+
+@MainActor
+final class ThemedListOwnLookTests: XCTestCase {
+
+    private let theme = resolve(Theme.dracula.spec)
+    private let width: CGFloat = 300
+
+    private func style(_ configure: (inout ThemedListStyle) -> Void = { _ in }) -> ThemedListStyle {
+        var s = ThemedListStyle()
+        s.density = .compact
+        s.selectionMode = .none
+        s.selectionInk = .solidAccent
+        s.roundedSelection = true
+        configure(&s)
+        return s
+    }
+
+    private func shot(_ items: [ListItem<String>], _ s: ThemedListStyle,
+                      _ preview: ListPreview<String> = ListPreview(), height: CGFloat = 200) -> Raster {
+        drawn(rasterizeHosted(ThemedListView(items: items, style: s, palette: theme, preview: preview),
+                              width: width, height: height))
+    }
+
+    /// The colour at a point of the list.
+    private func color(_ r: Raster, _ x: CGFloat, _ y: CGFloat) -> RGBA {
+        let s = CGFloat(r.w) / width
+        return r.at(Int(x * s), Int(y * s))
+    }
+
+    /// The box, in points, of what `r` draws in `area` on the list's background.
+    private func ink(_ r: Raster, in area: CGRect) -> CGRect {
+        let s = CGFloat(r.w) / width, ground = sRGB(theme.background!)
+        var box = CGRect.null
+        for y in Int(area.minY * s) ..< Int(area.maxY * s) {
+            for x in Int(area.minX * s) ..< Int(area.maxX * s) {
+                let c = r.at(x, y)
+                if abs(c.r - ground.r) + abs(c.g - ground.g) + abs(c.b - ground.b) > 0.2 {
+                    box = box.union(CGRect(x: CGFloat(x) / s, y: CGFloat(y) / s, width: 1 / s, height: 1 / s))
+                }
+            }
+        }
+        return box
+    }
+
+    /// Text that fills its line, so that a pixel in it has the ink's own colour.
+    private let solid = "██████"
+
+    private var everyKind: [ListItem<String>] {
+        [ListItem(id: "h", primary: "Section", kind: .sectionHeader()),
+         ListItem(id: "a", image: phosphorImage("compass", pt: 32), primary: "Title", secondary: "second line",
+                  badges: [Badge("new", role: .primary)], trailing: .shortcut("⌘R")),
+         ListItem(id: "m", primary: "Path", secondary: "~/mono", secondaryMono: true, trailing: .chevron),
+         ListItem(id: "s", primary: "", kind: .separator),
+         ListItem(id: "d", primary: "Off", secondary: "why", isDisabled: true),
+         ListItem(id: "h2", primary: "Two", kind: .sectionHeader(subtitle: "lines", collapsed: false))]
+    }
+
+    // MARK: - The default
+
+    /// Saying each default out loud draws the same bytes as saying nothing.
+    func testTheDefaultsAreWhatTheKitDraws() {
+        let sizes: [WritableKeyPath<ListMetrics, CGFloat>] = [
+            \.singleRow, \.twoLineRow, \.header1, \.header2, \.headerInset, \.headerTracking,
+            \.leadingInset, \.trailingInset, \.imageBox, \.iconGlyph, \.gapImageToText, \.lineGap,
+            \.accentBar, \.roundedHInset, \.roundedRadius, \.badgeHeight, \.badgeHPad, \.badgeSymbolPt,
+            \.badgeGap, \.badgeMaxText, \.checkColumn, \.checkPt, \.chevronPt, \.shortcutHeight,
+            \.shortcutHPad, \.clusterGap, \.budgetMargin, \.separatorBand, \.indentStep, \.disclosurePt,
+            \.disclosureGap,
+        ]
+        let plain = style { $0.draggable = true }
+        let said = style { s in
+            s.draggable = true
+            s.sizes = Dictionary(uniqueKeysWithValues: sizes.map { ($0, plain.metrics[keyPath: $0]) })
+            s.types = Dictionary(uniqueKeysWithValues: TypeRole.allCases.map { ($0, $0.token) })
+            s.accentSecondaryStrength = 0.65
+            s.highlightsDragGhost = false
+            s.tiltsDragGhost = true
+            s.insertionLineInset = nil
+        }
+        let inked = everyKind.map { $0.isDisabled ? $0.disabled(ink: nil) : $0.accented(nil, ink: nil) }
+        for preview in [ListPreview(highlight: "a"), ListPreview(highlight: "m"),
+                        ListPreview(dragSource: "a", dropTarget: DropTarget(placement: .between(beforeID: "d")))] {
+            XCTAssertEqual(shot(inked, said, preview).px, shot(everyKind, plain, preview).px)
+        }
+    }
+
+    // MARK: - Sizes and type
+
+    /// `rowScale` leaves a size of the style's own alone, and scales the rest.
+    func testASizeIsTheOneDrawnAtEveryRowScale() {
+        for scale in [1, 2] as [CGFloat] {
+            let s = style { $0.rowScale = scale; $0.sizes = [\.twoLineRow: 38, \.header1: 22] }
+            XCTAssertEqual(s.metrics.twoLineRow, 38)
+            XCTAssertEqual(s.metrics.header1, 22)
+            XCTAssertEqual(s.metrics.singleRow, 26 * scale)
+            let two = [ListItem(id: "h", primary: "Section", kind: .sectionHeader()),
+                       ListItem(id: "a", primary: "Title", secondary: "second line")]
+            XCTAssertEqual(ListItem.contentHeight(of: two, collapsed: [], metrics: s.metrics), 60)
+            let r = shot(two, s, ListPreview(highlight: "a"))
+            for (y, lit) in [(20, false), (23, true), (59, true), (61, false)] as [(CGFloat, Bool)] {
+                assertHue(color(r, 280, y), is: lit ? theme.primary : theme.background!, "at y \(y), scale \(scale)")
+            }
+        }
+    }
+
+    /// With its height, inset, spacing and type given, a header is the same picture at
+    /// every `rowScale`.
+    func testAHeaderCanKeepItsLookAtEveryRowScale() {
+        let header = [ListItem(id: "h", primary: "Section", kind: .sectionHeader())]
+        func own(_ scale: CGFloat) -> ThemedListStyle {
+            style {
+                $0.rowScale = scale
+                $0.sizes = [\.header1: 22, \.headerInset: 13, \.headerTracking: 0]
+                $0.types = [.sectionHeader: TypeToken(10, .semibold)]
+            }
+        }
+        let r = shot(header, own(1))
+        XCTAssertEqual(shot(header, own(2)).px, r.px)
+        let area = CGRect(x: 0, y: 0, width: 290, height: 21)
+        let text = ink(r, in: area), kit = ink(shot(header, style()), in: area)
+        XCTAssertEqual(text.minX, kit.minX + 3, accuracy: 0.6, "the inset")
+        XCTAssertEqual(text.midY, 11, accuracy: 0.6, "in the middle of 22 pt")
+        let want = NSAttributedString(string: "SECTION", attributes: [.font: theme.uiFont(10, .semibold)]).size()
+        XCTAssertEqual(text.width, want.width, accuracy: 2, "10 pt, no letter spacing")
+        XCTAssertGreaterThan(kit.width, text.width + 4)
+    }
+
+    func testATypeOfItsOwnIsNotScaled() {
+        let m = style { $0.rowScale = 2; $0.types = [.secondaryBody: TypeToken(11, .regular)] }.metrics
+        XCTAssertEqual(m.font(.secondaryBody, in: theme), theme.uiFont(11, .regular))
+        XCTAssertEqual(m.monoSecondaryFont, .monospacedSystemFont(ofSize: 11, weight: .regular))
+        XCTAssertEqual(m.font(.body, in: theme), theme.uiFont(26, .regular), "another role still scales")
+        XCTAssertEqual(m.font(.secondaryBody, weight: .semibold, in: theme), theme.uiFont(11, .semibold))
+    }
+
+    /// A popup sizes itself with the header inset and the type that the rows draw with.
+    func testFittingWidthReadsTheSizesAndTheTypes() {
+        let c = ListController<String>()
+        func fitting(_ item: ListItem<String>, _ s: ThemedListStyle) -> CGFloat {
+            c.items = [item]; c.style = s
+            return c.fittingWidth(palette: theme)
+        }
+        let header = ListItem(id: "h", primary: "Section", kind: .sectionHeader())
+        XCTAssertEqual(fitting(header, style { $0.sizes = [\.headerInset: 40] }), fitting(header, style()) + 30)
+        let row = ListItem(id: "a", primary: "a", secondary: "a much longer second line")
+        XCTAssertGreaterThan(fitting(row, style { $0.types = [.secondaryBody: TypeToken(22, .regular)] }),
+                             fitting(row, style()) + 50)
+    }
+
+    func testTheTwoLinesHangFromTheTopWhenTheStyleSaysWhere() {
+        let row = [ListItem(id: "a", primary: solid, secondary: solid)]
+        let area = CGRect(x: 40, y: 0, width: 200, height: 60)
+        func top(_ sizes: [WritableKeyPath<ListMetrics, CGFloat>: CGFloat]) -> CGFloat {
+            ink(shot(row, style { $0.sizes = [\.twoLineRow: 60].merging(sizes) { $1 } }), in: area).minY
+        }
+        XCTAssertEqual(top([\.twoLineTop: 10]), top([\.twoLineTop: 4]) + 6, accuracy: 0.6)
+        XCTAssertGreaterThan(top([:]), top([\.twoLineTop: 4]) + 6, "the kit's rows keep the lines in the middle")
+        // A row of one line has nothing to hang.
+        let one = [ListItem(id: "a", primary: "Title")]
+        XCTAssertEqual(shot(one, style { $0.sizes = [\.twoLineTop: 4] }).px, shot(one, style()).px)
+    }
+
+    func testTheCornersOfTheFill() {
+        let row = [ListItem(id: "a", primary: "Title")]
+        let corner = { (s: ThemedListStyle) in self.color(self.shot(row, s, ListPreview(highlight: "a")), 3.5, 0.5) }
+        assertHue(corner(style { $0.sizes = [\.roundedRadius: 0] }), is: theme.primary, "square")
+        assertHue(corner(style()), is: theme.background!, "the kit's 6 pt")
+    }
+
+    // MARK: - Inks
+
+    /// The kit puts black on this accent; the row asks for white.
+    func testTheInkOnTheFillIsTheRowsOwn() {
+        let orange = HexColor(0xFF6000), white = HexColor(0xFFFFFF)
+        XCTAssertEqual(theme.bestContrast(on: NSColor(orange)), .black)
+        let plain = ListItem(id: "a", primary: solid, secondary: solid)
+        let on = ListPreview<String>(highlight: "a")
+        func lines(_ item: ListItem<String>, _ s: ThemedListStyle) -> (title: RGBA, second: RGBA) {
+            let r = shot([item], s, on)
+            return (color(r, 50, 12), color(r, 50, 28))
+        }
+        let ruled = lines(plain.accented(orange), style())
+        assertHue(ruled.title, is: .black, "the kit's title")
+        assertHue(ruled.second, is: blend(.black.withAlphaComponent(0.65), on: NSColor(orange)), "the kit's second line",
+                  tolerance: 0.1)       // dark text is drawn a little lighter than its alpha
+        let own = lines(plain.accented(orange, ink: white), style { $0.accentSecondaryStrength = 0.85 })
+        assertHue(own.title, is: .white, "title")
+        assertHue(own.second, is: blend(.white.withAlphaComponent(0.85), on: NSColor(orange)), "second line")
+        // Without an accent of its own the row fills in the theme's.
+        assertHue(lines(plain.accented(nil, ink: white), style()).title, is: .white, "on the theme's primary")
+        XCTAssertEqual(theme.bestContrast(on: theme.primary), .black)
+    }
+
+    func testTheInkShowsOnlyOnTheFill() {
+        let row = ListItem(id: "a", primary: "Title", secondary: "second line")
+        XCTAssertEqual(shot([row.accented(nil, ink: HexColor(0xFF0000))], style()).px, shot([row], style()).px)
+    }
+
+    func testADisabledRowTakesAnInkOfItsOwn() {
+        let quiet = HexColor(0x808000)
+        let row = ListItem(id: "a", primary: solid, secondary: solid).disabled(ink: quiet)
+        XCTAssertTrue(row.isDisabled)
+        let r = shot([row, ListItem(id: "b", primary: solid, isDisabled: true)], style())
+        assertHue(color(r, 50, 12), is: NSColor(quiet), "title")
+        assertHue(color(r, 50, 28), is: NSColor(quiet), "second line")
+        assertHue(color(r, 50, 53), is: theme.disabledInk, "another disabled row keeps the theme's")
+    }
+
+    // MARK: - Drag
+
+    private let three = ["a", "b", "c", "d", "e"].map { ListItem(id: $0, primary: "Row \($0)") }
+
+    /// The insertion line above the third row, at 1 pt below its top.
+    func testTheInsertionLineRunsFromEdgeToEdge() {
+        let aim = ListPreview<String>(dropTarget: DropTarget(placement: .between(beforeID: "c")))
+        let y: CGFloat = 26 * 2 + 1
+        let own = shot(three, style { $0.insertionLineInset = 7 }, aim), kit = shot(three, style(), aim)
+        for x in [9, 20, 150, 291] as [CGFloat] {
+            assertHue(color(own, x, y), is: theme.primary, "at x \(x)")
+        }
+        for x in [5, 295] as [CGFloat] {
+            assertHue(color(own, x, y), is: theme.background!, "at x \(x)")
+        }
+        assertHue(color(kit, 20, y), is: theme.background!, "the kit's starts at the text")
+        assertHue(color(kit, 295, y), is: theme.primary, "the kit's runs to the edge")
+    }
+
+    /// The card stands half a row plus 22 pt below the top of the row it lifted.
+    func testTheGhostCanBeTheHighlightedRow() {
+        let lift = ListPreview<String>(dragSource: "a")
+        let y: CGFloat = 13 + 22
+        assertHue(color(shot(three, style { $0.highlightsDragGhost = true }, lift), 250, y), is: theme.primary, "own")
+        assertHue(color(shot(three, style(), lift), 250, y), is: theme.background!, "the kit's card")
+    }
+
+    /// Under a wash, and for a header, the lifted rows cover what is below them.
+    func testTheHighlightedGhostHasAGround() {
+        let items = [ListItem(id: "h", primary: "Section", kind: .sectionHeader())]
+            + (0 ..< 4).map { ListItem(id: "\($0)", primary: solid + solid + solid + solid) }
+        let lifted = shot(items, style { $0.highlightsDragGhost = true; $0.surfaceColor = .clear },
+                          ListPreview(dragSource: "h"))
+        // The middle of the ghost, over the text of row 0 and clear of the header's own.
+        assertHue(color(lifted, 150, 12 + 22), is: theme.background!, "ground")
+    }
+
+    /// The live ghost, dragged to the left: how far apart the tops of its fill are, near
+    /// its two ends.
+    private func lean(tilts: Bool) -> CGFloat {
+        var s = style { $0.draggable = true; $0.highlightsDragGhost = true }
+        s.tiltsDragGhost = tilts
+        s.showsScrollIndicators = false
+        let window = OffscreenWindow(ThemedListView(items: three, style: s, palette: theme), width: width, height: 200)
+        defer { window.close() }
+        window.press(CGPoint(x: 150, y: 13))
+        window.drag(to: CGPoint(x: 150, y: 120))
+        let r = window.picture, scale = CGFloat(r.w) / width, fill = sRGB(theme.primary)
+        func top(_ x: CGFloat) -> CGFloat {
+            for y in Int(80 * scale) ..< r.h {
+                let c = r.at(Int(x * scale), y)
+                if abs(c.r - fill.r) + abs(c.g - fill.g) + abs(c.b - fill.b) < 0.1 { return CGFloat(y) / scale }
+            }
+            XCTFail("no ghost at x \(x)")
+            return .nan
+        }
+        return abs(top(120) - top(240))
+    }
+
+    func testTheGhostCanStayUpright() {
+        XCTAssertEqual(lean(tilts: false), 0, accuracy: 0.6)
+        XCTAssertGreaterThan(lean(tilts: true), 4)
+    }
+}

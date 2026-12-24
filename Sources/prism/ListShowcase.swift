@@ -207,6 +207,32 @@ private func makeStyle(_ configure: (inout ThemedListStyle) -> Void) -> ThemedLi
             r("i3", "music-note", "Music", 0xFFB400), r("i4", "hammer", "Build", 0x4B32E6)]
 }
 
+// The rows of wand's tome with the look it had before it used the kit's list: a quiet
+// "(no items)" under a row that puts white on an ink the kit would put black on.
+@MainActor private func ownLookItems(_ p: ResolvedPalette) -> [ThemeKitUI.ListItem<String>] {
+    [
+        ThemeKitUI.ListItem(id: "app", image: glyph("note", 18), primary: "TextEdit", isDisabled: true),
+        ThemeKitUI.ListItem(id: "rows", primary: "Rows", kind: .sectionHeader()),
+        ThemeKitUI.ListItem(id: "caption", image: glyph("compass", 18), primary: "Caption", secondary: "a second line")
+            .accented(HexColor(0xFF6000), ink: HexColor(0xFFFFFF)),
+        ThemeKitUI.ListItem(id: "plain", image: glyph("hammer", 18), primary: "Plain")
+            .accented(nil, ink: HexColor(0xFFFFFF)),
+        ThemeKitUI.ListItem(id: "none", primary: "(no items)").disabled(ink: HexColor(0x808080, 0.5)),
+    ]
+}
+
+private func ownLookStyle() -> ThemedListStyle {
+    makeStyle {
+        $0.density = .compact; $0.selectionMode = .none; $0.selectionInk = .solidAccent; $0.roundedSelection = true
+        $0.sizes = [\.twoLineRow: 38, \.twoLineTop: 4, \.lineGap: 1, \.header1: 22, \.headerInset: 13,
+                    \.headerTracking: 0, \.roundedRadius: 5]
+        $0.types = [.sectionHeader: TypeToken(10, .semibold), .secondaryBody: TypeToken(11, .regular)]
+        $0.accentSecondaryStrength = 0.85
+        $0.draggable = true; $0.showsReorderGrip = false
+        $0.highlightsDragGhost = true; $0.tiltsDragGhost = false; $0.insertionLineInset = 7
+    }
+}
+
 // Rows whose icon plays when the pointer comes onto them.
 @MainActor private func iconEffectItems() -> [ThemeKitUI.ListItem<String>] {
     [
@@ -584,6 +610,26 @@ struct MockList: View, ShowcaseBench {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8)
                             .stroke(Color(nsColor: p.border), lineWidth: 1))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 20) {
+                let items = ownLookItems(p)
+                ForEach([("sizes · types · accentInk · disabledInk — a look the density table does not hold",
+                          ListPreview(highlight: "caption")),
+                         ("highlightsDragGhost · insertionLineInset — a drag in that look",
+                          ListPreview(dragSource: "caption",
+                                      dropTarget: DropTarget(placement: .between(beforeID: "none"))))],
+                        id: \.0) { caption, preview in
+                    cell(caption) {
+                        ThemedListView(items: items, style: ownLookStyle(), palette: p, preview: preview)
+                            .frame(width: 246, height: ThemeKitUI.ListItem.contentHeight(
+                                of: items, collapsed: [], metrics: ownLookStyle().metrics))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color(nsColor: p.border), lineWidth: 1))
                     }
                 }
                 Spacer(minLength: 0)

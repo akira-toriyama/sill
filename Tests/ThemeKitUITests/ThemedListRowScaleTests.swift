@@ -43,16 +43,17 @@ final class ThemedListRowScaleTests: XCTestCase {
     func testEverySizeButTheStrokesScales() {
         let one = Mirror(reflecting: style(1).metrics).children
         let two = Mirror(reflecting: style(2).metrics).children
-        for (a, b) in zip(one, two) {
+        for (a, b) in zip(one, two) where a.label != "types" {
             guard let x = a.value as? CGFloat, let y = b.value as? CGFloat, let name = a.label else {
                 XCTFail("not a size: \(a)"); continue
             }
-            XCTAssertEqual(y, ["accentBar", "roundedHInset"].contains(name) ? x : 2 * x, name)
+            XCTAssertEqual(y, ["accentBar", "roundedHInset", "roundedRadius"].contains(name) ? x : 2 * x, name)
         }
     }
 
     func testSizesAreWholePoints() {
-        for size in Mirror(reflecting: style(17.0 / 13).metrics).children where size.label != "scale" {
+        for size in Mirror(reflecting: style(17.0 / 13).metrics).children
+            where !["scale", "headerTracking", "types"].contains(size.label) {
             let v = size.value as? CGFloat ?? .nan
             XCTAssertEqual(v, v.rounded(), size.label ?? "")
         }

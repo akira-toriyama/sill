@@ -130,7 +130,7 @@ public final class ListController<ID: Hashable & Sendable> {
             let isHeader = row.isHeader
             let isOneLineHeader = isHeader && row.headerSubtitle == nil
             let indent = CGFloat(max(0, item.indentLevel)) * m.indentStep
-            let textX = (isHeader ? m.leadingInset + (row.headerCollapsed != nil ? m.disclosureGutter : 0)
+            let textX = (isHeader ? m.headerInset + (row.headerCollapsed != nil ? m.disclosureGutter : 0)
                                   : textXBase) + indent
             let role: TypeRole = !isHeader ? .body
                 : row.headerSubtitle != nil ? .sectionTitle : .sectionHeader
@@ -141,8 +141,7 @@ public final class ListController<ID: Hashable & Sendable> {
                 ? ceil((pText as NSString).size(withAttributes: [.font: pFont, .kern: m.headerTracking]).width)
                 : measure(pText, font: pFont)
             if let secondary = item.secondary {
-                let sFont = item.secondaryMono ? NSFont.monospacedSystemFont(ofSize: m.monoSecondaryPt, weight: .medium)
-                                               : m.font(.secondaryBody, in: palette)
+                let sFont = item.secondaryMono ? m.monoSecondaryFont : m.font(.secondaryBody, in: palette)
                 textW = max(textW, measure(secondary, font: sFont))
             }
             if let sub = row.headerSubtitle {
