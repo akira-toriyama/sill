@@ -51,7 +51,7 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
 | `CLIKit` | daemon の CLI が共有する 1 つの文法: `Grammar` の表 → `resolve` · `dispatch` · `help` · `finish`、`Outcome`、`DoctorReport`。動作が 1 つの tool（glance）は、domain の無い表を書く（[docs/clikit.md](docs/clikit.md)） | 純粋 |
 | `LogKit` | `Log(app:)` — family の `/tmp/<app>.log` + `<APP>_DEBUG` の 2 段階の logger。追記用の handle は 1 プロセスに 1 つ | 純粋 |
 | `FileWatch` | `FileWatcher(path:debounce:trace:onChange:)` — family の設定ファイルの watcher: atomic な保存をまたいでパスを追い、無いファイルやディレクトリを待つ。trailing debounce、`@MainActor` | 純粋 |
-| `DaemonKit` | `DaemonLink(app:controlName:)` — daemon と、それ自身の CLI とのつながり: `flock` した `/tmp/<app>.lock` による生存の確認（`claim` / `probe`）、DNC のコマンドの経路（`post` / `observe`）、status ファイル、client の動詞の exit 3 の `Outcome`（[docs/daemon-link.md](docs/daemon-link.md)） | 純粋（Foundation、macOS。CLIKit に依存） |
+| `DaemonKit` | `DaemonLink(app:controlName:)` — daemon と、それ自身の CLI とのつながり: `flock` した `/tmp/<app>.lock` による生存の確認（`claim` / `probe`）、DNC のコマンドの経路（`post` / `observe`）、status ファイル、client の動詞の exit 3 の `Outcome`、入れたアプリを利用者の identity で署名し直す `daemon --resign`（`resign`）（[docs/daemon-link.md](docs/daemon-link.md)） | 純粋（Foundation、macOS。CLIKit に依存） |
 | `ListCore` | 状態を持つ list の widget の裏にある、Foundation だけの純粋なロジック（行 · 選択 · 折りたたみ · DnD の幾何）。List/ComboBox/Menu がこれを包む | 純粋 |
 | `GridCore` | `ThemedGridView` の裏にある、Foundation だけの純粋な grid の計算（適応する列数）（#17e） | 純粋 |
 | `Motion` | easing の曲線 — 純粋な `Easing` の `f(t)→value`。アプリがフレームごとに標本を取る | 純粋 |

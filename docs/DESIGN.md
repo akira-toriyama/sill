@@ -58,8 +58,8 @@ consumed from an app's View layer only, NEVER a `*Core` dependency) — plus the
 pure siblings **`CLIKit`** (the command-line grammar, [clikit.md](clikit.md)), **`ConfigSchema`**
 (`Spec<Root>` → config decode, validation and JSON Schema; `ConfigFile` → the file on
 disk, [config-schema.md](config-schema.md)), **`DaemonKit`** (a daemon's link to
-its own CLI — liveness by a lock file, the DNC command channel, the status file;
-[daemon-link.md](daemon-link.md)), and the **`prism`** dev bench.
+its own CLI — liveness by a lock file, the DNC command channel, the status file,
+signing the installed app; [daemon-link.md](daemon-link.md)), and the **`prism`** dev bench.
 The widget kit is **§5**; the authoritative target wiring is
 [Package.swift](../Package.swift).
 

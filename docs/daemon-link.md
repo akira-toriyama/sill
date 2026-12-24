@@ -2,8 +2,9 @@
 
 `DaemonKit` is the module that answers three questions for the daemon apps
 (facet, perch, wand, chord): is the daemon running, how does a command reach it,
-and what is it doing. Its one type is `DaemonLink`. The mechanism and every
-guarantee are written once, in the header of
+and what is it doing. It also signs an installed app and restarts its daemon
+([Signing the installed app](#signing-the-installed-app)). Its one type is
+`DaemonLink`. The mechanism and every guarantee are written once, in the header of
 [`Sources/DaemonKit/DaemonLink.swift`](../Sources/DaemonKit/DaemonLink.swift);
 this page is the guide: how to declare the link, what each half calls, and how
 each app moves onto it.
@@ -134,6 +135,45 @@ knows when to make it: wand's `tome --open` and chord's `query --recent-fires`
 judge their values first, so a bad value is exit 2 with or without a daemon, and
 chord's `daemon --reload --dry-run` needs no daemon.
 
+## Signing the installed app
+
+`resign` is the whole of `<app> daemon --resign`: it signs the installed bundle
+with the user's own identity and restarts the daemon.
+
+macOS (TCC) ties the Accessibility grant to the identity that signed the app. The
+Homebrew formulas sign ad-hoc, because an install cannot reach the login keychain
+([homebrew-tap#41](https://github.com/akira-toriyama/homebrew-tap/pull/41)), and
+an ad-hoc signature is a new identity every time, so an upgrade loses the grant.
+The user creates a self-signed identity once, with the `setup-signing-cert.sh`
+that the formula ships, and runs `daemon --resign` after every install and
+upgrade.
+
+```swift
+CLIKit.Verb("--resign", "sign the installed app with your own identity, then restart it", run: resign)
+
+static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
+    link.resign(bundle: "Facet.app", identity: "facet Local Signing")
+}
+```
+
+| app | `bundle` | `identity` | `otherAgents` |
+|---|---|---|---|
+| facet | `Facet.app` | `facet Local Signing` | none |
+| wand | `Wand.app` | `wand Local Signing` | none |
+| chord | `Chord.app` | `chord-dev` | `com.chord.chord`, the label that its `scripts/install-launchagent.sh` installs |
+
+- `identity` is the full name, equal to `SIGNING_CN` in the app's `app.vars`,
+  which is where `setup-signing-cert.sh` reads it. Nothing checks that the two
+  are equal.
+- The app is looked for in Homebrew's Cellar (the newest version), then in
+  `/Applications`, then in `~/Applications`. Only the first one found is signed.
+- The restart is `brew services restart <app>`, then `launchctl kickstart -k` on
+  `homebrew.mxcl.<app>` and on each of `otherAgents`, until one succeeds.
+- Exit 0 means that the app is signed. A daemon that could not be restarted does
+  not change that; stderr says it. Exit 1 means that the app was not signed: no
+  app, no identity, or codesign failed. Exit 3 keeps its one meaning, "no daemon
+  is running", and this verb needs no daemon, so do not declare `needsDaemon`.
+
 ## Moving an app onto it
 
 Delete, per app, and call the link instead:
@@ -206,3 +246,23 @@ writable), the shape of t-han2. All 19 checks passed:
 | S5 | `rm /tmp/linkd.lock` under the daemon | re-created holding pid 675 within 1 s; `ping` exit 0 (`pings=3`); a second daemon still exit 1; trace `/tmp/linkd.lock was removed or replaced; locked a new one (pid 675)` |
 | S6 | the daemon spawns `/bin/sleep` (posix_spawn, no close-on-exec default), then `kill -9` | the child outlives it holding no `linkd.lock` (`lsof`: 0 lines); `probe`: `not running`; `ping` exit 3 with the family message; `show` exit 3 though the stale status file is there |
 | S7 | a new daemon while the orphaned child lives, then `kill` (TERM) | starts; after TERM `probe`: `not running` |
+
+`resign` was measured on 2026-12-24 in a fresh capsule VM (macOS 26.5), with
+`resignd`: a throwaway daemon built from this module, whose `daemon --resign`
+passes `Resignd.app`, `resignd Local Signing` and the agent `com.resignd`. The
+identities were made as `setup-signing-cert.sh` makes them.
+
+| # | what | result |
+|---|---|---|
+| R1 | no `Resignd.app` anywhere | exit 1, and the message says how to install it |
+| R2 | the app signed ad-hoc, no identity | exit 1; the signature is still ad-hoc |
+| R3 | the only identity is `resignd Local Signing 2` | exit 1; the signature is still ad-hoc |
+| R4 | control for R3, without `resign`: `security find-certificate -c "resignd Local Signing"`, then `codesign --sign "resignd Local Signing"` | exit 0 each; the app's `Authority` is `resignd Local Signing 2` |
+| R5 | both identities, no LaunchAgent | exit 0, `Authority=resignd Local Signing`; stderr says that the daemon could not be restarted |
+| R6 | the daemon runs under the LaunchAgent `com.resignd` | exit 0 through `launchctl kickstart`; the daemon's pid goes from 707 to 759 |
+| R7 | the login keychain is locked | `security find-identity` still lists both names |
+| R8 | two identities named `resignd Local Signing` | exit 1; codesign prints `ambiguous`, and the signature stays as it was |
+
+The guest has no Homebrew, so the restart through `brew services` is not measured.
+The unit tests (`Tests/DaemonKitTests/ResignTests.swift`) check the command that
+it runs.
