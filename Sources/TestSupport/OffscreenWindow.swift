@@ -36,7 +36,7 @@ public final class OffscreenWindow {
     /// Let SwiftUI lay out and deliver what the last change caused.
     public func settle() {
         window.contentView?.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        runMainLoop(for: 0.15)
     }
 
     // MARK: pointer
@@ -47,7 +47,7 @@ public final class OffscreenWindow {
             with: type, location: NSPoint(x: p.x, y: height - p.y), modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
             context: nil, eventNumber: clicks, clickCount: 1, pressure: 1)!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        runMainLoop(for: 0.02)
     }
     public func press(_ p: CGPoint) { mouse(.leftMouseDown, p) }
     /// Two events, so the drag is past a gesture's minimum distance and has settled.
@@ -75,6 +75,6 @@ public final class OffscreenWindow {
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
             context: nil, characters: chars, charactersIgnoringModifiers: chars,
             isARepeat: false, keyCode: code)!)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        runMainLoop(for: 0.05)
     }
 }

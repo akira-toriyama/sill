@@ -73,12 +73,7 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
 
     /// Spin the main runloop so the appearance roll's `@State` write commits
     /// and the frozen canvas re-renders (its sample instant does not move).
-    private func pump(_ seconds: TimeInterval = 0.2) {
-        let deadline = Date().addingTimeInterval(seconds)
-        while Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-        }
-    }
+    private func pump(_ seconds: TimeInterval = 0.2) { runMainLoop(for: seconds) }
 
     private func snapshot(_ host: NSHostingView<AnyView>) -> [UInt8] {
         drawn(rasterize(host)).px
@@ -131,26 +126,21 @@ final class AnimatedBorderEntranceFlashTests: XCTestCase {
         // than the whole ~167 ms burst before the first composited frame.
         // Anchored at struct init the entrance pre-roll expires invisibly;
         // anchored at attach it plays. LIVE views on purpose — the frozen
-        // clock ignores the anchor — so the capture races the real burst; a
-        // runner hiccup longer than the burst between attach and snapshot
-        // blanks an attempt, so retry and pass on any observed difference.
+        // clock ignores the anchor — so the capture races the real burst. A
+        // stall longer than the burst between attach and snapshot blanks an
+        // attempt, so retry and pass on any look at the flash's wider stroke.
+        func inked(_ pixels: [UInt8]) -> Int {
+            stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] > 0 }.count
+        }
+        let calm = inked(raster(liveBorder(token: 0)))
+        XCTAssertGreaterThan(calm, 0)
         var sawFlash = false
-        for _ in 1...3 where !sawFlash {
+        for _ in 1...20 where !sawFlash {
             let flashed = liveBorder(token: 1)
-            let calm = liveBorder(token: 0)
             Thread.sleep(forTimeInterval: 0.25)      // the cold gap: > the burst
-
-            let (winF, hostF) = host(flashed)
-            pump(0.04)
-            let flashedPixels = snapshot(hostF)
-            winF.orderOut(nil)
-
-            let (winC, hostC) = host(calm)
-            pump(0.04)
-            let calmPixels = snapshot(hostC)
-            winC.orderOut(nil)
-
-            sawFlash = !flashedPixels.isEmpty && flashedPixels != calmPixels
+            let (win, hosting) = host(flashed)
+            sawFlash = reaches(within: 0.25) { inked(snapshot(hosting)) > calm }
+            win.contentView = nil
         }
         XCTAssertTrue(sawFlash,
                       "an entrance burst must survive a cold summon that outlives it before attach")

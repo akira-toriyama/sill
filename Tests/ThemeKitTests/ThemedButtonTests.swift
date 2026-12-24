@@ -196,7 +196,7 @@ final class ThemedButtonTests: XCTestCase {
             windowNumber: 0, context: nil, characters: " ",
             charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!
         b.keyDown(with: ev)
-        wait(for: [exp], timeout: 1.0)
+        wait(for: [exp], timeout: 60)
     }
 
     /// A disabled button ignores Space (no activation).
@@ -209,9 +209,7 @@ final class ThemedButtonTests: XCTestCase {
             windowNumber: 0, context: nil, characters: " ",
             charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!
         b.keyDown(with: ev)
-        let settle = expectation(description: "settle")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { settle.fulfill() }
-        wait(for: [settle], timeout: 1.0)
+        settle()
         XCTAssertFalse(fired, "disabled button does not activate on Space")
     }
 
@@ -240,11 +238,7 @@ final class ThemedButtonTests: XCTestCase {
             charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
     }
     /// Pump the main queue past the 0.12 s activation flash.
-    private func settle(_ seconds: TimeInterval = 0.25) {
-        let e = expectation(description: "settle")
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { e.fulfill() }
-        wait(for: [e], timeout: 1.0)
-    }
+    private func settle() { runMainLoop(for: 0.25) }
 
     /// A held Space (auto-repeat) and a rapid second press inside the flash
     /// window both collapse to ONE activation — no auto-repeat / double fire.
@@ -287,7 +281,7 @@ final class ThemedButtonTests: XCTestCase {
         def.onTap = { exp.fulfill() }
         XCTAssertTrue(def.performKeyEquivalent(with: returnEvent()),
                       "the default button claims Return")
-        wait(for: [exp], timeout: 1.0)
+        wait(for: [exp], timeout: 60)
     }
 
     /// A modifier mismatch (⌘Return) does not trigger a plain-Return default.

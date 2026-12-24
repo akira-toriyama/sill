@@ -14,6 +14,7 @@
 
 import XCTest
 import AppKit
+import TestSupport
 import Palette
 import PaletteKit
 @testable import ThemeKit   // for the DEBUG `focusProbe`
@@ -46,14 +47,9 @@ final class ThemedTextFieldTests: XCTestCase {
     }
 
     /// Focus reconciles from the settled first-responder state on the NEXT
-    /// runloop tick (`DispatchQueue.main.async`). The main queue is FIFO, so
-    /// enqueuing a fulfilment AFTER the reconcile and waiting guarantees the
-    /// reconcile has run — deterministic, no sleep/timing race.
-    private func pump() {
-        let e = expectation(description: "focus reconcile")
-        DispatchQueue.main.async { e.fulfill() }
-        wait(for: [e], timeout: 2.0)
-    }
+    /// runloop tick (`DispatchQueue.main.async`). The main queue is FIFO, so the
+    /// reconcile has run when this returns — deterministic, no sleep/timing race.
+    private func pump() { runMainLoop(for: 0) }
 
     private func fieldInKeyWindow(label: String? = "Filter")
         -> (field: ThemedTextField, window: NSWindow) {

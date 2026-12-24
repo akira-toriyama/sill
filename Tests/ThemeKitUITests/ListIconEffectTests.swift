@@ -117,71 +117,92 @@ final class ListIconEffectTests: XCTestCase {
         let theme: ResolvedPalette
         var body: some View {
             ThemedListRow(item: ListItem(id: "a", image: phosphorImage("square", pt: 18), primary: "Row")
-                              .animatingIcon(.bounce),
+                              .animatingIcon(.pulse),
                           metrics: style.metrics, style: style, palette: theme, isSelected: false,
                           isHighlighted: pointer.highlight == "a", isHovered: pointer.row == "a")
         }
     }
 
-    /// The widest the icon gets while `change` takes effect.
-    private func widest(reduceMotion: Bool = false, hosted: Bool = false,
-                        _ change: (Pointer) -> Void) -> (rest: CGFloat, widest: CGFloat) {
-        var style = ThemedListStyle()
-        style.highlightStyle = .outline        // no fill to read as ink
-        style.hosted = hosted
-        style.highlightFollowsHover = hosted
+    private final class LiveRow {
         let pointer = Pointer()
-        let host = NSHostingView(rootView: Row(pointer: pointer, style: style, theme: theme)
-            .frame(width: width, height: 30).background(Color.black)
-            .environment(\._accessibilityReduceMotion, reduceMotion))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 30),
+        private let window: NSWindow, host: NSView, width: CGFloat
+
+        @MainActor init(_ theme: ResolvedPalette, width: CGFloat, reduceMotion: Bool = false, hosted: Bool = false) {
+            var style = ThemedListStyle()
+            style.highlightStyle = .outline        // no fill to read as ink
+            style.hosted = hosted
+            style.highlightFollowsHover = hosted
+            self.width = width
+            host = NSHostingView(rootView: Row(pointer: pointer, style: style, theme: theme)
+                .frame(width: width, height: 30).background(Color.black)
+                .environment(\._accessibilityReduceMotion, reduceMotion))
+            window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 30),
                               styleMask: [.borderless], backing: .buffered, defer: false)
-        host.frame = NSRect(x: 0, y: 0, width: width, height: 30)
-        window.contentView = host
-        defer { window.contentView = nil }
-        func measure() -> CGFloat {
-            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 0 }
-            host.cacheDisplay(in: host.bounds, to: rep)
-            let s = CGFloat(rep.pixelsWide) / width
-            // Between the cursor ring (1.5 pt in) and the title (from x = 44).
-            let xs = (Int(5 * s) ..< Int(42 * s)).filter { x in
-                (Int(4 * s) ..< Int(26 * s)).contains { (rep.colorAt(x: x, y: $0)?.brightnessComponent ?? 0) > 0.3 }
-            }
-            return xs.isEmpty ? 0 : CGFloat(xs.last! - xs.first! + 1) / s
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 30)
+            window.contentView = host
         }
-        func run(_ seconds: TimeInterval) -> CGFloat {
-            let deadline = Date().addingTimeInterval(seconds)
-            var most: CGFloat = 0
-            while Date() < deadline {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-                most = max(most, measure())
+        @MainActor func close() { window.contentView = nil }
+
+        /// How bright the icon is: the brightest pixel between the cursor ring (1.5 pt
+        /// in) and the title (from x = 44).
+        @MainActor func brightness() -> Double {
+            let r = rasterize(host), s = CGFloat(r.w) / width
+            var most = 0.0
+            for y in Int(4 * s) ..< Int(26 * s) {
+                for x in Int(5 * s) ..< Int(42 * s) {
+                    let c = r.at(x, y)
+                    most = max(most, c.r, c.g, c.b)
+                }
             }
             return most
         }
-        let rest = run(0.2)
-        change(pointer)
-        return (rest, run(ListIconEffect.bounce.duration + 0.2))
+    }
+
+    /// How dim the icon gets while `change` takes effect. The pointer comes onto a second
+    /// row at the same time, and the first has had its chance once that one was seen dim
+    /// in three looks: a loaded host can stall through a whole play, and then two new rows
+    /// start over. The effect is the longer of the two, so that this is rare.
+    private func dimmest(reduceMotion: Bool = false, hosted: Bool = false,
+                         _ change: (Pointer) -> Void) -> (rest: Double, dimmest: Double) {
+        var looks = 0, dimmest = 1.0
+        for _ in 0 ..< 20 {
+            let row = LiveRow(theme, width: width, reduceMotion: reduceMotion, hosted: hosted)
+            let playing = LiveRow(theme, width: width)
+            defer { row.close(); playing.close() }
+            runMainLoop(for: 0.2)
+            let rest = row.brightness(), playingRest = playing.brightness()
+            change(row.pointer)
+            playing.pointer.row = "a"
+            let end = Date().addingTimeInterval(ListIconEffect.pulse.duration)
+            while Date() < end {
+                runMainLoop(for: 0.01)
+                dimmest = min(dimmest, row.brightness())
+                if playing.brightness() < playingRest * 0.8 { looks += 1 }
+                if looks == 3 { return (rest, dimmest) }
+            }
+        }
+        XCTFail("no icon was seen to play")
+        return (0, 0)
     }
 
     func testThePointerComingOntoTheRowPlays() {
-        let r = widest { $0.row = "a" }
-        XCTAssertGreaterThan(r.rest, 10)
-        XCTAssertGreaterThan(r.widest, r.rest + 1)
+        let r = dimmest { $0.row = "a" }
+        XCTAssertLessThan(r.dimmest, r.rest * 0.9)
     }
 
     func testAHostedRowPlaysWhenTheFollowingHighlightArrives() {
-        let r = widest(hosted: true) { $0.highlight = "a" }
-        XCTAssertGreaterThan(r.widest, r.rest + 1)
+        let r = dimmest(hosted: true) { $0.highlight = "a" }
+        XCTAssertLessThan(r.dimmest, r.rest * 0.9)
     }
 
     /// A keyboard cursor on a list that hears of the pointer itself is not a hover.
     func testAHighlightAloneDoesNotPlay() {
-        let r = widest { $0.highlight = "a" }
-        XCTAssertEqual(r.widest, r.rest)
+        let r = dimmest { $0.highlight = "a" }
+        XCTAssertEqual(r.dimmest, r.rest)
     }
 
     func testReduceMotionPlaysNothing() {
-        let r = widest(reduceMotion: true) { $0.row = "a" }
-        XCTAssertEqual(r.widest, r.rest)
+        let r = dimmest(reduceMotion: true) { $0.row = "a" }
+        XCTAssertEqual(r.dimmest, r.rest)
     }
 }

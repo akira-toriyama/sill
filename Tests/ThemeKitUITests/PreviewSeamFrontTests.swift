@@ -29,15 +29,6 @@ final class PreviewSeamFrontTests: XCTestCase {
 
     private let theme = resolve(Theme.dracula.spec)
 
-    /// Spin the main runloop so SwiftUI performs makeNSView/updateNSView and
-    /// the popup fades (dismiss paths animate ~0.16 s) settle.
-    private func pump(_ seconds: TimeInterval = 0.2) {
-        let deadline = Date().addingTimeInterval(seconds)
-        while Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-        }
-    }
-
     /// Host a SwiftUI root in a real (borderless, unordered) window — the field
     /// gets a window, so the popup can place itself against it.
     private func host<V: View>(_ view: V) -> (NSWindow, NSHostingView<AnyView>) {
@@ -69,14 +60,12 @@ final class PreviewSeamFrontTests: XCTestCase {
         // re-drive must not lose it.
         let (win, hosting) = host(combo.previewOpen(true).previewHighlight(1))
         defer { win.orderOut(nil) }
-        pump()
-        XCTAssertEqual(visiblePanels().count, before + 1,
-                       "previewOpen(true) on the SwiftUI front must present the popup panel")
+        XCTAssertTrue(reaches { visiblePanels().count == before + 1 },
+                      "previewOpen(true) on the SwiftUI front must present the popup panel")
 
         hosting.rootView = AnyView(combo.previewOpen(false).padding(20))
-        pump(0.5)                                     // dismiss is animated:false, but be lenient
-        XCTAssertEqual(visiblePanels().count, before,
-                       "previewOpen(false) must dismiss it again")
+        XCTAssertTrue(reaches { visiblePanels().count == before },
+                      "previewOpen(false) must dismiss it again")
     }
 
     // MARK: - (a) tooltip front seam
@@ -88,16 +77,14 @@ final class PreviewSeamFrontTests: XCTestCase {
             anchor.themedTooltip("A hint", palette: theme, placement: .bottom,
                                  previewVisible: true))
         defer { win.orderOut(nil) }
-        pump()
-        XCTAssertEqual(visiblePanels().count, before + 1,
-                       "previewVisible: true on .themedTooltip must present the bubble panel")
+        XCTAssertTrue(reaches { visiblePanels().count == before + 1 },
+                      "previewVisible: true on .themedTooltip must present the bubble panel")
 
         hosting.rootView = AnyView(
             anchor.themedTooltip("A hint", palette: theme, placement: .bottom,
                                  previewVisible: false).padding(20))
-        pump(0.6)                                     // hide() fades ~0.16 s before orderOut
-        XCTAssertEqual(visiblePanels().count, before,
-                       "previewVisible: false must hide it again")
+        XCTAssertTrue(reaches { visiblePanels().count == before },    // after a fade of 0.16 s
+                      "previewVisible: false must hide it again")
     }
 
     // MARK: - (b) previewBubble raster

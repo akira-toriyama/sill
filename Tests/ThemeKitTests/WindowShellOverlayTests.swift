@@ -12,6 +12,7 @@
 
 import XCTest
 import AppKit
+import TestSupport
 @testable import ThemeKit
 
 @MainActor
@@ -101,9 +102,7 @@ final class WindowShellOverlayTests: XCTestCase {
     }
 
     /// Let any notification AppKit delivers on the next pass arrive.
-    private func pump() {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-    }
+    private func pump() { runMainLoop(for: 0.05) }
 
     func testAttachGrowsTheChildAroundItsParentAndRidesIt() {
         let parent = parentWindow()

@@ -17,6 +17,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 @testable import ThemeKitUI
 
 /// Counts descendant (re)creations — a `@StateObject` is re-initialised iff
@@ -58,10 +59,10 @@ final class RowPointerIdentityTests: XCTestCase {
         win.contentView = host
         win.orderBack(nil)
         host.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        runMainLoop(for: 0.2)
         host.rootView = ProbeHost(kind: to)
         host.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        runMainLoop(for: 0.2)
         return IdentityProbe.creations
     }
 

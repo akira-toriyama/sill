@@ -34,6 +34,10 @@ widget が実際に描かれることは証明しない（例: #17f の GFM の�
   呼び、`main` の worktree で `RENDER_OUT=<dir> swift test --filter <test>`、branch で
   `RENDER_BASE=<dir> swift test --filter <test>` を実行する。絵の作り方と、動く絵の時刻の止め方は、関数の doc コメントに
   ある。`TestSupport` は product なので、アプリも test の target から使える。アプリ本体の target の依存には**入れない**。
+- **時間とともに起きることの test は、実時間で待たない** — 混んだ Mac では、0.3 秒の待ちが run loop の 1 周で終わる。
+  `TestSupport` の `reaches`（条件が成り立つまで待つ）、`runMainLoop(for:)`（run loop の周回で数える）と、
+  `ThemeKitUITests` の `FrameClock`（描かれた frame で数える）で待つ。負荷を足さずに確かめるには、動いている
+  `xctest` に SIGSTOP と SIGCONT を交互に送る（例: 50 ms 動かして 400 ms 止める）。
 
 ## モジュール（飾りの無い名詞で、`Sill` の prefix は付けない。`Sources/<Name>/`）
 

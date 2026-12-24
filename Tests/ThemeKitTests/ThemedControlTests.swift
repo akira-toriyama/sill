@@ -13,6 +13,7 @@
 // kept UNCHANGED; this file adds the cross-cutting base machinery on top of them.
 import XCTest
 import AppKit
+import TestSupport
 import Palette
 import PaletteKit
 @testable import ThemeKit
@@ -24,11 +25,7 @@ final class ThemedControlTests: XCTestCase {
         guard let c, let n = NSColor(cgColor: c)?.usingColorSpace(.sRGB) else { return -1 }
         return n.alphaComponent
     }
-    private func settle(_ seconds: TimeInterval = 0.25) {
-        let e = expectation(description: "settle")
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { e.fulfill() }
-        wait(for: [e], timeout: 1.0)
-    }
+    private func settle() { runMainLoop(for: 0.25) }
     private func spaceDown(isARepeat: Bool = false) -> NSEvent {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
             windowNumber: 0, context: nil, characters: " ",

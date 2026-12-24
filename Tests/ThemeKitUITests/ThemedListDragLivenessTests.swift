@@ -21,6 +21,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import TestSupport
 import ListCore
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -84,7 +85,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
 
         func settle() {
             window.contentView?.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            runMainLoop(for: 0.15)
         }
 
         private func mouse(_ type: NSEvent.EventType, _ p: CGPoint) {
@@ -93,7 +94,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
                 with: type, location: NSPoint(x: p.x, y: height - p.y), modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, eventNumber: clicks, clickCount: 1, pressure: 1)!)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            runMainLoop(for: 0.02)
         }
         private func middle(of id: String) throws -> CGPoint {
             let r = try XCTUnwrap(model.rects[id], "row \(id) is not laid out")
@@ -134,7 +135,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, characters: chars, charactersIgnoringModifiers: chars,
                 isARepeat: false, keyCode: code)!)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            runMainLoop(for: 0.05)
         }
     }
 

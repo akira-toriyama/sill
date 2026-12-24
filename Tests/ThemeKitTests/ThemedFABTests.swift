@@ -53,11 +53,7 @@ final class ThemedFABTests: XCTestCase {
             windowNumber: 0, context: nil, characters: "\r",
             charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
     }
-    private func settle(_ seconds: TimeInterval = 0.25) {
-        let e = expectation(description: "settle")
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { e.fulfill() }
-        wait(for: [e], timeout: 1.0)
-    }
+    private func settle() { runMainLoop(for: 0.25) }
 
     func testCircularIsSquareAndFullyRound() {
         let p = theme()
@@ -208,7 +204,7 @@ final class ThemedFABTests: XCTestCase {
         let exp = expectation(description: "space → onTap")
         f.onTap = { exp.fulfill() }
         f.keyDown(with: spaceDown())
-        wait(for: [exp], timeout: 1.0)
+        wait(for: [exp], timeout: 60)
     }
 
     func testDisabledIgnoresSpace() {
@@ -261,7 +257,7 @@ final class ThemedFABTests: XCTestCase {
         def.onTap = { exp.fulfill() }
         XCTAssertTrue(def.performKeyEquivalent(with: returnEvent()),
                       "the opted-in FAB claims Return")
-        wait(for: [exp], timeout: 1.0)
+        wait(for: [exp], timeout: 60)
     }
 
     /// A modifier mismatch (⌘Return) does not trigger a plain-Return default.

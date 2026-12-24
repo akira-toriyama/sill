@@ -103,6 +103,9 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// The width that the glow is sized for, `nil` = the stroke's own. A pill's
     /// wide rim sets it, so that its glow does not grow with the stroke.
     var glowWidth: CGFloat?
+    /// How many blinks a token bump rolls. A test rolls a long flash, because a
+    /// loaded host can stall through a whole one of 5 (0.17 s).
+    var flashBlinks = 5
 
     public init(palette: ResolvedPalette? = nil,
                 effect: EffectSpec? = nil,
@@ -254,7 +257,7 @@ public struct AnimatedBorderView<S: Shape>: View {
             flashIsPlaying = false
             return
         }
-        flash = rollFlash(fx.flash, now: Date().timeIntervalSince(start))
+        flash = rollFlash(fx.flash, now: Date().timeIntervalSince(start), count: flashBlinks)
         flashIsPlaying = true
     }
 

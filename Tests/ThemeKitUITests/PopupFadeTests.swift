@@ -3,11 +3,12 @@
 // an implicit animation never starts: every popup came and went in one frame, and no
 // test noticed. So these read the panel's alpha while it is on its way.
 //
-// The fades here are longer than the widgets' own, and a fade gets a few chances, so
-// that a loaded machine still gets a look at one halfway.
+// The fades here are longer than the widgets' own, so that a loaded host still gets a
+// look at one halfway.
 
 import XCTest
 import AppKit
+import TestSupport
 import Palette
 import PaletteKit
 @testable import ThemeKitUI
@@ -82,24 +83,6 @@ final class PopupFadeTests: XCTestCase {
                      snapOpen: { tip.previewVisible = true }, picks: { 0 })
     }
 
-    private func spin(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
-
-    /// Run the main loop until `condition` holds; false when `limit` seconds pass first.
-    private func reaches(_ condition: () -> Bool) -> Bool { reaches(within: 5, condition) }
-    private func reaches(within limit: TimeInterval, _ condition: () -> Bool) -> Bool {
-        let end = Date().addingTimeInterval(limit)
-        while !condition() {
-            guard Date() < end else { return false }
-            spin(0.005)
-        }
-        return true
-    }
-
-    private func isHalfway(_ popup: Popup) -> Bool {
-        guard let panel = popup.panel(), panel.isVisible else { return false }
-        return panel.alphaValue > 0.05 && panel.alphaValue < 0.95
-    }
-
     private func isShown(_ popup: Popup) -> Bool {
         popup.panel()?.isVisible == true && popup.panel()?.alphaValue == 1
     }
@@ -115,41 +98,65 @@ final class PopupFadeTests: XCTestCase {
         }
     }
 
-    /// Whether AppKit moves a window's alpha at all right now. It does not with the
-    /// display asleep, and there is no fade to see then.
-    private func windowsFade() -> Bool {
-        let panel = NSPanel(contentRect: NSRect(x: 300, y: 300, width: 20, height: 20),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        defer { panel.orderOut(nil) }
-        return seen({ panel.alphaValue > 0.05 && panel.alphaValue < 0.95 }, during: {
-            panel.alphaValue = 0
-            panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { $0.duration = 1; panel.animator().alphaValue = 1 }
-        }, retryAfter: {})
-    }
-
-    /// Whether `moment` comes while `change` runs its course. A stalled machine can miss
-    /// it, so the change gets a few tries.
-    private func seen(_ moment: () -> Bool, during change: () -> Void, retryAfter undo: () -> Void) -> Bool {
-        for _ in 0..<4 {
+    /// Whether `popup` is seen halfway through the fade of 1 s that `change` starts.
+    /// AppKit fades a bare panel beside it, and the popup has had its chance once that
+    /// one was seen halfway in five looks: a loaded host can stall through a whole fade,
+    /// and then both start over after `undo`. At times AppKit does not move the bare
+    /// panel's alpha either: there is no fade to see, and the test is skipped. Another
+    /// round does not help: in 7 of 60 runs it moved in none of three (2026-12-24).
+    private func isSeenToFade(_ popup: Popup, _ change: () -> Void, undo: () -> Void) throws -> Bool {
+        for _ in 0 ..< 10 {
+            let bare = NSPanel(contentRect: NSRect(x: 300, y: 300, width: 20, height: 20),
+                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            bare.isReleasedWhenClosed = false
+            bare.alphaValue = 0
+            bare.orderFrontRegardless()
+            defer { bare.orderOut(nil) }
             change()
-            if reaches(within: 1.5, moment) { return true }
+            NSAnimationContext.runAnimationGroup {
+                $0.duration = 1
+                $0.timingFunction = CAMediaTimingFunction(name: .easeOut)      // as the popup's
+                bare.animator().alphaValue = 1
+            }
+            var looks = 0
+            let end = Date().addingTimeInterval(1.5)
+            while Date() < end {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+                if let panel = popup.panel(), panel.isVisible,
+                   panel.alphaValue > 0.05, panel.alphaValue < 0.95 { return true }
+                if bare.alphaValue > 0.2, bare.alphaValue < 0.8 { looks += 1 }
+                if looks == 5 { return false }
+            }
+            runMainLoop(for: 0.1)
+            if bare.alphaValue == 0 { break }
             undo()
         }
-        return false
+        throw XCTSkip("AppKit shows no window halfway through a fade on this host now")
+    }
+
+    /// Runs `comeBack` while `popup` fades out. A stall can outlast the fade, so each
+    /// try leaves it less time, and the last one none.
+    private func interruptFadeOut(of popup: Popup, _ comeBack: () -> Void) {
+        for seconds in [0.05, 0.05, 0.02, 0.01] {
+            popup.close()
+            runMainLoop(for: seconds)
+            if popup.panel()?.isVisible == true { return comeBack() }
+            popup.open()
+            XCTAssertTrue(reaches { isShown(popup) }, popup.name)
+        }
+        popup.close()
+        comeBack()
     }
 
     func testAPopupFadesInAndOut() throws {
-        try XCTSkipUnless(windowsFade(), "AppKit moves no window's alpha on this machine now")
         for popup in [menu(), combo(), tooltip()] {
             let isGone = { popup.panel()?.isVisible == false }
             popup.setFade(1)
-            XCTAssertTrue(seen({ isHalfway(popup) }, during: popup.open,
-                               retryAfter: { popup.close(); _ = reaches(isGone) }), "\(popup.name) fades in")
+            let fadesIn = try isSeenToFade(popup, popup.open, undo: { popup.close(); _ = reaches(isGone) })
+            XCTAssertTrue(fadesIn, "\(popup.name) fades in")
             XCTAssertTrue(reaches { isShown(popup) }, "\(popup.name) ends opaque")
-            XCTAssertTrue(seen({ isHalfway(popup) }, during: popup.close,
-                               retryAfter: { popup.open(); _ = reaches { isShown(popup) } }), "\(popup.name) fades out")
+            let fadesOut = try isSeenToFade(popup, popup.close, undo: { popup.open(); _ = reaches { isShown(popup) } })
+            XCTAssertTrue(fadesOut, "\(popup.name) fades out")
             XCTAssertTrue(reaches(isGone), "\(popup.name) leaves the screen")
         }
     }
@@ -181,10 +188,8 @@ final class PopupFadeTests: XCTestCase {
             popup.setFade(0.2)
             popup.open()
             XCTAssertTrue(reaches { isShown(popup) }, popup.name)
-            popup.close()
-            spin(0.05)
-            popup.open()
-            spin(0.6)
+            interruptFadeOut(of: popup, popup.open)
+            runMainLoop(for: 0.6)
             XCTAssertTrue(isShown(popup), "\(popup.name) survives the end of the fade it interrupted")
         }
     }
@@ -196,10 +201,8 @@ final class PopupFadeTests: XCTestCase {
             popup.setFade(0.2)
             popup.open()
             XCTAssertTrue(reaches { isShown(popup) }, popup.name)
-            popup.close()
-            spin(0.05)
-            popup.snapOpen()
-            spin(0.6)
+            interruptFadeOut(of: popup, popup.snapOpen)
+            runMainLoop(for: 0.6)
             XCTAssertTrue(isShown(popup), popup.name)
         }
     }
@@ -208,7 +211,7 @@ final class PopupFadeTests: XCTestCase {
         for popup in [menu(), combo()] {
             popup.setFade(1)
             popup.snapOpen()
-            spin(0.2)                                   // the rows report where they are
+            runMainLoop(for: 0.2)                       // the rows report where they are
             popup.close()
             XCTAssertEqual(popup.panel()?.isVisible, true, "\(popup.name) is still fading")
             XCTAssertEqual(popup.panel()?.ignoresMouseEvents, true, "a new click goes to the window below \(popup.name)")
