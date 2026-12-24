@@ -59,7 +59,8 @@
 //
 // A MENU THAT REPLACES A HAND-DRAWN ONE (each opt-in, the default is the menu above):
 // `title` · `MenuItem.tint` · `showsCheckColumn` · `highlightLook` · `wrapsHighlight` ·
-// `widthRange` · `highlightsCheckedOnOpen` · `ownsKeyboard` · `dismissesFromOtherApps`.
+// `widthRange` · `highlightsCheckedOnOpen` · `ownsKeyboard` · `dismissesFromOtherApps` ·
+// `dismissesOnHostFrameChange`.
 
 import AppKit
 import SwiftUI
@@ -223,6 +224,13 @@ public final class ThemedMenu: NSObject {
     /// reports the key only to an app trusted for Accessibility. Read when the menu opens.
     public var dismissesFromOtherApps = false
 
+    /// Close a menu opened at a point when its host window moves or changes size
+    /// (default). `false` leaves the menu where it opened, for a host that changes size
+    /// with its content while the user is choosing. The menu still closes when the host
+    /// closes or stops being the key window. A menu opened from a view follows that view
+    /// and ignores this.
+    public var dismissesOnHostFrameChange = true
+
     /// How the ROOT lays out its items. `.vertical` (default) is the classic
     /// drop-down list; `.toolbar` a horizontal ICON-ONLY bar (MUI IconButton row);
     /// `.labeledToolbar` a horizontal ICON+LABEL bar. A folder item on a horizontal
@@ -316,9 +324,11 @@ public final class ThemedMenu: NSObject {
     private var isOpen = false
     private var isInvalidated = false
 
-    // Placement context (one of: an anchor view, or a screen point in a host window).
+    // Placement context (one of: an anchor view, or a screen point). The point is not kept
+    // in the host's coordinates: the menu may outlast a move or a resize of the host, and
+    // placing it again must not carry it along.
     private weak var anchorView: NSView?
-    private var pointInHost: CGPoint?
+    private var pointOnScreen: CGPoint?
     private weak var hostWindow: NSWindow?
     private var anchorGap: CGFloat = CGFloat(Space.xs)
     private var resolvedCorner: PopupCorner = .topLeading
@@ -727,7 +737,7 @@ public final class ThemedMenu: NSObject {
     public func present(from anchor: NSView, gap: CGFloat = CGFloat(Space.xs)) {
         guard anchor.window != nil else { return }
         anchorView = anchor
-        pointInHost = nil
+        pointOnScreen = nil
         hostWindow = anchor.window
         anchorGap = gap
         open(animated: !reduceMotion)
@@ -739,7 +749,7 @@ public final class ThemedMenu: NSObject {
     public func present(at point: CGPoint, in window: NSWindow) {
         dismiss(animated: false)
         anchorView = nil
-        pointInHost = point
+        pointOnScreen = window.convertPoint(toScreen: point)
         hostWindow = window
         open(animated: !reduceMotion, deferMouseMonitor: true)   // let the opening click pass first
     }
@@ -775,7 +785,7 @@ public final class ThemedMenu: NSObject {
     private func presentForPreview() {
         guard let anchor = previewAnchor, anchor.window != nil else { return }
         anchorView = anchor
-        pointInHost = nil
+        pointOnScreen = nil
         hostWindow = anchor.window
         anchorGap = CGFloat(Space.xs)
         open(animated: false, installDismiss: false)
@@ -866,9 +876,8 @@ public final class ThemedMenu: NSObject {
             let onScreen = host.convertToScreen(anchor.convert(anchor.bounds, to: nil))
             result = placePopup(panel, anchorRectOnScreen: onScreen, .anchorCorner(size: size, gap: anchorGap),
                                 shownHeight: shownHeight)
-        } else if let p = pointInHost {
-            let onScreen = host.convertToScreen(CGRect(origin: p, size: .zero))
-            result = placePopup(panel, anchorRectOnScreen: onScreen, .point(onScreen.origin, size: size),
+        } else if let p = pointOnScreen {
+            result = placePopup(panel, anchorRectOnScreen: CGRect(origin: p, size: .zero), .point(p, size: size),
                                 shownHeight: shownHeight)
         } else if let rowRect = submenuRowOnScreen {
             // A child menu anchored to its parent row (rect already on-screen, captured
@@ -1042,7 +1051,7 @@ public final class ThemedMenu: NSObject {
 
     private func presentAsSubmenu(rowRectOnScreen rect: CGRect, in window: NSWindow) {
         anchorView = nil
-        pointInHost = nil
+        pointOnScreen = nil
         submenuRowOnScreen = rect
         hostWindow = window
         open(animated: !reduceMotion, installDismiss: false)        // the root owns the monitors / glue
@@ -1204,12 +1213,12 @@ public final class ThemedMenu: NSObject {
     private func hostGeometryChanged() {
         guard isOpen else { return }
         // A drop-down tracks its anchor (dismiss if it scrolled out of a clip); a
-        // context menu at a fixed point has no anchor to follow → dismiss.
+        // context menu at a fixed point has no anchor to follow → dismiss, or stay put.
         if let anchor = anchorView {
             if anchor.visibleRect.isEmpty { dismiss(); return }
             reframe()
             validateOpenChild()                             // re-anchor / close an open submenu after the parent moves
-        } else {
+        } else if dismissesOnHostFrameChange {
             dismiss()
         }
     }

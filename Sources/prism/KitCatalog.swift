@@ -752,6 +752,7 @@ ThemedBackdropView(
                  "MenuItem.tint / .tinted(ListTint) — the colour of a row's title, template icon and highlight, or of a .header (default .none)",
                  "ownsKeyboard: Bool — swallow every key while open; j/⌃N and k/⌃P then move as ↓/↑ and Tab does nothing (default false: keys the menu has no use for go on to the host)",
                  "dismissesFromOtherApps: Bool — also close on a click in another app, and on Esc while another app has the keyboard (default false; the Esc needs Accessibility trust)",
+                 "dismissesOnHostFrameChange: Bool — a menu opened at a point closes when the host window moves or changes size (default true); false leaves it where it opened. A drop-down follows its anchor either way",
                  "wrapsHighlight: Bool — the arrows go round at the ends (default true) · widthRange: ClosedRange<CGFloat> — default 120...320",
                  "showsCheckColumn: Bool — the checkmark gets a column of its own and a checked row keeps its icon (default false) · highlightLook: .solid (default) / .tinted (a rounded wash + ring in the row's colour)",
                  "surfaceColor: NSColor? — override opaque menu surface (defaults to palette.background)",
