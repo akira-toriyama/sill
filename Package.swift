@@ -15,7 +15,7 @@
 //     for the static base it animates. PaletteKit, in turn, depends on
 //     Effects (one acyclic edge) for the `ResolvedPalette.animated(…)`
 //     helper that grafts an animated accent onto a resolved palette;
-//     Effects never depends back on PaletteKit (halo links it alone).
+//     Effects never depends back on PaletteKit.
 //
 // No `Sill` prefix — bare names are idiomatic (swift-algorithms ships
 // `Algorithms`; swift-collections ships `OrderedCollections`). The
@@ -196,8 +196,7 @@ let package = Package(
         // Declared before PaletteKit, which now depends on it. Depends on
         // Motion because the pixel line-pets (chomp mouth-flap / ghost
         // waddle) step their sprites with `Motion.frameStep`. Acyclic — Motion
-        // is a pure leaf (it depends on nothing); halo, which links Effects
-        // alone, just transitively gains that zero-AppKit math atom.
+        // is a pure leaf (it depends on nothing).
         .target(name: "Effects", dependencies: ["Palette", "ColorBridge", "PixelArt", "Motion"]),
 
         // `NSColor(_: HexColor)` and nothing else. Effects and PaletteKit both

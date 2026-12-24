@@ -71,7 +71,7 @@ AppKit** — that is what lets perch's pure `PerchCore` use the spec.
 | facet | Palette + PaletteKit + Effects | View (`pal.foreground`…) |
 | perch | Palette (Core) + PaletteKit + Effects (Adapter) | the split it already invented |
 | wand | Palette + PaletteKit + Effects | adapter |
-| halo | Palette + Effects (+ PaletteKit if it adds chrome) | the ring |
+| halo | Palette (Core) + PaletteKit + Effects + ThemeKitUI (the app) | the ring |
 | glance | Palette + PaletteKit + ThemeKit (window shell) + MarkdownKitUI | panel |
 | chord | — | headless, zero need |
 
@@ -222,7 +222,7 @@ walk back the §3 / Q4-A mandate — it sharpens it:
   the accent frame onto an otherwise-steady palette so a widget's whole
   appearance cycles, not just its rim. PaletteKit owns this composition (the one
   acyclic **`PaletteKit → Effects`** edge) precisely because Effects must NOT
-  know `ResolvedPalette` — halo still links Effects alone.
+  know `ResolvedPalette`.
 - **One master switch.** `AnimatedBorderView.effectsEnabled` and
   `animated(forTheme:at:enabled:)` take the SAME `enabled` flag (派手好き ON /
   静か OFF), so a host reads ONE preference and the whole theme — border rim +
@@ -652,8 +652,9 @@ round, app-side.
   (deriving hex from the shared spec via `parseColorToken`); splatoon stays
   wand-local **motion** (no `ThemeMotion` — removed Phase A); `.menu` font +
   the `tertiary` field cover the native launcher tiers.
-- **halo**: `BorderEffect` → `Effects.EffectSpec` / `borderEffectFor` /
-  `blendThrough` (its 5 effects already match sill's hex).
+- **halo**: done. Its ring is an `OverlayShell` that holds an
+  `AnimatedBorderView` and a `LinePetsView`; its config, log, command line and
+  file watching are sill's too.
 - **glance**: done. Its panel, its text and its command line are sill's
   (`ThemeKit`, `MarkdownKitUI`, `CLIKit`). It pins one preset,
   `Theme.catppuccinMocha`, and has no `--theme` or `--code-theme`.

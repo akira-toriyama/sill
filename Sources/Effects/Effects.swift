@@ -12,15 +12,15 @@
 //     output. Gated by `#if canImport(AppKit)` so the spec stays
 //     cross-platform.
 
-// Re-exported: an Effects-only consumer (halo) sees the pure vocabulary —
+// Re-exported: a file that imports only Effects sees the pure vocabulary —
 // `canonicalEffectNames` / `LinePet` / `canonicalLinePetNames` /
 // `EffectIntensity` / `parseColorToken` / `HexColor` — without adding a
 // second dependency. Also keeps source compatibility for the name lists
 // and `LinePet`, which moved from this module into `Palette` in 0.6.0
 // (a no-AppKit Core must validate config tokens without linking Effects).
 @_exported import Palette
-// Re-exported: `NSColor(_: HexColor)`, for a consumer that imports Effects and
-// not PaletteKit (halo). ColorBridge.swift says why it is a module of its own.
+// Re-exported: `NSColor(_: HexColor)`, for a file that imports Effects and not
+// PaletteKit. ColorBridge.swift says why it is a module of its own.
 @_exported import ColorBridge
 
 // The line-pets are PIXEL sprites: PixelArt supplies the chomp pet's
@@ -214,8 +214,7 @@ public func isAnimatableTheme(_ name: String) -> Bool {
 
 /// Smoothly loop through `colors` (each `0xRRGGBB`) by `phase` (0…1),
 /// blending consecutive entries in sRGB. The PURE form of the shared
-/// cycle primitive — no AppKit, so halo's headless / cross-platform
-/// paths can use it. Returns an `(r,g,b)` triple in `0...1`.
+/// cycle primitive — no AppKit. Returns an `(r,g,b)` triple in `0...1`.
 public func blendThrough(_ colors: [UInt32], at phase: Double)
     -> (r: Double, g: Double, b: Double) {
     func rgb(_ h: UInt32) -> (Double, Double, Double) {
@@ -245,15 +244,12 @@ public func blendThrough(_ colors: [UInt32], at phase: Double)
 // function of wall-clock `now` + a small `FlashState` value, NOT a stateful
 // timer-owning class. Mirrors how sill already ships the time-varying border
 // as pure `f(phase)` (`blendThrough`, `animatedPalette`): sill keeps its
-// no-mutable-animation-state invariant, and the app owns the clock — exactly
-// as halo's `RingView` already drives `drawLinePets` off `CACurrentMediaTime()`.
+// no-mutable-animation-state invariant, and the caller owns the clock.
 //
-// Each consumer (halo's ring, facet's 3 surfaces) keeps its OWN redraw cadence
-// (a dumb 30 Hz `needsDisplay` / `apply(to:layer)` heartbeat) and calls
-// `resolveBorder` each frame. What stays APP-SIDE on purpose: the redraw timer,
-// the NSColor materialization, the "off" fallback color (halo `baseColor` vs
-// facet per-surface `pal.primary`), and the glow compositing (halo `NSShadow`
-// vs facet `CALayer.shadow` — genuinely different glow models).
+// The apps get it through ThemeKitUI: `AnimatedBorderView` and
+// `ThemedPillCanvasView` call `resolveBorder` each frame. What stays with the
+// caller on purpose: the clock, the color materialization, the "off" fallback
+// color, and the glow.
 
 /// A focus / WS-switch flash burst, pre-rolled ONCE at the trigger and decayed
 /// by wall-clock. The crux of the border unification: the ONLY genuinely
@@ -314,13 +310,12 @@ public func rollFlash(_ palette: [UInt32], now: Double, count: Int = 5) -> Flash
     return FlashState(seq: idxs.map { palette[$0] }, startedAt: now)
 }
 
-/// The resolved border color for one frame. `off` carries no color — the app
-/// paints its OWN fallback (halo `baseColor` / facet per-surface `pal.primary`),
-/// keeping sill palette-agnostic. `rainbowHue` is returned as a BARE hue (not
-/// pre-converted to RGB) so the app materializes it via
-/// `NSColor(hue:saturation:0.9:brightness:1:)` EXACTLY as before — that uses the
-/// calibrated color space, so pre-converting to sRGB here would shift the
-/// rainbow's gamut and break halo's byte-parity.
+/// The resolved border color for one frame. `off` carries no color — the caller
+/// paints its OWN fallback (`AnimatedBorderView`: `palette.primary`), so this
+/// module stays palette-agnostic. `rainbowHue` is returned as a BARE hue (not
+/// pre-converted to RGB) so the caller materializes it via
+/// `NSColor(hue:saturation:0.9:brightness:1:)` — that uses the calibrated color
+/// space, so pre-converting to sRGB here would shift the rainbow's gamut.
 public enum BorderColor: Sendable, Equatable {
     /// Effect off — the app paints its own fallback color.
     case off
@@ -331,11 +326,9 @@ public enum BorderColor: Sendable, Equatable {
 }
 
 /// A point-in-time border frame: the resolved color, the current stroke width
-/// (breathing + flash pop already applied), and whether a flash is mid-flight
-/// (the app uses it to boost its OWN glow). Glow geometry is deliberately NOT
-/// here — halo (`NSShadow` blur `max(6, w*4)`, no flash bump) and facet
-/// (`CALayer.shadow`, flash-conditional `max(5,w*5)`/`0.95`) are different glow
-/// models, so each composes its own from `width` + `flashing`.
+/// (breathing + flash pop already applied), and whether a flash is mid-flight.
+/// Glow geometry is deliberately NOT here: the view that strokes the border
+/// composes its own.
 public struct BorderFrame: Sendable, Equatable {
     public let color: BorderColor
     public let width: Double
@@ -475,8 +468,8 @@ public func animatedPalette(theme name: String, at phase: CGFloat) -> AnimatedFr
 /// `scale`, chasing each other at `speed` pt/s. The caller owns the view,
 /// the redraw timer, and `rect` (in its own coordinate space — the walk
 /// is coordinate-agnostic; pass a NON-flipped rect so "top" reads as
-/// `maxY`). Generalizes wand's `drawCardLinePets` / `TomePetsView` into
-/// ONE shared shape for every surface (facet tree, halo ring, wand cards).
+/// `maxY`). For an AppKit surface; a SwiftUI one takes ThemeKitUI's
+/// `LinePetsView`, which brings its own clock.
 /// Each pet's silhouette colours are baked in (theme-agnostic).
 ///
 /// `chaseGap` is the trailing distance between consecutive pets, in
@@ -518,10 +511,9 @@ public func drawLinePets(_ pets: [LinePet], on rect: CGRect,
 }
 
 /// The lap speed, in points per second, that takes a pet once around `rect`'s
-/// perimeter in `lapSeconds`, whatever the rect's size. An app that configures
-/// its pets by lap time (facet `[tree] pet-lap-seconds`, halo `pet-lap-seconds`)
-/// feeds this to `drawLinePets(speed:)`, re-evaluated whenever the rect changes;
-/// `LinePetsView(lapSeconds:)` does that on its own every frame. A
+/// perimeter in `lapSeconds`, whatever the rect's size.
+/// `LinePetsView(lapSeconds:)` re-derives it every frame, and a caller of
+/// `drawLinePets(speed:)` does so whenever the rect changes. A
 /// non-positive `lapSeconds`, or an empty rect, gives 0 — which the line-pet
 /// drawers treat as "draw nothing", like any other non-positive speed.
 public func linePetSpeed(around rect: CGRect, lapSeconds: CGFloat) -> CGFloat {

@@ -1,6 +1,6 @@
 // prism — halo mock chrome. halo draws a thin, glowing, click-through ring
-// around the FOCUSED macOS window (RingView, sampling Effects.resolveBorder at
-// 30 Hz). This mock is a tiny fake "window" wrapped in the REAL shared
+// around the FOCUSED macOS window, with the shared AnimatedBorderView in an
+// OverlayShell. This mock is a tiny fake "window" wrapped in the same
 // AnimatedBorderView, set to halo's shipped `[border]` defaults: width 3, glow,
 // circular corners, no breathing, and no colour cycle — so the ring holds the
 // effect's steady hue, and only rainbow moves. prism imports no app View
