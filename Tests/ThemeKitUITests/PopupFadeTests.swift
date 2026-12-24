@@ -101,9 +101,9 @@ final class PopupFadeTests: XCTestCase {
     /// Whether `popup` is seen halfway through the fade of 1 s that `change` starts.
     /// AppKit fades a bare panel beside it, and the popup has had its chance once that
     /// one was seen halfway in five looks: a loaded host can stall through a whole fade,
-    /// and then both start over after `undo`. AppKit can stop moving the alpha of every
-    /// window, and then there is no fade to see: it did in each of 11 test runs during
-    /// which the display woke (2026-12-24).
+    /// and then both start over after `undo`. At times AppKit does not move the bare
+    /// panel's alpha either: there is no fade to see, and the test is skipped. Another
+    /// round does not help: in 7 of 60 runs it moved in none of three (2026-12-24).
     private func isSeenToFade(_ popup: Popup, _ change: () -> Void, undo: () -> Void) throws -> Bool {
         for _ in 0 ..< 10 {
             let bare = NSPanel(contentRect: NSRect(x: 300, y: 300, width: 20, height: 20),
