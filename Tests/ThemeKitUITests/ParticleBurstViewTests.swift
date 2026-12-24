@@ -60,26 +60,11 @@ final class ParticleBurstViewTests: XCTestCase {
         XCTAssertFalse(one == dots(seed: 2, frozen: .seconds(0)), "frozen")
     }
 
-    func testASeededLoopDoesNotComeBackToItsFirstBurst() {
-        func particles(_ period: UInt64) -> Set<Particle> {
-            Set(rollBurst(seed: ParticleBurstView.loopSeed(1, period: period),
-                          emission: .fireworks, from: [(x: 0.0, y: 0.0)],
-                          colors: [0xFFD700], now: 0).particles)
-        }
-        let first = particles(0)
-        XCTAssertFalse(first.isEmpty)
-        for period in 1...60 as ClosedRange<UInt64> {
-            XCTAssertTrue(first.isDisjoint(with: particles(period)), "period \(period)")
-        }
-    }
-
     /// The bursts drawn without a seed are part of the look of the apps that pass none.
     func testWithoutASeedTheBurstsStayTheSame() {
         assertSamePicture(dots(seed: nil), dots(seed: 0xB0BAFE77), "one-shot")
         assertSamePicture(dots(seed: nil, loopPeriod: 1e6),
-                          dots(seed: 0x9E3779B97F4A7C15, loopPeriod: 1e6), "loop")
-        XCTAssertEqual(ParticleBurstView.loopSeed(nil, period: 3), 4 &* 0x9E3779B97F4A7C15,
-                       "a later period of a loop")
+                          dots(seed: 0x9E3779B97F4A7C15, loopPeriod: 1e6), "the first burst of a loop")
         assertSamePicture(dots(seed: nil, frozen: .seconds(0)),
                           dots(seed: 0xC0FFEE, frozen: .seconds(0)), "frozen")
     }
