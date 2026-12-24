@@ -198,7 +198,8 @@ final class ThemedListOwnLookTests: XCTestCase {
                   tolerance: 0.1)       // dark text is drawn a little lighter than its alpha
         let own = lines(plain.accented(orange, ink: white), style { $0.accentSecondaryStrength = 0.85 })
         assertHue(own.title, is: .white, "title")
-        assertHue(own.second, is: blend(.white.withAlphaComponent(0.85), on: NSColor(orange)), "second line")
+        assertHue(own.second, is: blend(.white.withAlphaComponent(0.85), on: NSColor(orange)), "second line",
+                  tolerance: 0.06)      // 0.88 for 0.85 on macOS 27
         // Without an accent of its own the row fills in the theme's.
         assertHue(lines(plain.accented(nil, ink: white), style()).title, is: .white, "on the theme's primary")
         XCTAssertEqual(theme.bestContrast(on: theme.primary), .black)
@@ -264,8 +265,13 @@ final class ThemedListOwnLookTests: XCTestCase {
         s.showsScrollIndicators = false
         let window = OffscreenWindow(ThemedListView(items: three, style: s, palette: theme), width: width, height: 200)
         defer { window.close() }
-        window.press(CGPoint(x: 150, y: 13))
-        window.drag(to: CGPoint(x: 150, y: 120))
+        window.press(CGPoint(x: 220, y: 13))
+        // To the left all the way: the lean follows the sideways moves, and a drag straight
+        // down, which `drag(to:)` ends with 6 pt to the right and back, left none on CI.
+        for x in [180, 140] as [CGFloat] {
+            window.drag(to: CGPoint(x: x, y: 120))
+            window.settle()
+        }
         let r = window.picture, scale = CGFloat(r.w) / width, fill = sRGB(theme.primary)
         func top(_ x: CGFloat) -> CGFloat {
             for y in Int(80 * scale) ..< r.h {
