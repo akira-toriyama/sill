@@ -1,6 +1,5 @@
-// TestSupport — the comparison for two `ImageRenderer` rasters that must show
-// the same picture. Gated on `canImport(XCTest)` for the reason
-// ColorAssertions.swift gives.
+// TestSupport — the comparison for two rasters that must show the same picture.
+// Gated on `canImport(XCTest)` for the reason ColorAssertions.swift gives.
 
 #if canImport(XCTest)
 import XCTest
@@ -19,13 +18,29 @@ public func assertSamePicture(_ a: [UInt8], _ b: [UInt8], _ msg: String = "",
     guard a.count == b.count else {
         return XCTFail("\(a.count) bytes against \(b.count): \(msg)", file: file, line: line)
     }
-    var apart = 0, worst = 0
-    for (x, y) in zip(a, b) where x != y {
-        let d = abs(Int(x) - Int(y))
-        worst = max(worst, d)
-        if d > 1 { apart += 1 }
-    }
-    XCTAssertEqual(apart, 0, "channels more than one level apart (the widest by \(worst)): \(msg)",
+    let (apart, widest) = pixelsApart(a, b)
+    XCTAssertEqual(apart, 0, "pixels more than one level apart (the widest by \(widest)): \(msg)",
                    file: file, line: line)
+}
+
+/// How many pixels of two rasters of one size are more than one 8-bit level
+/// apart in some channel, and the widest difference of a channel.
+func pixelsApart(_ a: [UInt8], _ b: [UInt8]) -> (count: Int, widest: Int) {
+    guard a != b else { return (0, 0) }
+    var count = 0, widest = 0
+    a.withUnsafeBytes { a in
+        b.withUnsafeBytes { b in
+            // Whole pixels first: in a debug build, looking at every channel of
+            // an 1800 × 1200 picture took 5 times as long (2.7 s against 0.5 s).
+            let (aPixels, bPixels) = (a.bindMemory(to: UInt32.self), b.bindMemory(to: UInt32.self))
+            for pixel in aPixels.indices where aPixels[pixel] != bPixels[pixel] {
+                var most = 0
+                for i in pixel * 4..<pixel * 4 + 4 { most = max(most, abs(Int(a[i]) - Int(b[i]))) }
+                if most > 1 { count += 1 }
+                widest = max(widest, most)
+            }
+        }
+    }
+    return (count, widest)
 }
 #endif

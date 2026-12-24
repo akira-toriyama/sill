@@ -1,6 +1,6 @@
-// TestSupport — render a still SwiftUI view, and assert on the colour of its
-// pixels. Gated on `canImport(XCTest)` for the reason ColorAssertions.swift
-// gives.
+// TestSupport — render a still SwiftUI view or a drawing, and assert on the
+// colour of its pixels. Gated on `canImport(XCTest)` for the reason
+// ColorAssertions.swift gives.
 
 #if canImport(XCTest)
 import AppKit
@@ -32,6 +32,29 @@ public func render<V: View>(_ view: V, scale: CGFloat = renderScale,
     let renderer = ImageRenderer(content: view)
     renderer.scale = scale
     return drawn(Raster(renderer.cgImage), file: file, line: line)
+}
+
+/// What `draw` puts in an empty context of `width` × `height` points, y up
+/// unless `flipped`. The context is also AppKit's current one, for code that
+/// draws with `NSBezierPath` or `NSString`.
+@MainActor
+public func render(width: CGFloat, height: CGFloat, flipped: Bool = false, scale: CGFloat = renderScale,
+                   file: StaticString = #filePath, line: UInt = #line,
+                   draw: (CGContext) -> Void) -> Raster {
+    let context = CGContext(data: nil, width: Int((width * scale).rounded(.up)),
+                            height: Int((height * scale).rounded(.up)), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.scaleBy(x: scale, y: scale)
+    if flipped {
+        context.translateBy(x: 0, y: height)
+        context.scaleBy(x: 1, y: -1)
+    }
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: flipped)
+    draw(context)
+    return drawn(Raster(context.makeImage()), file: file, line: line)
 }
 
 /// `render` over an opaque background, for a wash too faint to read by itself
