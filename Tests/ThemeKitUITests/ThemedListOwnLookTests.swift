@@ -247,6 +247,14 @@ final class ThemedListOwnLookTests: XCTestCase {
         assertHue(color(shot(three, style(), lift), 250, y), is: theme.background!, "the kit's card")
     }
 
+    /// The shadow is the card's: the text on it casts none on the fill.
+    func testTheTextOfTheHighlightedGhostCastsNoShadow() {
+        let row = [ListItem(id: "a", primary: solid)]
+        let lifted = shot(row, style { $0.highlightsDragGhost = true }, ListPreview(dragSource: "a"))
+        // 2 pt under the text, in the ghost of a row that starts at y 22.
+        assertHue(color(lifted, 80, 22 + 23), is: theme.primary, "the fill under the text", tolerance: 0.01)
+    }
+
     /// Under a wash, and for a header, the lifted rows cover what is below them.
     func testTheHighlightedGhostHasAGround() {
         let items = [ListItem(id: "h", primary: "Section", kind: .sectionHeader())]

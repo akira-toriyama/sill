@@ -874,6 +874,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                 let rounded = style.roundedSelection
                 rows.background(RoundedRectangle(cornerRadius: rounded ? metrics.roundedRadius : 0).fill(ground)
                     .padding(.horizontal, rounded ? metrics.roundedHInset : 0))
+                    // One shadow for the card; without it each text and row casts its own.
+                    .compositingGroup()
             } else {
                 rows.background(ground)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
