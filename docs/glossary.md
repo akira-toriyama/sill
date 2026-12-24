@@ -34,7 +34,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
 5. [The catalog](#5-the-catalog) — catalog, preset, fixed preset, member, rawValue, random, paletteFor, tombstone, verdict, effect name, pet, effect spec
-6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, behind-window material, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
+6. [The AppKit floors](#6-the-appkit-floors) — floor, floor 1/2/3, edit core, window shell, behind-window material, vibrant inks, overlay, draw core, IME-adjacent composition, field handle, secondary click, debt, 要相談
 7. [Gates](#7-gates) — gate, ratchet, set equality, allow-list, both directions, baseline, blind spot, green means
 8. [Release and consumers](#8-release-and-consumers) — rule of three, consumer, pin, flag day, on main vs released, rolling draft, publish, fleet
 9. [Verification](#9-verification) — bench, showcase, mock, compile bar, local test gate, live proof
@@ -451,6 +451,19 @@ permission, not a preference. Confirmed 2026-06-23, widened from two to three on
   `ThemedBackdropView` draws it when the palette carries a `vibrancyMaterial`,
   and is the only way to it. SwiftUI's `Material` is a different scale: it has no
   `.menu` or `.hudWindow`. `Sources/ThemeKitUI/BackdropMaterial.swift`.
+- **vibrant inks** — what macOS does to the inks on that material, and
+  `ThemedListStyle.usesVibrantInks` does in a list: a grey (`secondaryLabelColor`,
+  `tertiaryLabelColor`, `separatorColor`) is ADDED to the blur, in the dark
+  appearance as light and in the light one as shade, while the title
+  (`labelColor`), white and an accent are laid over it. In the dark, macOS draws
+  its second lines 124 of 255 above the blur whatever is behind the window; white
+  at 55 % laid over it is 120 above a black window and 83 above a white one
+  (measured, macOS 26). The system's colours have other values there, the ones of
+  the `vibrantDark` and `vibrantLight` appearances: an app that draws a grey of its
+  own beside the list resolves it in those, and blends with `.plusLighter` or
+  `.plusDarker`. A mask between the list and the blur stops the adding: the greys
+  then have one brightness over any window (`testAMaskAroundTheListCutsItOff`).
+  `Sources/ThemeKitUI/ThemedListRow.swift`, *Vibrancy*.
 - **overlay** — the floor-2 shell that only SHOWS: click-through, never key,
   non-activating, clear, at a level above other windows, and not hidden while
   its app is inactive. `WindowShellSpec.overlay` is the shape, `OverlayShell`
