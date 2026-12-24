@@ -633,7 +633,7 @@ round, app-side.
 
 ---
 
-## 6. Per-app migration (next phase, not done yet)
+## 6. Per-app migration (not done yet, except where a row says so)
 
 - **facet** (biggest): delete `FacetView/Palette.swift` preset bodies +
   `BorderEffect.swift`; depend on the 3 modules; `paletteFor` now returns
