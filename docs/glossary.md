@@ -48,10 +48,10 @@ layout. The words below distinguish the units that share that version.
 
 **module** — a directory under `Sources/<Name>/` compiled as one SwiftPM target.
 Names are bare nouns with **no `Sill` prefix** (`Palette`, not `SillPalette`).
-Twenty exist; eighteen are shipped, `TestSupport` is test-only and `prism` is an
-executable. Distinguish from **product** — the `.library(name:…)` entry a
-consumer actually writes in its `Package.swift`. The two happen to be 1:1 today,
-but they are different things to the API surface: `scripts/api-guard.sh` diffs
+Distinguish from **product** — the `.library(name:…)` entry a consumer actually
+writes in its `Package.swift`. Each module has one of its own name, except
+`ColorBridge` and the executable `prism`; `TestSupport` is for test targets only.
+They are different things to the API surface: `scripts/api-guard.sh` diffs
 the Swift symbols AND the product set separately, because deleting a product
 breaks a consumer even when every symbol in it survives. `Package.swift`,
 *products*.

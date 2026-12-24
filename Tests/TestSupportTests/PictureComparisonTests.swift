@@ -85,11 +85,14 @@ final class PictureComparisonTests: XCTestCase {
 
     /// A variable that is not read would compare nothing and pass.
     func testTheEnvironmentNamesTheDirectories() {
+        // The rest of the run reads the caller's own values.
+        let given = ["RENDER_OUT", "RENDER_BASE"].map { ($0, ProcessInfo.processInfo.environment[$0]) }
+        defer { for (key, value) in given { if let value { setenv(key, value, 1) } else { unsetenv(key) } } }
+        unsetenv("RENDER_BASE")
         setenv("RENDER_OUT", before.path, 1)
         comparePicture("square", grey())
         unsetenv("RENDER_OUT")
         setenv("RENDER_BASE", before.path, 1)
-        defer { unsetenv("RENDER_BASE") }
         comparePicture("square", grey())
         assertFails("pixels apart") { comparePicture("square", grey(brighter: 2)) }
     }
