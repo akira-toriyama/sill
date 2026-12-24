@@ -257,35 +257,33 @@ final class ThemedListOwnLookTests: XCTestCase {
         assertHue(color(lifted, 150, 12 + 22), is: theme.background!, "ground")
     }
 
-    /// The live ghost, dragged to the left: how far apart the tops of its fill are, near
-    /// its two ends.
-    private func lean(tilts: Bool) -> CGFloat {
+    /// The live ghost, dragged to the left: the tops of its fill near its two ends. No
+    /// row takes the drop, so that no insertion line in the same colour is above it.
+    private func ghostTops(tilts: Bool) -> (left: CGFloat, right: CGFloat) {
         var s = style { $0.draggable = true; $0.highlightsDragGhost = true }
         s.tiltsDragGhost = tilts
         s.showsScrollIndicators = false
-        let window = OffscreenWindow(ThemedListView(items: three, style: s, palette: theme), width: width, height: 200)
+        let window = OffscreenWindow(ThemedListView(items: three, style: s, palette: theme)
+            .dropTargetValidator { _, _ in false }, width: width, height: 200)
         defer { window.close() }
         window.press(CGPoint(x: 220, y: 13))
-        // To the left all the way: the lean follows the sideways moves, and a drag straight
-        // down, which `drag(to:)` ends with 6 pt to the right and back, left none on CI.
-        for x in [180, 140] as [CGFloat] {
-            window.drag(to: CGPoint(x: x, y: 120))
-            window.settle()
-        }
+        for x in [180, 140] as [CGFloat] { window.drag(to: CGPoint(x: x, y: 90)) }
+        window.settle()
         let r = window.picture, scale = CGFloat(r.w) / width, fill = sRGB(theme.primary)
         func top(_ x: CGFloat) -> CGFloat {
-            for y in Int(80 * scale) ..< r.h {
+            for y in Int(40 * scale) ..< r.h {
                 let c = r.at(Int(x * scale), y)
                 if abs(c.r - fill.r) + abs(c.g - fill.g) + abs(c.b - fill.b) < 0.1 { return CGFloat(y) / scale }
             }
             XCTFail("no ghost at x \(x)")
             return .nan
         }
-        return abs(top(120) - top(240))
+        return (top(100), top(250))
     }
 
     func testTheGhostCanStayUpright() {
-        XCTAssertEqual(lean(tilts: false), 0, accuracy: 0.6)
-        XCTAssertGreaterThan(lean(tilts: true), 4)
+        let upright = ghostTops(tilts: false), leaning = ghostTops(tilts: true)
+        XCTAssertEqual(upright.left, upright.right, accuracy: 0.6)
+        XCTAssertGreaterThan(abs(leaning.left - leaning.right), 4, "\(leaning), upright \(upright)")
     }
 }
