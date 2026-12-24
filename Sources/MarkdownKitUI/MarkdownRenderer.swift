@@ -4,15 +4,14 @@ import Markdown
 import PaletteKit
 
 /// Renders a GFM document (swift-markdown AST) into one `NSAttributedString` for the
-/// floor-3 `NSTextView` host. Ported from glance's `MarkdownRenderer`: the whole
-/// document is flattened into a single attributed string (so the host's one
-/// `NSTextView` gives continuous selection), with `NSTextTable` carrying real
-/// table/code-block/blockquote rules and `.backgroundColor` marking inline code for
-/// `InlineCodePillLayoutManager`.
+/// floor-3 `NSTextView` host. The whole document is flattened into a single attributed
+/// string (so the host's one `NSTextView` gives continuous selection), with
+/// `NSTextTable` carrying real table/code-block/blockquote rules and `.backgroundColor`
+/// marking inline code for `InlineCodePillLayoutManager`.
 ///
-/// Two glance couplings are swapped for sill seams: colors come from a `Style` built
-/// off a `ResolvedPalette` (roles + `ink` tiers), and syntax highlighting goes
-/// through sill's pluggable `MarkdownHighlighter` (no Highlightr dependency in sill).
+/// Colors come from a `Style` built off a `ResolvedPalette` (roles + `ink` tiers), and
+/// syntax highlighting goes through the pluggable `MarkdownHighlighter`, so sill depends
+/// on no highlighter.
 struct MarkdownRenderer {
 
     struct Style {
@@ -35,11 +34,10 @@ struct MarkdownRenderer {
         var codeBlockParagraphSpacing: CGFloat
         var headingScales: [CGFloat]
 
-        /// Map a resolved sill palette + typography knobs into the renderer Style —
-        /// glance's `rendererStyle` recipe (neutral white-alpha overlays come from the
-        /// shared `ink` tier so they track the theme): wash ≈ inline pill / outer
-        /// rule, subtle ≈ block / header bg / heading underline, strong ≈ blockquote
-        /// bar.
+        /// Map a resolved sill palette + typography knobs into the renderer Style. The
+        /// neutral overlays come from the shared `ink` tier so they track the theme:
+        /// wash ≈ inline pill / outer rule, subtle ≈ block / header bg / heading
+        /// underline, strong ≈ blockquote bar.
         @MainActor
         init(palette: ResolvedPalette, markdown: MarkdownStyle) {
             baseFontSize = markdown.baseFontSize

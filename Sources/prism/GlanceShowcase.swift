@@ -1,24 +1,15 @@
-// prism — glance mock chrome. glance paints a markdown popover (ViewerPanel +
-// MarkdownRenderer): a non-activating, borderless rounded HUD panel that floats
-// at the cursor and renders the selected text's GFM markdown, scrollable, on a
-// fixed dark preset (catppuccin-mocha). This mock rebuilds that scene out of the
-// REAL MarkdownKitUI `MarkdownView` (#17f) inside a faux floating HUD panel (the
-// MockWindowShell "shell surface" recipe), so it re-themes across every catalog
-// theme — a cheap de-risk before glance's real application (prism imports no app
-// View; the scene is mirrored by eye). glance pins ONE dark theme in production;
-// the bench proves the same chrome composes generically on EVERY theme.
+// prism — glance's app page. glance shows the text of a pipe in a non-activating
+// panel made of sill parts: ThemeKit's window shell around MarkdownKitUI's text
+// view, on one dark preset (catppuccin-mocha). This page puts the same text views
+// in a drawn copy of the `--hud` panel (rounded, no title bar), so they re-theme
+// with the catalog. The live shell is on the WindowShell page: the trigger
+// `popover · every way to close` has glance's shape.
 //
-// MarkdownKitUI now renders glance's ENTIRE GFM surface with glance's own technique:
-// #17f re-architected the renderer onto a selectable NSTextView (AppKit floor-3) — the
-// rounded inline-code pill (fillBackgroundRectArray), content-sized NSTextTable tables/
-// code-blocks/blockquotes, and native drag-select + ⌘C all match glance. The residual
-// glance-side bits are app-essential behaviour (cursor anchoring, what dismisses it).
-// glance passes no highlighter; prism injects StubSwiftHighlighter to exercise the hook. See
-// docs/superpowers/specs/2026-06-30-17f-markdown-nstextview-design.md.
+// glance passes no highlighter; prism injects StubSwiftHighlighter to exercise the hook.
 
 import SwiftUI
 import PaletteKit      // ResolvedPalette
-import MarkdownKitUI   // MarkdownView, MarkdownStyle, MarkdownHighlighter (the merged glance renderer)
+import MarkdownKitUI   // MarkdownView, MarkdownStyle, MarkdownHighlighter
 // NOTE: panelStroke, uiScale, sysFont are prism-LOCAL (Specimens.swift / Gallery.swift).
 
 /// A miniature of glance's markdown popover: the REAL `MarkdownView` rendering a
@@ -27,9 +18,9 @@ import MarkdownKitUI   // MarkdownView, MarkdownStyle, MarkdownHighlighter (the 
 /// the full element range MarkdownKitUI covers — h1–h6, bold/italic/strike, inline
 /// code, link, image placeholder, raw-HTML passthrough, fenced code (themed mono +
 /// the injected-highlighter path), blockquotes with boxes inside, nested
-/// bullet/ordered/task lists, GFM table with column alignment, and a rule — so the
-/// live card proves glance's chrome rebuilds from sill parts on every theme. The card's palette drives `p`,
-/// so on an animatable theme the prose re-themes live with the rest of the bench.
+/// bullet/ordered/task lists, GFM table with column alignment, and a rule. The card's
+/// palette drives `p`, so on an animatable theme the prose re-themes live with the rest
+/// of the bench.
 struct MockGlancePopover: View {
     let p: ResolvedPalette
 

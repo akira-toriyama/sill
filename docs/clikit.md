@@ -266,22 +266,6 @@ verb posts to the daemon, and each handler's own output. Talking to the daemon
 (liveness, posting a command, reading its status file) is `DaemonKit`'s
 ([daemon-link.md](daemon-link.md)).
 
-## Moving a tool without domains
-
-To move glance off its hand-written `Args.swift` and `HelpText.swift`:
-
-1. Declare each flag as a `Modifier`, with the summary from the hand-written help.
-   Keep the help's EXAMPLES and links in `footer`.
-2. Build `Args` from the `Invocation` in the `run` handler. The rules about values
-   stay there: a number that does not parse, a size that is not above 0, and
-   `--sticky` with `--hud` or `--auto-close`. Each returns `.fail(CLIKit.ExitCode.usage, …)`.
-3. Read stdin only after those checks, so that a bad flag fails before it waits for
-   input.
-4. Delete `parseArgs`, its `Cursor`, `ArgsParseError` and `HelpText`.
-5. Say in the release notes what a user sees change: a flag given twice is an error
-   (`parseArgs` takes the last one), and a usage error is one line that may name the
-   nearest flag.
-
 ## Moving an app to v12
 
 v12 lists exit 3 from a declaration, and gives a flag that no domain knows its own

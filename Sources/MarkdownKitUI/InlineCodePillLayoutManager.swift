@@ -1,9 +1,8 @@
 import AppKit
 
 /// `NSLayoutManager` subclass that paints `.backgroundColor`-attributed ranges
-/// (= inline code) as a rounded "pill" instead of a square fill. Ported from
-/// glance's `GlanceLayoutManager` — the AppKit floor-3 technique sill adopts so the
-/// markdown stays natively selectable while inline code rounds (a SwiftUI
+/// (= inline code) as a rounded "pill" instead of a square fill. It is AppKit floor 3,
+/// so that the markdown stays natively selectable while inline code rounds (a SwiftUI
 /// `textRenderer` pill cannot coexist with `.textSelection`; see the #17f spec).
 ///
 /// AppKit sends every other background through the same method: the washes and the rules

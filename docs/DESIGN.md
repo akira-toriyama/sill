@@ -72,7 +72,7 @@ AppKit** — that is what lets perch's pure `PerchCore` use the spec.
 | perch | Palette (Core) + PaletteKit + Effects (Adapter) | the split it already invented |
 | wand | Palette + PaletteKit + Effects | adapter |
 | halo | Palette + Effects (+ PaletteKit if it adds chrome) | the ring |
-| glance | PaletteKit (background/foreground/primary now; Effects later) | panel |
+| glance | Palette + PaletteKit + ThemeKit (window shell) + MarkdownKitUI | panel |
 | chord | — | headless, zero need |
 
 *(sill role names shown; each app's view call sites adopt them at migration —
@@ -283,12 +283,12 @@ extension model**.
 | GQ | decision |
 |---|---|
 | 1 dim | **keep REQUIRED, non-derived** (16 presets author distinct dim hues; demoting is a breaking recolor) |
-| 2 alpha | per-surface alpha = `ink(tier, of: root)` as a **shared DEFAULT, explicitly partial** — covers the common 4-tier case; facet's ~21 stops / glance clusters / wand mode-conditioned stay app-local |
+| 2 alpha | per-surface alpha = `ink(tier, of: root)` as a **shared DEFAULT, explicitly partial** — covers the common 4-tier case; facet's ~21 stops / wand mode-conditioned stay app-local |
 | 3 bgMode | **3-case** `{vibrancy, fixed, systemDynamic}` + resolve gate redesigned to key on `bgMode` (unifies with the `bgOverride:` param) |
 | 4 onAccent | **two** accessors — `onAccent` (text/icon) + `onAccentStroke` (hairline @0.4), both rooted on the **opaque accent**; opt-in |
 | 5 parser | pure **`parseColorToken`** (named + `#rgb`/`#rrggbb`/`#rrggbbaa`), opt-in; `HexColor` value type unchanged |
 | 6 effect | `accent` (static) ⊻ `EffectSpec.steady` (active) = **mode selector**, documented; motion app-side |
-| 7 codeTheme | glance's Highlightr theme = **opaque pass-through** on a glance-LOCAL extension + a bg-strip contract; sill never models syntax tokens |
+| 7 codeTheme | sill never models syntax tokens; an app injects its colours through `MarkdownHighlighter`. No app does: glance draws code in one colour |
 | 8 selFill | **unify to 0.18** (static = animated); preserve authored overrides (**rainbow `accent@0.22`**) |
 | 9 font | **`FontKind` (family) is the only *themed* axis.** Since #8 the kit's sizes/weights are a FIXED internal `TypeScale` (`TypeRole`) — centralised + MUI-grounded but NOT themable (never on `ThemeSpec`/config); an app's heading-ramp beyond the kit stays app-local. See §5 "The type scale". |
 | 10 wand state | wand's match/no-match surface swap stays **app-local** (single-app; defer a "stateful role pair" concept) |
@@ -311,7 +311,7 @@ these under the older `bg/text/dim/accent` spelling.)*
 
 Surface-specific paint is carried by **app-local config structs that EMBED
 a `ThemeSpec`** + add typed fields (perch `pillAlphaTable`/`missOverride`;
-wand color tokens + motion; glance `codeTheme`/fonts/fills; halo
+wand color tokens + motion; halo
 `EffectSpec` + geometry). **No per-app fields enter sill.** `ink()` de-dups
 the common alpha case only.
 
@@ -654,9 +654,9 @@ round, app-side.
   the `tertiary` field cover the native launcher tiers.
 - **halo**: `BorderEffect` → `Effects.EffectSpec` / `borderEffectFor` /
   `blendThrough` (its 5 effects already match sill's hex).
-- **glance**: adopt `PaletteKit` for bg/text/accent; keep `--code-theme`
-  (Highlightr) **separate** from a future UI `--theme` (namespace clash:
-  `nord`/`monokai` exist in both).
+- **glance**: done. Its panel, its text and its command line are sill's
+  (`ThemeKit`, `MarkdownKitUI`, `CLIKit`). It pins one preset,
+  `Theme.catppuccinMocha`, and has no `--theme` or `--code-theme`.
 
 Each step keeps all apps green; any step can stop. Convention cleanup
 (rule-of-three / "extract to sill after AHA") lands last.
@@ -680,14 +680,14 @@ Each step keeps all apps green; any step can stop. Convention cleanup
 v2 (Phase T) residual risks — carried, not blocking:
 
 - **`ink()` is a partial answer**, not a cure: it de-dups the common 4-tier
-  alpha case only; facet's ~21 stops, glance's clusters, and wand's
+  alpha case only; facet's ~21 stops and wand's
   mode-conditioned alphas keep deriving at the draw site. The shared lib
   **reduces** alpha divergence, it doesn't eliminate it.
 - **`.systemDynamic` consumer-through-`resolve()`**: perch (its motivating
   case) hand-rolls `resolvePalette` and links `Palette` only, so it reads
   the field directly rather than through `resolve()`. The gate branch is
   implemented + smoke-verified, but a concrete `resolve()`-path consumer
-  (facet/glance, once migrated) should be confirmed; also unify with the
+  (facet, once migrated) should be confirmed; also unify with the
   existing `bgOverride:` param so the two mechanisms don't overlap.
 - **derive primitives**: `ink()` is alpha-over only; perch's base+delta and
   facet's blend-toward-white are different operations, still app-local.

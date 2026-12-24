@@ -46,9 +46,8 @@ public struct WindowShellSpec {
     public enum KeyMode { case never, onDemand, always }
 
     /// The window's frame chrome — its `styleMask` base, before `nonactivating`.
-    /// `.titled`/`.resizable` have no consumer in the near-term pilots
-    /// (perch/glance/wand are borderless overlays/launchers); they ship per the
-    /// build-best-first policy and are isolated to this one enum case.
+    /// glance is the app with a title bar: its panel is `.titled`, and
+    /// `.borderless` under `--hud`.
     public enum Chrome {
         /// No title bar (overlays, popovers, launchers). The transient default.
         case borderless

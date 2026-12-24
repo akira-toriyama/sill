@@ -1103,7 +1103,7 @@ let appChromes: [AppChrome] = [
         themes: "6 themes (neon · cyber · vapor · kawaii · rainbow · chomp)"),
     AppChrome(tab: .glance,
         blurb: "markdown popover — non-activating panel, fixed dark preset",
-        uses: "Palette · PaletteKit only (no Effects, no theme switching)",
+        uses: "Palette · PaletteKit · ThemeKit's window shell · MarkdownKitUI (no Effects, no theme switching)",
         themes: "fixed catppuccin-mocha"),
 ]
 
