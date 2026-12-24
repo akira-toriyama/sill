@@ -217,8 +217,13 @@ public struct ThemedPillView: View {
                                      flashToken: flashToken,
                                      previewFrozen: previewFrozen,
                                      previewPhase: previewPhase)
-        if look.labelAboveRim { rim.glowWidth = look.rimGlowWidth }
-        return rim.padding(-look.rimOverflow)
+        rim.paint = look.rimPaint
+        // A window cuts a `Canvas` at its frame, so the rim's canvas grows by what of
+        // the line lies outside the pill. By whole points: SwiftUI rounds a view's place
+        // to whole pixels, and the line has to stay where `rimInset` puts it.
+        let room = look.rimRoom
+        rim.inset = look.rimInset + room
+        return rim.padding(-room)
     }
 
     @ViewBuilder

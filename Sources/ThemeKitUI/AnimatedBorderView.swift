@@ -99,9 +99,10 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// outside the line insets the line with `shape`, not with the frame.
     /// A `var` outside the init for the same reason as `cyclesColors`.
     public var glowsWithoutEffect: Bool = false
-    /// The width that the glow is sized for, `nil` = the stroke's own. A pill's
-    /// wide rim sets it, so that its glow does not grow with the stroke.
-    var glowWidth: CGFloat?
+    /// What a pill sets on its rim.
+    var paint = RimPaint()
+    /// How far inside the frame the middle of the line runs, `nil` = half its width.
+    var inset: CGFloat?
     /// How many blinks a token bump rolls. A test rolls a long flash, because a
     /// loaded host can stall through a whole one of 5 (0.17 s).
     var flashBlinks = 5
@@ -269,7 +270,7 @@ public struct AnimatedBorderView<S: Shape>: View {
         // surface edge without clipping (a fat breath's slight overflow is masked
         // by the bloom, or absent when breathing is off). Kept small so a
         // fixed-radius rounded-rect mask stays ~concentric with the surface.
-        let inset = lineWidth / 2
+        let inset = self.inset ?? lineWidth / 2
         let rect = bounds.insetBy(dx: inset, dy: inset)
         guard rect.width > 0, rect.height > 0 else { return }
         let path = shape.path(in: rect)
@@ -284,18 +285,27 @@ public struct AnimatedBorderView<S: Shape>: View {
             now: now,
             flash: effectsEnabled ? flash : nil)
 
-        strokeRim(path, frame: frame, glow: glow, glowWidth: glowWidth,
+        strokeRim(path, frame: frame, glow: glow, paint: paint,
                   glowsWithoutEffect: glowsWithoutEffect, palette: palette, in: ctx)
     }
+}
+
+/// The parts of a rim's look that only a pill sets.
+struct RimPaint: Equatable {
+    /// The width that the bloom is sized for, `nil` = the stroke's own.
+    var glowWidth: CGFloat?
+    /// One glow in the place of the bloom's two.
+    var glow: PillStyle.Glow?
+    var alpha: Double = 1
 }
 
 /// Stroke one resolved frame of the rim along `path`: the drawing that
 /// `AnimatedBorderView` and `ThemedPillCanvasView` share.
 @MainActor
 func strokeRim(_ path: Path, frame: BorderFrame, glow: AnimatedBorderGlow,
-               glowWidth: CGFloat?, glowsWithoutEffect: Bool = false,
+               paint: RimPaint = RimPaint(), glowsWithoutEffect: Bool = false,
                palette: ResolvedPalette, in ctx: GraphicsContext) {
-    let color = rimColor(frame.color, palette: palette)
+    let hue = rimColor(frame.color, palette: palette), color = hue.opacity(paint.alpha)
     let w = CGFloat(frame.width)
 
     // The effect rim glows when `.bloom`; the static `primary` stroke (`.off`)
@@ -306,7 +316,13 @@ func strokeRim(_ path: Path, frame: BorderFrame, glow: AnimatedBorderGlow,
         ctx.stroke(path, with: .color(color), lineWidth: w)
         return
     }
-    let g = glowWidth ?? w
+    if let own = paint.glow {
+        var ctx = ctx
+        ctx.addFilter(.shadow(color: own.color(of: hue), radius: max(0, own.radius)))
+        ctx.stroke(path, with: .color(color), lineWidth: w)
+        return
+    }
+    let g = paint.glowWidth ?? w
     // Wide soft wash (behind) + tight bright halo, each a stroke that casts
     // its own scoped shadow.
     ctx.drawLayer { layer in

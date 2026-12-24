@@ -42,6 +42,18 @@ final class ThemedPillCanvasTests: XCTestCase {
         return style
     }
 
+    /// Every part of the look that has a setting, away from the kit's value.
+    private var ownLook: PillStyle {
+        var style = perch()
+        style.badgeFont = .system(size: 10, weight: .semibold)
+        style.matchedGlow = .init(radius: 3.5, alpha: 0.5)
+        style.signalAlpha = 0.95
+        style.idleBarAlpha = 0.55
+        style.rimInset = 0
+        style.rimGlow = .init(radius: 3, alpha: 0.7)
+        return style
+    }
+
     // MARK: Geometry
 
     func testTheThemesCoverEveryFontKind() {
@@ -247,6 +259,54 @@ final class ThemedPillCanvasTests: XCTestCase {
         return (frame, raster(view.offset(x: origin.x, y: origin.y), size), raster(canvas, size))
     }
 
+    /// Pills of every state, in and out of place, for a picture of the whole look.
+    private func sampler(shape: ThemedPillView.Shape, style: PillStyle, palette: ResolvedPalette) -> Raster {
+        var pills: [Pill] = []
+        for (row, label) in ["A", "GH", "WM", "AVB"].enumerated() {
+            for (column, state) in [ThemedPillView.State.idle, .matched, .miss].enumerated() {
+                var pill = Pill(label: label,
+                                position: CGPoint(x: 24.4 + CGFloat(column) * 110, y: 16.3 + CGFloat(row) * 60),
+                                typedCount: column, state: state, badge: row == 0 ? "⌘" : nil)
+                if row == 2 { pill.borderEffect = .neon }
+                if row == 3 { pill.transform = CGAffineTransform(scaleX: 0.8, y: 0.8); pill.opacity = 0.6 }
+                pills.append(pill)
+            }
+        }
+        let views = pills.dropFirst(5).map { pill in
+            var view = ThemedPillView(palette: palette, label: pill.label, shape: shape,
+                                      state: pill.state, typedCount: pill.typedCount, badge: "⌘", borderEffect: pill.borderEffect,
+                                      previewFrozen: true)
+            view.style = style
+            return view
+        }
+        // Not `raster`: `ImageRenderer` draws a shadow up to two 8-bit levels apart in
+        // two runs. This is the way to the screen, and gives the same bytes.
+        return rasterizeHosted(
+            VStack(spacing: 20) {
+                ThemedPillCanvasView(palette: palette, pills: pills, shape: shape, style: style, surfaceAlpha: 0.7,
+                                     previewFrozen: true)
+                    .frame(height: 250)
+                HStack(spacing: 20) {
+                    ForEach(views.indices, id: \.self) { views[$0] }
+                }
+                .frame(height: 50)
+            }
+            .background(Color(.sRGB, white: 0.4)),
+            width: 640, height: 320)
+    }
+
+    /// The same bytes as before a change: see `comparePicture` for how to run it.
+    func testTheLookIsTheOneBeforeTheChange() {
+        for palette in themes {
+            for shape in shapes {
+                for (name, style) in [("sill", PillStyle()), ("perch", perch()), ("wide", PillStyle(fontSize: 20.5, rimWidth: 6))] {
+                    comparePicture("pills-\(palette.font)-\(shape)-\(name)",
+                                   sampler(shape: shape, style: style, palette: palette))
+                }
+            }
+        }
+    }
+
     func testCanvasDrawsThePillThatTheViewDraws() {
         for (i, palette) in themes.enumerated() {
             for shape in shapes {
@@ -255,7 +315,7 @@ final class ThemedPillCanvasTests: XCTestCase {
                 if shape == .circle, i != 3 { continue }
                 for state in [ThemedPillView.State.idle, .matched, .miss] {
                     for effect in [nil, EffectSpec.neon] {
-                        for (name, style) in [("sill", PillStyle()), ("perch", perch())] {
+                        for (name, style) in [("sill", PillStyle()), ("perch", perch()), ("own", ownLook), ("wide", PillStyle(rimWidth: 6))] {
                             let (frame, a, b) = rasters(shape == .circle ? "A" : "AVB", shape: shape, state: state,
                                                             badge: "⌘", effect: effect, style: style, palette: palette)
                             // The most measured is 1.0, on a capsule's edge.
@@ -358,6 +418,280 @@ final class ThemedPillCanvasTests: XCTestCase {
             }
             XCTAssertGreaterThan(white, 20, "\(name): the label shows over the rim")
         }
+    }
+
+    /// The view's rim is a `Canvas`, and a window cuts a `Canvas` at its frame. `raster`
+    /// does not, so this one draws the view as a window does.
+    func testTheViewsRimIsWholeOutsideThePillsFrame() {
+        for (name, inset, above) in [("a wide rim", nil as CGFloat?, CGFloat(1.5)), ("a rim on the outline", 0, 2.5)] {
+            var style = perch()
+            style.rimWidth = 6
+            style.rimInset = inset
+            var view = ThemedPillView(palette: dracula, label: "GH", elevated: false, borderEffect: .neon,
+                                      borderGlow: .none, previewFrozen: true)
+            view.style = style
+            let frame = ThemedPillCanvasView.frame(of: Pill(label: "GH", position: CGPoint(x: 20, y: 20)),
+                                                   style: style, palette: dracula)
+            let size = CGSize(width: frame.maxX + 20, height: frame.maxY + 20)
+            let r = rasterizeHosted(view.offset(x: 20, y: 20)
+                                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                                        .background(Color(.sRGB, white: 0.4)),
+                                    width: size.width, height: size.height)
+            let scale = CGFloat(r.w) / size.width
+            XCTAssertGreaterThan(strength(r, frame.midX * scale, (frame.minY - above) * scale), 60,
+                                 "\(name) is drawn \(above) pt above the pill")
+        }
+    }
+
+    // MARK: A look of the app's own
+
+    /// Both views with `change` made to perch's style, for a pill that shows nothing
+    /// but its surface and the part in question.
+    private func styled(shape: ThemedPillView.Shape = .pill, state: ThemedPillView.State = .idle,
+                         badge: String? = nil, effect: EffectSpec? = nil,
+                         _ change: (inout PillStyle) -> Void) -> (frame: CGRect, both: [(name: String, picture: Raster)]) {
+        var style = perch()
+        change(&style)
+        let (frame, view, canvas) = rasters("GH", shape: shape, state: state, badge: badge, effect: effect,
+                                            style: style, elevated: false, palette: dracula)
+        return (frame, [("view", view), ("canvas", canvas)])
+    }
+
+    /// The pixel is `color` at `alpha` over the grey that `raster` draws on.
+    private func assert(_ r: Raster, _ x: CGFloat, _ y: CGFloat, is color: NSColor, at alpha: Double, _ what: String,
+                        line: UInt = #line) {
+        let expected = sRGB(blend(color.withAlphaComponent(alpha), on: NSColor(srgbRed: 0.4, green: 0.4, blue: 0.4, alpha: 1)))
+        let p = r.bytes(Int(x), Int(y))
+        for (channel, value) in [(p.r, expected.r), (p.g, expected.g), (p.b, expected.b)] {
+            XCTAssertEqual(Double(channel), value * 255, accuracy: 3, what, line: line)
+        }
+    }
+
+    /// How far a pixel is from the grey that `raster` draws on.
+    private func strength(_ r: Raster, _ x: CGFloat, _ y: CGFloat) -> Double {
+        let p = r.bytes(Int(x), Int(y))
+        return Double(max(abs(p.r - 102), abs(p.g - 102), abs(p.b - 102)))
+    }
+
+    func testMatchedGlowHasItsRadiusAndItsAlpha() {
+        // 8 pt above the border: in the glow of 7 pt, out of that of 2 pt.
+        func light(_ change: (inout PillStyle) -> Void) -> [Double] {
+            let (frame, both) = styled(state: .matched, change)
+            return both.map { strength($0.picture, frame.midX, frame.minY - 8) }
+        }
+        for (name, i) in [("view", 0), ("canvas", 1)] {
+            XCTAssertGreaterThan(light { _ in }[i], 3, name)
+            XCTAssertEqual(light { $0.matchedGlow.radius = 2 }[i], 0, name)
+            XCTAssertEqual(light { $0.matchedGlow.alpha = 0 }[i], 0, name)
+        }
+    }
+
+    func testSignalAlphaIsThatOfTheBordersTheRimAndTheBadge() {
+        /// The outer half of a 2 pt line on the outline, with no glow.
+        func line(_ state: ThemedPillView.State, effect: EffectSpec? = nil, _ alpha: Double) -> [Double] {
+            let (frame, both) = styled(state: state, effect: effect) { style in
+                style.signalAlpha = alpha
+                style.matchedGlow.alpha = 0
+                style.rimGlow = .init(radius: 0, alpha: 0)
+                style.rimWidth = 2
+                style.rimInset = 0
+            }
+            return both.map { strength($0.picture, frame.midX, frame.minY - 1) }
+        }
+        func badge(_ alpha: Double) -> [Double] {
+            zip(styled { _ in }.both, styled(badge: "⌘") { $0.signalAlpha = alpha }.both).map { bare, badged in
+                Double(zip(bare.picture.px, badged.picture.px).map { abs(Int($0) - Int($1)) }.max() ?? 0)
+            }
+        }
+        let parts: [(String, (Double) -> [Double])] = [
+            ("matched", { line(.matched, $0) }), ("miss", { line(.miss, $0) }),
+            ("rim", { line(.idle, effect: .neon, $0) }), ("badge", badge),
+        ]
+        for (name, part) in parts {
+            for (whole, half) in zip(part(1), part(0.5)) {
+                XCTAssertGreaterThan(whole, 60, name)
+                XCTAssertEqual(half, whole / 2, accuracy: 3, name)
+            }
+        }
+    }
+
+    func testIdleBarAlphaIsThatOfTheIdleBarOnly() {
+        for (state, color, alpha) in [(ThemedPillView.State.idle, dracula.primary, 0.55),
+                                      (.matched, dracula.primary, 1), (.miss, dracula.error, 1)] {
+            let (frame, both) = styled(shape: .underline, state: state) { $0.idleBarAlpha = 0.55 }
+            for (name, r) in both {
+                assert(r, frame.midX, frame.maxY - 1, is: color, at: alpha, "\(name), \(state)")
+            }
+        }
+    }
+
+    func testBadgeFontIsTheBadgesOnly() throws {
+        let own = Font.system(size: 10, weight: .semibold)
+        let width = ("⌘⇧" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 10, weight: .semibold)]).width
+        for (bare, badged) in zip(styled { $0.badgeFont = own }.both, styled(badge: "⌘⇧") { $0.badgeFont = own }.both) {
+            XCTAssertEqual(try XCTUnwrap(changed(bare.picture, badged.picture)).width, width, accuracy: 2, bare.name)
+        }
+        for (a, b) in zip(styled { _ in }.both, styled { $0.badgeFont = own }.both) {
+            XCTAssertEqual(a.picture.px, b.picture.px, "\(a.name): the label keeps the theme's font")
+        }
+    }
+
+    func testRimInsetMovesTheRim() {
+        /// How far above the pill the rim is still drawn, with its middle at `inset`.
+        func reach(_ inset: CGFloat?, width: CGFloat) -> [Double] {
+            let (frame, both) = styled(effect: .neon) { style in
+                style.rimInset = inset
+                style.rimWidth = width
+                style.rimGlow = .init(radius: 0, alpha: 0)
+            }
+            return both.map { _, r in
+                let whole = strength(r, frame.midX, frame.minY)
+                return (1..<19).reduce(0) { $0 + strength(r, frame.midX, frame.minY - CGFloat($1)) / whole }
+            }
+        }
+        for i in [0, 1] {
+            XCTAssertEqual(reach(nil, width: 1.5)[i], 0, accuracy: 0.05, "the kit's rim is inside the outline")
+            XCTAssertEqual(reach(nil, width: 6)[i], 2.25, accuracy: 0.3, "a wide one is around the same line")
+            XCTAssertEqual(reach(0, width: 6)[i], 3, accuracy: 0.3, "0 is the outline")
+            XCTAssertEqual(reach(3, width: 6)[i], 0, accuracy: 0.05)
+        }
+    }
+
+    func testRimGlowTakesThePlaceOfTheBloom() {
+        func light(_ glow: PillStyle.Glow?, above: CGFloat) -> [Double] {
+            let (frame, both) = styled(effect: .neon) { $0.rimGlow = glow }
+            return both.map { strength($0.picture, frame.midX, frame.minY - above) }
+        }
+        for i in [0, 1] {
+            XCTAssertGreaterThan(light(nil, above: 6)[i], 4)
+            XCTAssertEqual(light(.init(radius: 1, alpha: 0.7), above: 6)[i], 0)
+            XCTAssertGreaterThan(light(.init(radius: 3, alpha: 0.7), above: 2)[i],
+                                 light(.init(radius: 3, alpha: 0.2), above: 2)[i] + 5)
+        }
+    }
+
+    // MARK: What a drawing keeps for the next
+
+    func testKeptMakesAValueOnceAndForgetsWhenFull() {
+        var kept = Kept<Int, String>(limit: 2), made: [Int] = []
+        func value(_ key: Int) -> String { kept.value(for: key) { made.append(key); return "\(key)" } }
+        XCTAssertEqual([1, 1, 2, 1, 2].map(value), ["1", "1", "2", "1", "2"])
+        XCTAssertEqual(made, [1, 2])
+        XCTAssertEqual(value(3), "3")
+        XCTAssertEqual(kept.values.count, 1)
+        XCTAssertEqual(value(1), "1")
+        XCTAssertEqual(made, [1, 2, 3, 1])
+    }
+
+    /// The palette's colour is the same `NSColor` in both appearances.
+    func testALabelInASystemColourFollowsTheAppearance() {
+        let palette = resolve(Theme.system.spec)
+        func ink(_ scheme: ColorScheme) -> Int {
+            let r = raster(ThemedPillCanvasView(palette: palette, pills: [Pill(label: "WM", position: CGPoint(x: 4, y: 4))],
+                                                surfaceAlpha: 0, elevated: false)
+                .environment(\.colorScheme, scheme), CGSize(width: 70, height: 40))
+            return stride(from: 0, to: r.px.count, by: 4).reduce(0) { $0 + Int(r.px[$1]) - 102 }
+        }
+        XCTAssertGreaterThan(ink(.dark), 0, "white on grey")
+        XCTAssertLessThan(ink(.light), 0, "black on grey")
+        XCTAssertGreaterThan(ink(.dark), 0, "white again")
+    }
+
+    // MARK: Layers
+
+    /// A canvas in a window, and the layers that hold its pictures.
+    @MainActor private final class Shown {
+        private final class Model: ObservableObject {
+            @Published var pills: [Pill] = []
+            @Published var isShown = true
+        }
+        private struct Root: View {
+            @ObservedObject var model: Model
+            let palette: ResolvedPalette
+            var body: some View {
+                ZStack {
+                    if model.isShown { ThemedPillCanvasView(palette: palette, pills: model.pills, elevated: false) }
+                }
+            }
+        }
+        private let model = Model(), window: NSWindow
+
+        init(_ pills: [Pill], palette: ResolvedPalette) {
+            model.pills = pills
+            window = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 200, height: 60),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: Root(model: model, palette: palette))
+            window.orderBack(nil)
+            XCTAssertTrue(reaches { !layers.isEmpty })
+        }
+        func close() { window.orderOut(nil) }
+
+        func show(_ pills: [Pill], animation: Animation? = nil) {
+            withAnimation(animation) { model.pills = pills }
+        }
+        /// As a host's `if` takes the canvas away.
+        func hide(animation: Animation? = nil) {
+            withAnimation(animation) { model.isShown = false }
+        }
+        /// The layers with nothing below them. A caller that keeps them also keeps a new
+        /// layer from having the address of an old one.
+        var layers: [CALayer] {
+            func leaves(_ layer: CALayer) -> [CALayer] {
+                (layer.sublayers ?? []).flatMap { $0.sublayers?.isEmpty == false ? leaves($0) : [$0] }
+            }
+            return leaves(window.contentView!.layer!)
+        }
+        var picture: Raster { rasterize(window.contentView!) }
+    }
+
+    func testEachPictureHasALayerOfItsOwnAndMotionKeepsIt() {
+        let first = [Pill(label: "GH", position: CGPoint(x: 20, y: 20)), Pill(label: "GJ", position: CGPoint(x: 100, y: 20))]
+        let shown = Shown(first, palette: dracula)
+        defer { shown.close() }
+        func getsANewLayer(_ pills: [Pill]) -> Bool {
+            let before = shown.layers
+            shown.show(pills)
+            return reaches(within: 10) {
+                let after = shown.layers
+                return !after.isEmpty && !after.contains { layer in before.contains { $0 === layer } }
+            }
+        }
+        var typed = first
+        typed[0].typedCount = 1
+        XCTAssertTrue(getsANewLayer(typed), "a key press")
+        var moved = typed
+        moved[1].transform = CGAffineTransform(translationX: 4, y: 0)
+        XCTAssertTrue(getsANewLayer(moved), "the first frame of a motion")
+
+        let layers = shown.layers, frame = shown.picture
+        moved[1].transform = CGAffineTransform(translationX: 8, y: 0)
+        moved[1].opacity = 0.5
+        shown.show(moved)
+        XCTAssertTrue(reaches { shown.picture.px != frame.px })
+        XCTAssertTrue(shown.layers.elementsEqual(layers) { $0 === $1 }, "the next frame of it")
+        XCTAssertTrue(getsANewLayer(typed), "at rest again")
+    }
+
+    func testAnAppsAnimationDoesNotFadeThePictures() {
+        let a = [Pill(label: "GH", position: CGPoint(x: 20, y: 20))], b = [Pill(label: "WM", position: CGPoint(x: 110, y: 20))]
+        let target = Shown(b, palette: dracula), shown = Shown(a, palette: dracula)
+        defer { target.close(); shown.close() }
+        shown.show(b, animation: .linear(duration: 600))
+        XCTAssertTrue(reaches(within: 10) { shown.picture.px == target.picture.px }, "both pictures show")
+    }
+
+    /// The transition between the pictures stays inside the view. Where it does not, it is
+    /// also the one that takes the view itself away, whatever the host sets on it.
+    func testAHostsAnimationStillFadesTheCanvasOut() {
+        let pills = [Pill(label: "GH", position: CGPoint(x: 20, y: 20))]
+        let cut = Shown(pills, palette: dracula), faded = Shown(pills, palette: dracula)
+        defer { cut.close(); faded.close() }
+        cut.hide()
+        XCTAssertTrue(reaches(within: 10) { cut.layers.isEmpty }, "with no animation it is gone at once")
+        faded.hide(animation: .linear(duration: 600))
+        runMainLoop(for: 0.2)
+        XCTAssertFalse(faded.layers.isEmpty, "it is there for the 600 s of the fade")
     }
 
     func testOpacityAndHiddenPills() {
