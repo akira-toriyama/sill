@@ -14,6 +14,7 @@ import AppKit
 import PaletteKit
 import ThemeKit          // shared value types (Badge/TrailingAccessory/ListTint) — NOT the AppKit widget
 import ListCore
+import Palette          // HexColor
 
 /// Frozen state for a deterministic static screenshot (prism's per-cell capture).
 /// When non-nil the view renders THIS instead of the live bindings.
@@ -112,6 +113,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// The rows a resolved drop would actually affect, painted as a BAND.
     /// `nil` ⇒ no band (the line/ring affordances only). Set via `dropBand(_:)`.
     var bandProvider: ((ListCore.DropTarget<ID>) -> [ID])?
+    /// The insertion line's colour, by row. `nil` ⇒ the theme's `primary`. Set via
+    /// `insertionLineInk(_:)`.
+    var insertionInkProvider: ((ID) -> HexColor?)?
     /// A right-click on a row or section header. `nil` ⇒ no monitor at all.
     /// Set via `onSecondaryClick(_:)`.
     var secondaryClickAction: ((ID, CGPoint) -> Void)?
@@ -209,6 +213,18 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     public func dropBand(_ members: @escaping (ListCore.DropTarget<ID>) -> [ID]) -> Self {
         var copy = self
         copy.bandProvider = members
+        return copy
+    }
+
+    /// A copy that draws the insertion line in the colour `ink` returns, for a list whose
+    /// rows each have a colour (wand's `splatoon` tome). `row` is the row that the pointer
+    /// is on: the line is at its upper or its lower edge. Where no pointer aims (a keyboard
+    /// drag, a drop past the ends), it is the row below the line, or the last row. nil ⇒ the
+    /// theme's `primary`. (A copy-method rather than an init label: the API differ reads a
+    /// changed label set as a removal.)
+    public func insertionLineInk(_ ink: @escaping (_ row: ID) -> HexColor?) -> Self {
+        var copy = self
+        copy.insertionInkProvider = ink
         return copy
     }
 
@@ -341,7 +357,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     @ViewBuilder private func rowView(_ item: ListItem<ID>, parity: [ID: Bool], opaque: Bool,
-                                      dividers: [ID: CGFloat], band: DropBand? = nil) -> some View {
+                                      dividers: [ID: CGFloat], band: DropBand? = nil,
+                                      lineInk: NSColor? = nil) -> some View {
         ThemedListRow(item: item, metrics: metrics, style: style, palette: palette,
                       isSelected: effectiveSelection.contains(item.id),
                       isHighlighted: effectiveHighlight == item.id,
@@ -352,6 +369,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                       isCollapsed: headerIsCollapsed(item),
                       dimmed: dimmedIDs.contains(item.id),
                       drop: rowDrop(item.id, band: band),
+                      insertionInk: lineInk,
                       frozenIconEffect: preview?.hovered == item.id ? preview?.iconEffect : nil)
             .reportRowGeom(item.id)
             .reportRowRect(item.id)
@@ -478,22 +496,23 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let dividers = dividerMap
         let sections = groupedSections
         let band = dropBand
+        let lineInk = insertionInk
         ScrollView(scrollAxes) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 ForEach(sections) { sec in
                     if let header = sec.header {
                         Section {
-                            ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band) }
+                            ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk) }
                         } header: {
                             // Explicit scroll-target identity: a Section header is not a
                             // ForEach child, so without this `.id` the keyboard follow's
                             // `scrollTo(id:)` cannot resolve a header row and silently
                             // no-ops (facet's tree — every row a header — never scrolled).
-                            rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band)
+                            rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk)
                                 .id(header.id)
                         }
                     } else {
-                        ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band) }
+                        ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk) }
                     }
                 }
             }
@@ -1000,6 +1019,22 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let ordered = visible.map(\.id).filter { members.contains($0) }
         guard !ordered.isEmpty else { return nil }
         return DropBand(members: members, first: ordered.first, last: ordered.last)
+    }
+
+    /// The colour of the insertion line, where the host gave one.
+    private var insertionInk: NSColor? {
+        guard let insertionInkProvider, let target = effDropTarget,
+              case let .between(beforeID) = target.placement,
+              let row = pointedRow ?? beforeID ?? visible.last?.id else { return nil }
+        return insertionInkProvider(row).map { NSColor($0) }
+    }
+
+    /// The row under the pointer of a live lift.
+    private var pointedRow: ID? {
+        guard preview == nil, let ds = dragState, !ds.isKeyboard else { return nil }
+        let rows = visible
+        return rowIndex(atDocY: ds.location.y, geom: rows.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) })
+            .map { rows[$0].id }
     }
 
     package func rowDrop(_ id: ID, band: DropBand? = nil) -> RowDrop? {

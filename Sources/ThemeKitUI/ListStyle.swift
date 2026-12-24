@@ -119,6 +119,21 @@ public struct ThemedListStyle {
     /// contents — the two used to be the same switch.
     public var flattensRowAXChildren: Bool = true
     public var surfaceColor: NSColor? = nil
+    /// Draw the greys as macOS draws them on a blur: added to what is behind the window,
+    /// so that they keep their distance from it over a bright window, where a grey laid
+    /// over the blur sinks into it. That is the second line, a section title, a disabled
+    /// row, the chevron and the shortcut, the neutral badge, the rules, and the inks of
+    /// `ListItem.imageInk` and `ListItem.trailingInk`. The title, an accent and what else
+    /// stands on the accent fill stay laid over it. A dynamic system colour is resolved in
+    /// the vibrant appearance, where macOS has another value for it.
+    ///
+    /// Only for a list whose palette has a `vibrancyMaterial` and that has no opaque surface
+    /// of its own: any other draws as with `false`. What draws the list as one picture, without
+    /// the blur in it, stops the adding: a `compositingGroup()`, a `mask`, and a rounded
+    /// `clipShape` around the list with less room at its sides than the corners take, which
+    /// SwiftUI draws as a mask. Clip the list to its own bounds, and let the backdrop have
+    /// the corners.
+    public var usesVibrantInks: Bool = false
     public var backgroundAlpha: CGFloat = 1            // parity-PLUS (design decision ⑤)
     // drag config (M2c)
     public var draggable: Bool = false

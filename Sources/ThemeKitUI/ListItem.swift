@@ -135,8 +135,9 @@ public struct ListItem<ID: Hashable & Sendable> {
     }
 
     /// The ink of this row's text while it is disabled, in the place of the theme's:
-    /// a "(no items)" row is quieter than a row that cannot be used now. nil
-    /// (default) = the theme's `disabledInk`.
+    /// a "(no items)" row is quieter than a row that cannot be used now, and a section
+    /// title may be quieter than a second line. nil (default) = the theme's `disabledInk`,
+    /// and on a section header the header's own ink.
     ///
     /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
     public var disabledInk: HexColor?
@@ -144,6 +145,25 @@ public struct ListItem<ID: Hashable & Sendable> {
     /// A disabled copy with its text in `ink` (see ``disabledInk``).
     public func disabled(ink: HexColor?) -> ListItem {
         var c = self; c.isDisabled = true; c.disabledInk = ink; return c
+    }
+
+    /// The colour of a template `image`, in the place of the title's: a menu's icons are
+    /// greyer than its titles. As with an image that has colours of its own, it stays on
+    /// the accent fill. nil (default) = the title's.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var imageInk: HexColor?
+
+    /// The colour of a template image in `trailing` (`.custom`), in the place of the
+    /// title's, and on the accent fill too. nil (default) = the title's.
+    ///
+    /// Like `isEmphasized` it is deliberately NOT an `init` parameter.
+    public var trailingInk: HexColor?
+
+    /// A copy with its template images in inks of their own (see ``imageInk`` and
+    /// ``trailingInk``).
+    public func inkingImages(leading: HexColor? = nil, trailing: HexColor? = nil) -> ListItem {
+        var c = self; c.imageInk = leading; c.trailingInk = trailing; return c
     }
 
     /// `tint` colours the whole row in the place of the 3pt bar: the title, a template
