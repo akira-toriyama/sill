@@ -512,8 +512,8 @@ public func drawLinePets(_ pets: [LinePet], on rect: CGRect,
 
 /// The lap speed, in points per second, that takes a pet once around `rect`'s
 /// perimeter in `lapSeconds`, whatever the rect's size.
-/// `LinePetsView(lapSeconds:)` re-derives it every frame, and a caller of
-/// `drawLinePets(speed:)` does so whenever the rect changes. A
+/// `LinePetsView(lapSeconds:)` re-derives it every frame. A caller that feeds
+/// it to `drawLinePets(speed:)` has to, whenever the rect changes. A
 /// non-positive `lapSeconds`, or an empty rect, gives 0 — which the line-pet
 /// drawers treat as "draw nothing", like any other non-positive speed.
 public func linePetSpeed(around rect: CGRect, lapSeconds: CGFloat) -> CGFloat {

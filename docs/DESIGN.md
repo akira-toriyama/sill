@@ -175,9 +175,9 @@ public struct EffectSpec: Sendable, Hashable {   // pure
 
 ### Q4-A — chomp & the "sibling" family
 
-chomp is **cross-app** (facet, halo, perch and wand all accept
-`theme = chomp`) and the start of a **family** of playful animated
-themes. So:
+chomp is **cross-app** (facet, perch and wand accept `theme = chomp`; halo,
+which has no themes, accepts `effect = "chomp"`) and the start of a **family**
+of playful animated themes. So:
 
 ```
 theme = chomp  →  shared:  ThemeSpec.chomp   (arcade palette, in catalog)

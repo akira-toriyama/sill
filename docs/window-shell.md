@@ -187,11 +187,11 @@ switches itself to `.regular` and back). The sill overlay does not hide either w
 ## Other overlays in the family (2026-12-15)
 
 Each was a hand-built click-through window on that date, and each fits
-`.overlay(level:collectionBehavior:)` with no new knob. Moving their contents to
-SwiftUI is each app's own migration; halo's is done.
+`.overlay(level:collectionBehavior:)` with no new knob. By 2026-12-24 each was an
+`OverlayShell` with SwiftUI content, except perch's search.
 
 | app | overlay | level | Spaces | shadow |
 |---|---|---|---|---|
 | perch | hint canvas, search, grid (`NSPanel`, screen union) | `.statusBar` | the sill default | off |
-| halo | focus ring (`OverlayShell`) | `.floating` | desktop-local: `[.stationary, .ignoresCycle, .fullScreenAuxiliary]` | off |
+| halo | focus ring (`NSWindow`) | `.floating` | desktop-local: `[.stationary, .ignoresCycle, .fullScreenAuxiliary]` | off |
 | wand | cast trail, burst, decal (`NSWindow`) | `.screenSaver` | the sill default | off |
