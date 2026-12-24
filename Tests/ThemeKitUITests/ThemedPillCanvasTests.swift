@@ -420,6 +420,29 @@ final class ThemedPillCanvasTests: XCTestCase {
         }
     }
 
+    /// The view's rim is a `Canvas`, and a window cuts a `Canvas` at its frame. `raster`
+    /// does not, so this one draws the view as a window does.
+    func testTheViewsRimIsWholeOutsideThePillsFrame() {
+        for (name, inset, above) in [("a wide rim", nil as CGFloat?, CGFloat(1.5)), ("a rim on the outline", 0, 2.5)] {
+            var style = perch()
+            style.rimWidth = 6
+            style.rimInset = inset
+            var view = ThemedPillView(palette: dracula, label: "GH", elevated: false, borderEffect: .neon,
+                                      borderGlow: .none, previewFrozen: true)
+            view.style = style
+            let frame = ThemedPillCanvasView.frame(of: Pill(label: "GH", position: CGPoint(x: 20, y: 20)),
+                                                   style: style, palette: dracula)
+            let size = CGSize(width: frame.maxX + 20, height: frame.maxY + 20)
+            let r = rasterizeHosted(view.offset(x: 20, y: 20)
+                                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                                        .background(Color(.sRGB, white: 0.4)),
+                                    width: size.width, height: size.height)
+            let scale = CGFloat(r.w) / size.width
+            XCTAssertGreaterThan(strength(r, frame.midX * scale, (frame.minY - above) * scale), 60,
+                                 "\(name) is drawn \(above) pt above the pill")
+        }
+    }
+
     // MARK: A look of the app's own
 
     /// Both views with `change` made to perch's style, for a pill that shows nothing
@@ -578,11 +601,18 @@ final class ThemedPillCanvasTests: XCTestCase {
 
     /// A canvas in a window, and the layers that hold its pictures.
     @MainActor private final class Shown {
-        private final class Model: ObservableObject { @Published var pills: [Pill] = [] }
+        private final class Model: ObservableObject {
+            @Published var pills: [Pill] = []
+            @Published var isShown = true
+        }
         private struct Root: View {
             @ObservedObject var model: Model
             let palette: ResolvedPalette
-            var body: some View { ThemedPillCanvasView(palette: palette, pills: model.pills, elevated: false) }
+            var body: some View {
+                ZStack {
+                    if model.isShown { ThemedPillCanvasView(palette: palette, pills: model.pills, elevated: false) }
+                }
+            }
         }
         private let model = Model(), window: NSWindow
 
@@ -599,6 +629,10 @@ final class ThemedPillCanvasTests: XCTestCase {
 
         func show(_ pills: [Pill], animation: Animation? = nil) {
             withAnimation(animation) { model.pills = pills }
+        }
+        /// As a host's `if` takes the canvas away.
+        func hide(animation: Animation? = nil) {
+            withAnimation(animation) { model.isShown = false }
         }
         /// The layers with nothing below them. A caller that keeps them also keeps a new
         /// layer from having the address of an old one.
@@ -645,6 +679,19 @@ final class ThemedPillCanvasTests: XCTestCase {
         defer { target.close(); shown.close() }
         shown.show(b, animation: .linear(duration: 600))
         XCTAssertTrue(reaches(within: 10) { shown.picture.px == target.picture.px }, "both pictures show")
+    }
+
+    /// The transition between the pictures stays inside the view. Where it does not, it is
+    /// also the one that takes the view itself away, whatever the host sets on it.
+    func testAHostsAnimationStillFadesTheCanvasOut() {
+        let pills = [Pill(label: "GH", position: CGPoint(x: 20, y: 20))]
+        let cut = Shown(pills, palette: dracula), faded = Shown(pills, palette: dracula)
+        defer { cut.close(); faded.close() }
+        cut.hide()
+        XCTAssertTrue(reaches(within: 10) { cut.layers.isEmpty }, "with no animation it is gone at once")
+        faded.hide(animation: .linear(duration: 600))
+        runMainLoop(for: 0.2)
+        XCTAssertFalse(faded.layers.isEmpty, "it is there for the 600 s of the fade")
     }
 
     func testOpacityAndHiddenPills() {

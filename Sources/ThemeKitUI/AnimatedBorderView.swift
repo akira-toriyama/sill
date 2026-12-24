@@ -102,7 +102,6 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// What a pill sets on its rim.
     var paint = RimPaint()
     /// How far inside the frame the middle of the line runs, `nil` = half its width.
-    /// Not a padding around the view: SwiftUI rounds a view's place to whole pixels.
     var inset: CGFloat?
     /// How many blinks a token bump rolls. A test rolls a long flash, because a
     /// loaded host can stall through a whole one of 5 (0.17 s).

@@ -218,8 +218,12 @@ public struct ThemedPillView: View {
                                      previewFrozen: previewFrozen,
                                      previewPhase: previewPhase)
         rim.paint = look.rimPaint
-        rim.inset = look.rimInset
-        return rim
+        // A window cuts a `Canvas` at its frame, so the rim's canvas grows by what of
+        // the line lies outside the pill. By whole points: SwiftUI rounds a view's place
+        // to whole pixels, and the line has to stay where `rimInset` puts it.
+        let room = look.rimRoom
+        rim.inset = look.rimInset + room
+        return rim.padding(-room)
     }
 
     @ViewBuilder

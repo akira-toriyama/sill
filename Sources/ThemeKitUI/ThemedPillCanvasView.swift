@@ -133,11 +133,16 @@ public struct ThemedPillCanvasView: View {
     /// macOS 26.5, 2026-12-24). Pills in motion stay in one layer: a frame that is lost
     /// is followed by another, and at rest they are a new picture.
     public var body: some View {
-        canvas
-            // Or an app's `withAnimation` fades from one picture to the next. Before `id`:
-            // after it, the transition does not reach the view that is replaced.
-            .transition(.identity)
-            .id(Picture(self))
+        // The stack holds the transition in. Without it the transition is this view's
+        // own too: a host's `if` takes the canvas away at once, whatever animation or
+        // transition the host sets on it.
+        ZStack {
+            canvas
+                // Or an app's `withAnimation` fades from one picture to the next. Before
+                // `id`: after it, the transition does not reach the view that is replaced.
+                .transition(.identity)
+                .id(Picture(self))
+        }
     }
 
     @ViewBuilder

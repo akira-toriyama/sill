@@ -276,6 +276,8 @@ struct PillLook {
 
     /// How far inside the pill's outline the middle of the rim runs.
     var rimInset: CGFloat { style.rimInset ?? min(rimWidth, Self.standardRimWidth) / 2 }
+    /// How far the rim's line reaches out of the pill's outline, up to the whole point.
+    var rimRoom: CGFloat { max(0, rimWidth / 2 - rimInset).rounded(.up) }
     /// What the style asks of the rim's stroke. The glow of a wide rim is sized for
     /// the standard width.
     var rimPaint: RimPaint {
