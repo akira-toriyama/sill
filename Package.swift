@@ -105,7 +105,7 @@ let package = Package(
                  .upToNextMinor(from: "0.24.0")),
         // swiftlang/, NOT apple/ — the repo moved and `apple/` is the stale
         // redirect. SwiftPM derives the package identity from the URL, so a
-        // consumer that pulls both (glance does) hits "Conflicting identity for
+        // consumer that pulls both hits "Conflicting identity for
         // swift-markdown", a warning SwiftPM says it will escalate to an error.
         .package(url: "https://github.com/swiftlang/swift-markdown.git", from: "0.4.0"),
     ],

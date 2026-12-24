@@ -20,7 +20,8 @@ with `ShellFade().fadeOut(panel)`.
 | presses the title bar's close button | `onCloseButton` | off |
 
 The last three are properties, read by `start`. A popover that never steals focus wants
-all five (glance's shape):
+all five. glance turns `onOutsideClick` off: its only other windows are the menus and
+share sheets of its own text.
 
 ```swift
 let monitor = ShellDismissMonitor()
