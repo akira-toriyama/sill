@@ -159,10 +159,12 @@ link する target に `resources:` を足さない: bundle が起こした cras
 - **その版は自分で計算せず、tag も手で切らない。**
   `.github/workflows/release.yml` が、main への push のたびに `glyph release` を実行する。版が最も高い `v*` tag からの、
   squash に強い 1 回の walk が、次の版とノートの**両方**を導き、1 つの rolling の **DRAFT** release を作成・更新する。
-  その draft を UI で publish すると、tag ができる。だから release を切ることは、glyph の判定を review することで、
-  計算することではない。判定は、`glyph release --dry-run`（手元では `GH_TOKEN` が要る）か、`dry_run: true` を付けた
-  workflow の dispatch で、いつでも先に見られる。sill は意図して tag をまとめる: 6 つの利用側が一斉に上げる日
-  （flag day）に値するまとまりだと誰かが決めるまで、draft には変更が溜まっていく。
+  その draft を公開すると、tag ができる。だから release を切ることは、glyph の判定を review することで、計算することでは
+  ない。判定は、`glyph release --dry-run`（手元では `GH_TOKEN` が要る）か、`dry_run: true` を付けた workflow の dispatch
+  で、いつでも先に見られる。公開の手順の正本は、hub の
+  [docs/app-release.md](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)。
+  sill は意図して tag をまとめる: 6 つの利用側が一斉に上げる日（flag day）に値するまとまりだと誰かが決めるまで、
+  draft には変更が溜まっていく。
   **main にある修正は、release されていない** — この区別のせいで、`#138` は 8 日間届かず、wand#182 は止まった
   ままになった（t-vq7x）。
 - **公開の名前を 1 つでも削除・改名する commit の sigil は `!`（major）。** 版を決めるのは sigil だけ（`glyph.toml`）。
