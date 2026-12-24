@@ -11,6 +11,7 @@
 
 import XCTest
 import AppKit
+import TestSupport
 import Palette
 import PaletteKit
 @testable import ThemeKit
@@ -67,13 +68,8 @@ final class ThemedMenuTests: XCTestCase {
                          charactersIgnoringModifiers: chars, isARepeat: false, keyCode: keyCode)!
     }
 
-    /// FIFO main-queue pump — enqueue a fulfilment AFTER a deferred async so it has
-    /// run by the time we assert (deterministic, no sleep). Mirrors ThemedTextFieldTests.
-    private func pump() {
-        let e = expectation(description: "runloop turn")
-        DispatchQueue.main.async { e.fulfill() }
-        wait(for: [e], timeout: 2.0)
-    }
+    /// The main queue is FIFO, so what the menu deferred to it before this has run after it.
+    private func pump() { runMainLoop(for: 0) }
 
     // MARK: - MenuItem → ListItem mapping
 

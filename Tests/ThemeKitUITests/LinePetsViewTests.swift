@@ -102,43 +102,59 @@ final class LinePetsViewTests: XCTestCase {
 
     // MARK: - The clock
 
-    private final class Counter { var n = 0 }
+    private final class Counter {
+        /// When the canvas drew, on its own clock.
+        var times: [Double] = []
+        var n: Int { times.count }
+    }
 
-    /// The pets' canvas, counting the frames it draws.
+    /// The pets' canvas, noting the frames it draws.
     private func counted(_ drawn: Counter, maxFramesPerSecond: Double) -> some View {
         StillableCanvas(frozen: nil, maxFramesPerSecond: maxFramesPerSecond, run: { _ in 1 }) { ctx, _, now in
-            drawn.n += 1
+            drawn.times.append(now)
             ctx.fill(Path(CGRect(x: now, y: 0, width: 10, height: 10)), with: .color(.red))
         }
         .frame(width: 100, height: 100)
         .environment(\._accessibilityReduceMotion, false)
     }
 
-    private func draws(_ drawn: Counter, during seconds: TimeInterval) -> Int {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))     // let the last change land
-        let before = drawn.n
-        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
-        return drawn.n - before
+    private func draws(_ drawn: Counter, _ frames: Int = 3) -> Bool {
+        let goal = drawn.n + frames
+        return reaches { drawn.n >= goal }
     }
 
-    /// Frames a live canvas draws in half a second, in an unordered window.
-    private func frames(maxFramesPerSecond: Double) -> Int {
+    /// Runs a live canvas in an unordered window for as long as `test` takes.
+    private func live(maxFramesPerSecond: Double, _ test: (Counter) -> Void) {
         let drawn = Counter()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = NSHostingView(rootView: counted(drawn, maxFramesPerSecond: maxFramesPerSecond))
         defer { window.contentView = nil }
-        return draws(drawn, during: 0.5)
+        test(drawn)
     }
 
+    /// Told by the time between two frames, not by the frames in a second: a loaded
+    /// host draws fewer of those, but never two closer than the cap allows.
     func testTheFrameCapHoldsTheClockBack() {
+        func shortestGap(_ drawn: Counter) -> Double {
+            zip(drawn.times.dropFirst(), drawn.times).map { $0 - $1 }.min() ?? .infinity
+        }
         XCTAssertEqual(LinePetsView().maxFramesPerSecond, 30)
-        let slow = frames(maxFramesPerSecond: 10)
-        XCTAssertGreaterThan(slow, 0, "the clock runs")
-        XCTAssertLessThanOrEqual(slow, 6, "at most 10 a second")
-        XCTAssertGreaterThan(frames(maxFramesPerSecond: 1000), slow, "the cap is what held it back")
-        XCTAssertGreaterThan(frames(maxFramesPerSecond: .infinity), slow, "no cap, and no hang")
-        XCTAssertLessThanOrEqual(frames(maxFramesPerSecond: -1), 1, "a still, and no hang")
+        live(maxFramesPerSecond: 10) { drawn in
+            XCTAssertTrue(draws(drawn, 6), "the clock runs")
+            XCTAssertGreaterThan(shortestGap(drawn), 0.09, "at most 10 a second")
+        }
+        for uncapped in [1000, Double.infinity] {
+            live(maxFramesPerSecond: uncapped) { drawn in
+                XCTAssertTrue(reaches { shortestGap(drawn) < 0.05 }, "\(uncapped): the cap is what held it back")
+            }
+        }
+        let clock = FrameClock()
+        defer { clock.stop() }
+        live(maxFramesPerSecond: -1) { drawn in
+            XCTAssertTrue(clock.pass(30))
+            XCTAssertLessThanOrEqual(drawn.n, 1, "a still, and no hang")
+        }
     }
 
     // MARK: - Out of sight
@@ -157,12 +173,13 @@ final class LinePetsViewTests: XCTestCase {
                                 styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = NSHostingView(rootView: OverlayContent(content: counted(drawn, maxFramesPerSecond: 60),
                                                                     sight: OverlaySight(of: window)))
-        defer { window.contentView = nil }
-        XCTAssertGreaterThan(draws(drawn, during: 0.3), 0, "seen until AppKit says otherwise")
+        let clock = FrameClock()
+        defer { window.contentView = nil; clock.stop() }
+        XCTAssertTrue(draws(drawn), "seen until AppKit says otherwise")
         window.seen = false
-        XCTAssertEqual(draws(drawn, during: 0.3), 0, "nobody sees it")
+        XCTAssertTrue(clock.seesTheEnd { drawn.n }, "nobody sees it")
         window.seen = true
-        XCTAssertGreaterThan(draws(drawn, during: 0.3), 0, "it walks on")
+        XCTAssertTrue(draws(drawn), "it walks on")
     }
 
     /// The shell tells its content. AppKit posts the notification from an app's event
@@ -170,10 +187,12 @@ final class LinePetsViewTests: XCTestCase {
     func testAnOverlayShellRestsItsContentWhenOrderedOut() {
         let drawn = Counter()
         let shell = OverlayShell(rootView: counted(drawn, maxFramesPerSecond: 60))
+        let clock = FrameClock()
+        defer { clock.stop() }
         shell.show(at: CGRect(x: 100, y: 100, width: 100, height: 100))
-        XCTAssertGreaterThan(draws(drawn, during: 0.3), 0)
+        XCTAssertTrue(draws(drawn))
         shell.hide()
         NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: shell.panel)
-        XCTAssertEqual(draws(drawn, during: 0.3), 0)
+        XCTAssertTrue(clock.seesTheEnd { drawn.n })
     }
 }

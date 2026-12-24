@@ -10,6 +10,7 @@
 import XCTest
 import AppKit
 import SwiftUI
+import TestSupport
 import Palette
 import PaletteKit
 import ThemeKit
@@ -20,11 +21,7 @@ final class ThemedTextFieldViewTests: XCTestCase {
 
     private func palette() -> ResolvedPalette { resolve(.terminal) }
 
-    private func pump() {
-        let e = expectation(description: "focus reconcile")
-        DispatchQueue.main.async { e.fulfill() }
-        wait(for: [e], timeout: 2.0)
-    }
+    private func pump() { runMainLoop(for: 0) }
 
     private func hostInKeyWindow(_ f: ThemedTextField) -> NSWindow {
         _ = NSApplication.shared

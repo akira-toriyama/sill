@@ -145,12 +145,6 @@ final class ThemedTooltipTests: XCTestCase {
         _ = w
     }
 
-    private func settle(_ seconds: TimeInterval = 0.30) {
-        let e = expectation(description: "settle")
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { e.fulfill() }
-        wait(for: [e], timeout: 2.0)
-    }
-
     /// Regression: a re-show inside the 0.16 s fade-out must supersede the
     /// pending `orderOut` completion — the bubble must NOT silently vanish when
     /// the fade finishes. (Before the fade-token fix the stale completion ordered
@@ -166,7 +160,7 @@ final class ThemedTooltipTests: XCTestCase {
         t.hide()                               // starts the (animated) fade-out
         t.show()                               // re-show before it completes → supersede
         XCTAssertTrue(t.tooltipProbe.isVisible, "re-show keeps it logically visible")
-        settle(0.30)                           // let the stale completion fire (and be ignored)
+        runMainLoop(for: 0.30)                 // let the stale completion fire (and be ignored)
         let pr = t.tooltipProbe
         XCTAssertTrue(pr.isVisible, "state stays shown after the fade interval")
         if canOrder {

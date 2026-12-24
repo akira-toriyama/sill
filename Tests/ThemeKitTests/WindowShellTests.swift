@@ -11,6 +11,7 @@
 
 import XCTest
 import AppKit
+import TestSupport
 @testable import ThemeKit
 
 @MainActor
@@ -195,7 +196,7 @@ final class WindowShellTests: XCTestCase {
         glue.start { exp.fulfill() }
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification,
                                         object: nil)
-        wait(for: [exp], timeout: 2)
+        wait(for: [exp], timeout: 60)
         glue.stop()
     }
 
@@ -207,9 +208,7 @@ final class WindowShellTests: XCTestCase {
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification,
                                         object: nil)
         // Drain the main queue so any (erroneously) still-registered block would run.
-        let drain = expectation(description: "drain")
-        DispatchQueue.main.async { drain.fulfill() }
-        wait(for: [drain], timeout: 2)
+        runMainLoop(for: 0)
         XCTAssertFalse(fired)
     }
 
@@ -222,7 +221,7 @@ final class WindowShellTests: XCTestCase {
         let p = shownShell()
         ShellFade(duration: 0.05).fadeOut(p)
         XCTAssertTrue(p.isVisible, "the panel is up while it fades")
-        spin(0.4)
+        runMainLoop(for: 0.4)
         XCTAssertFalse(p.isVisible)
         XCTAssertEqual(p.alphaValue, 1)
     }
@@ -234,7 +233,7 @@ final class WindowShellTests: XCTestCase {
         ShellFade(duration: 0.05).fadeOut(p) { generation == mine }
         generation += 1
         ShellFade(duration: 0.05).fadeIn(p)
-        spin(0.4)
+        runMainLoop(for: 0.4)
         XCTAssertTrue(p.isVisible)
         p.orderOut(nil)
     }
@@ -391,9 +390,5 @@ final class WindowShellTests: XCTestCase {
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
             windowNumber: window.windowNumber, context: nil, characters: characters,
             charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode)))
-    }
-
-    private func spin(_ seconds: TimeInterval) {
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
     }
 }

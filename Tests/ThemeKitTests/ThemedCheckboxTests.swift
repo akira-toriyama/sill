@@ -164,9 +164,7 @@ final class ThemedCheckboxTests: XCTestCase {
         c.spaceKeyForTesting()                       // starts the flash
         XCTAssertTrue(c.isFlashingForTesting, "a flash is in flight")
         c.spaceKeyForTesting()                       // re-entry while flashing → dropped
-        let e = expectation(description: "flash settles")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { e.fulfill() }
-        wait(for: [e], timeout: 1.0)
+        runMainLoop(for: 0.25)
         XCTAssertEqual(changes, 1, "exactly one toggle per press; the re-entry was dropped")
         XCTAssertTrue(c.isChecked)
     }

@@ -133,9 +133,7 @@ final class OverlayShellTests: XCTestCase {
         }
     }
 
-    private func pump() {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-    }
+    private func pump() { runMainLoop(for: 0.05) }
 
     private func isRed(_ c: RGBA) -> Bool {
         c.r > 0.8 && c.g < 0.25 && c.b < 0.25 && c.a > 0.8

@@ -7,6 +7,7 @@
 import XCTest
 import AppKit
 import SwiftUI
+import TestSupport
 @testable import Palette
 @testable import PaletteKit
 @testable import ThemeKitUI
@@ -158,7 +159,7 @@ final class ThemedBackdropMaterialTests: XCTestCase {
 
     private func settle(_ h: NSView) {
         h.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        runMainLoop(for: 0.02)
         h.layoutSubtreeIfNeeded()
     }
 
@@ -172,7 +173,7 @@ final class ThemedBackdropMaterialTests: XCTestCase {
             else { return XCTFail("no \(type) event") }
             window.sendEvent(event)
         }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        runMainLoop(for: 0.05)
     }
 
     private func effect(in view: NSView) -> NSVisualEffectView? {
