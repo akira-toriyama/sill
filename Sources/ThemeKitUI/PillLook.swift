@@ -40,10 +40,56 @@ public struct PillStyle: Equatable, Sendable {
     /// Moves the badge from its place inside the top-right corner, 3 pt from the
     /// side and 1 pt from the top. The default makes it poke out of the corner.
     public var badgeOffset = CGSize(width: 4, height: -4)
+    /// Font of the badge. `nil` = the theme's font at its caption size, in semibold.
+    public var badgeFont: Font?
+    /// The glow of the border of a matched pill.
+    public var matchedGlow = Glow(radius: 7, alpha: 0.5)
+    /// Opacity of what calls for the eye: the border of a match and of a miss, the
+    /// effect rim, and the badge.
+    public var signalAlpha: Double = 1
+    /// Opacity of the bar of an idle `.underline`. On a match and on a miss it is 1.
+    public var idleBarAlpha: Double = 1
+    /// How far inside the pill's outline the middle of the effect rim runs, 0 = on the
+    /// outline, as the static borders. `nil` = half the rim's width, and 0.75 pt at
+    /// most.
+    public var rimInset: CGFloat?
+    /// The glow of the effect rim. `nil` = the two-stop bloom of
+    /// ``AnimatedBorderView``. The views' `borderGlow: .none` turns off either.
+    public var rimGlow: Glow?
 
     public init(fontSize: CGFloat? = nil, rimWidth: CGFloat = 1.5) {
         self.fontSize = fontSize
         self.rimWidth = rimWidth
+    }
+
+    /// A soft light around a line, in the colour of the line.
+    public struct Glow: Equatable, Sendable {
+        /// As SwiftUI's `shadow` takes it: half of an `NSShadow`'s `shadowBlurRadius`.
+        public var radius: CGFloat
+        public var alpha: Double
+
+        public init(radius: CGFloat, alpha: Double) {
+            self.radius = radius
+            self.alpha = alpha
+        }
+
+        func color(of line: Color) -> Color { line.opacity(max(0, min(1, alpha))) }
+    }
+}
+
+/// What is worth keeping from one drawing to the next. It lets go of everything once
+/// it holds `limit` values: a screen of labels is some hundreds, but every step of a
+/// font size or of a colour makes new ones.
+struct Kept<Key: Hashable, Value> {
+    var limit = 4096
+    private(set) var values: [Key: Value] = [:]
+
+    mutating func value(for key: Key, make: () -> Value) -> Value {
+        if let value = values[key] { return value }
+        if values.count >= limit { values = [:] }
+        let value = make()
+        values[key] = value
+        return value
     }
 }
 
@@ -76,10 +122,11 @@ struct PillLook {
         foreground = Color(nsColor: palette.foreground)
         error = Color(nsColor: palette.error)
         restingSurface = Color(nsColor: palette.background ?? .windowBackgroundColor)
-            .opacity(max(0, min(1, surfaceAlpha ?? 1)))
+            .opacity(Self.unit(surfaceAlpha ?? 1))
         measuringFont = Self.semibold(palette, style.fontSize ?? palette.uiFont(.body).pointSize)
         labelFont = Font(measuringFont as CTFont)
-        badgeFont = Font(Self.semibold(palette, palette.uiFont(.caption).pointSize) as CTFont)
+        badgeFont = style.badgeFont
+            ?? Font(Self.semibold(palette, palette.uiFont(.caption).pointSize) as CTFont)
         labelBoxHeight = style.fitsFontBox ? measuringFont.boundingRectForFont.height.rounded(.up) : nil
         self.style = style
         rimWidth = max(0, style.rimWidth)
@@ -96,7 +143,7 @@ struct PillLook {
 
     func surface(_ state: State) -> Color {
         guard state == .miss, let alpha = style.missAlpha else { return restingSurface }
-        return error.opacity(max(0, min(1, alpha)))
+        return error.opacity(Self.unit(alpha))
     }
 
     /// What goes over the surface, `nil` for nothing.
@@ -115,9 +162,40 @@ struct PillLook {
                 (parts.suffix, foreground)].filter { !$0.0.isEmpty }
     }
 
-    func badge(_ badge: String) -> Text {
-        Text(verbatim: badge).font(badgeFont).foregroundColor(accent)
+    var badgeColor: Color { signal(accent) }
+
+    func badge(_ badge: String) -> Text { Self.text(badge, badgeFont, badgeColor) }
+
+    private static func text(_ text: String, _ font: Font, _ color: Color) -> Text {
+        Text(verbatim: text).font(font).foregroundColor(color)
     }
+
+    // Both are shared by every canvas of the app: an overlay that comes up again finds
+    // its labels ready.
+    private struct Measured: Hashable { let text: String, font: NSFont }
+    private static var sizes = Kept<Measured, CGSize>()
+
+    private struct Inked: Hashable {
+        let text: String, font: Font
+        /// As it is now, not the `Color`: one from the system changes with the
+        /// appearance and with the user's accent colour, and stays equal to itself.
+        let color: Color.Resolved
+        let displayScale: CGFloat
+    }
+    private static var texts = Kept<Inked, GraphicsContext.ResolvedText>()
+
+    /// `text`, ready to draw. Resolving it anew each time is a third of the work of a
+    /// drawing of 200 pills (125 against 87 million instructions, 2026-12-24).
+    static func resolved(_ text: String, font: Font, color: Color,
+                         in ctx: GraphicsContext) -> GraphicsContext.ResolvedText {
+        let key = Inked(text: text, font: font, color: color.resolve(in: ctx.environment),
+                        displayScale: ctx.environment.displayScale)
+        return texts.value(for: key) { ctx.resolve(Self.text(text, font, color)) }
+    }
+
+    /// `color` at the style's `signalAlpha`; itself at 1, where the default look is.
+    private func signal(_ color: Color) -> Color { color.opacity(Self.unit(style.signalAlpha)) }
+    private static func unit(_ alpha: Double) -> Double { max(0, min(1, alpha)) }
 
     static let badgePadding = CGSize(width: 3, height: 1)
     var badgeOffset: CGSize { style.badgeOffset }
@@ -148,7 +226,9 @@ struct PillLook {
     func textWidth(_ text: String) -> CGFloat { textSize(text).width }
 
     private func textSize(_ text: String) -> CGSize {
-        NSAttributedString(string: text, attributes: [.font: measuringFont]).size()
+        Self.sizes.value(for: Measured(text: text, font: measuringFont)) {
+            NSAttributedString(string: text, attributes: [.font: measuringFont]).size()
+        }
     }
 
     /// The size `ThemedPillView` lays the pill out at, to the whole point.
@@ -170,8 +250,9 @@ struct PillLook {
     func border(_ state: State) -> Stroke {
         switch state {
         case .idle:    return Stroke(color: accent.opacity(0.55), width: 1)
-        case .matched: return Stroke(color: accent, width: 2, glow: (accent.opacity(0.5), 7))
-        case .miss:    return Stroke(color: error, width: 2)
+        case .matched: return Stroke(color: signal(accent), width: 2,
+                                     glow: (style.matchedGlow.color(of: accent), max(0, style.matchedGlow.radius)))
+        case .miss:    return Stroke(color: signal(error), width: 2)
         }
     }
 
@@ -183,14 +264,24 @@ struct PillLook {
     /// bloom has room.
     static let rimBarHeight: CGFloat = 8
 
-    func bar(_ state: State) -> Color { state == .miss ? error : accent }
+    func bar(_ state: State) -> Color {
+        switch state {
+        case .idle:    return accent.opacity(Self.unit(style.idleBarAlpha))
+        case .matched: return accent
+        case .miss:    return error
+        }
+    }
 
     // MARK: Effect rim
 
-    /// The part of the rim outside the pill's frame.
-    var rimOverflow: CGFloat { max(0, (rimWidth - Self.standardRimWidth) / 2) }
-    /// The width that the rim's glow is sized for.
-    var rimGlowWidth: CGFloat { min(rimWidth, Self.standardRimWidth) }
+    /// How far inside the pill's outline the middle of the rim runs.
+    var rimInset: CGFloat { style.rimInset ?? min(rimWidth, Self.standardRimWidth) / 2 }
+    /// What the style asks of the rim's stroke. The glow of a wide rim is sized for
+    /// the standard width.
+    var rimPaint: RimPaint {
+        RimPaint(glowWidth: min(rimWidth, Self.standardRimWidth),
+                 glow: style.rimGlow, alpha: Self.unit(style.signalAlpha))
+    }
     /// A wide rim reaches the label, which then goes on top of it.
     var labelAboveRim: Bool { rimWidth > Self.standardRimWidth }
 

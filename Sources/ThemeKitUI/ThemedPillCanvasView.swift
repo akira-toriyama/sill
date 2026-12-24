@@ -108,7 +108,40 @@ public struct ThemedPillCanvasView: View {
         self.previewPhase = previewPhase
     }
 
+    /// The pills as they stand, without their motion and their colours.
+    private struct Picture: Hashable {
+        let pills: [Pill], isMoving: Bool, shape: ThemedPillView.Shape, style: PillStyle
+
+        init(_ view: ThemedPillCanvasView) {
+            pills = view.pills.map { pill in
+                var pill = pill
+                pill.transform = .identity
+                pill.opacity = 1
+                return pill
+            }
+            isMoving = view.pills.contains { !$0.transform.isIdentity || $0.opacity < 1 }
+            shape = view.shape
+            style = view.style
+        }
+
+        func hash(into hasher: inout Hasher) { hasher.combine(pills.count) }
+    }
+
+    /// Each picture gets a view of its own, and with it a new layer. In a VM whose
+    /// window server was at 100% CPU, the layer of a `Canvas` kept the old pills when
+    /// they changed, and drawing into it again did not help (measured with perch on
+    /// macOS 26.5, 2026-12-24). Pills in motion stay in one layer: a frame that is lost
+    /// is followed by another, and at rest they are a new picture.
     public var body: some View {
+        canvas
+            // Or an app's `withAnimation` fades from one picture to the next. Before `id`:
+            // after it, the transition does not reach the view that is replaced.
+            .transition(.identity)
+            .id(Picture(self))
+    }
+
+    @ViewBuilder
+    private var canvas: some View {
         if isLive {
             TimelineView(.animation) { timeline in
                 Canvas { ctx, _ in
@@ -221,7 +254,7 @@ public struct ThemedPillCanvasView: View {
         }
         if let badge = pill.badge {
             let pad = PillLook.badgePadding, offset = look.badgeOffset
-            ctx.draw(look.badge(badge),
+            ctx.draw(PillLook.resolved(badge, font: look.badgeFont, color: look.badgeColor, in: ctx),
                      at: CGPoint(x: frame.maxX - pad.width + offset.width,
                                  y: frame.minY + pad.height + offset.height),
                      anchor: .topTrailing)
@@ -239,7 +272,7 @@ public struct ThemedPillCanvasView: View {
         for (i, part) in parts.enumerated() {
             // The second part starts where the whole label puts it, kerning included.
             let dx = i == 0 ? 0 : look.textWidth(pill.label) - look.textWidth(part.text)
-            ctx.draw(Text(verbatim: part.text).font(look.labelFont).foregroundColor(part.color),
+            ctx.draw(PillLook.resolved(part.text, font: look.labelFont, color: part.color, in: ctx),
                      at: CGPoint(x: frame.minX + pad.leading + dx, y: middle),
                      anchor: .leading)
         }
@@ -248,20 +281,17 @@ public struct ThemedPillCanvasView: View {
     private func drawEdge(_ pill: Pill, kind: ThemedPillView.Shape, frame: CGRect,
                           look: PillLook, now: Double, in ctx: GraphicsContext) {
         if PillLogic.showsEffectRim(hasEffect: pill.borderEffect != nil, state: pill.state) {
-            let inset = look.rimGlowWidth / 2
-            let path: Path
-            if kind == .underline {
-                path = HBarShape().path(in: barFrame(frame, height: PillLook.rimBarHeight)
-                    .insetBy(dx: inset, dy: inset))
-            } else {
-                path = look.outline(kind).path(in: frame.insetBy(dx: inset, dy: inset))
-            }
+            let isBar = kind == .underline
+            let rect = (isBar ? barFrame(frame, height: PillLook.rimBarHeight) : frame)
+                .insetBy(dx: look.rimInset, dy: look.rimInset)
+            guard rect.width > 0, rect.height > 0 else { return }
+            let path = isBar ? HBarShape().path(in: rect) : look.outline(kind).path(in: rect)
             let width = Double(look.rimWidth)
             let rim = resolveBorder(spec: pill.borderEffect, baseWidth: width,
                                     minWidth: nil, maxWidth: nil,
                                     cycleSeconds: borderCycleSeconds, cycleColors: cyclesColors,
                                     now: now, flash: nil)
-            strokeRim(path, frame: rim, glow: borderGlow, glowWidth: look.rimGlowWidth,
+            strokeRim(path, frame: rim, glow: borderGlow, paint: look.rimPaint,
                       palette: palette, in: ctx)
         } else if kind == .underline {
             ctx.fill(Path(barFrame(frame, height: PillLook.barHeight)),

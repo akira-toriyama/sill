@@ -217,8 +217,9 @@ public struct ThemedPillView: View {
                                      flashToken: flashToken,
                                      previewFrozen: previewFrozen,
                                      previewPhase: previewPhase)
-        if look.labelAboveRim { rim.glowWidth = look.rimGlowWidth }
-        return rim.padding(-look.rimOverflow)
+        rim.paint = look.rimPaint
+        rim.inset = look.rimInset
+        return rim
     }
 
     @ViewBuilder

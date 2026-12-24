@@ -107,7 +107,7 @@ struct MockThemedPillCanvas: View, ShowcaseBench {
         }
     }
 
-    /// The pill as perch draws it (perch's `docs/capabilities.md`, §3).
+    /// The baseline pill of perch's `docs/capabilities.md`, §3.
     private var perchStyle: PillStyle {
         var style = PillStyle(fontSize: 15)
         style.padding = EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12)
@@ -115,7 +115,25 @@ struct MockThemedPillCanvas: View, ShowcaseBench {
         style.cornerRadius = 10
         style.missAlpha = 0.55
         style.badgeOffset = .zero
+        style.badgeFont = .system(size: 10, weight: .semibold)
+        style.matchedGlow.radius = 3.5
+        style.signalAlpha = 0.95
+        style.idleBarAlpha = 0.55
+        style.rimInset = 0
+        style.rimGlow = .init(radius: 3, alpha: 0.7)
         return style
+    }
+
+    /// One pill for each part of the look.
+    private var statePills: [ThemedPillCanvasView.Pill] {
+        var pills = (0..<5).map { i in
+            ThemedPillCanvasView.Pill(label: "SD", position: CGPoint(x: 60 + CGFloat(i) * 110, y: 30), anchor: .center)
+        }
+        pills[1].state = .matched; pills[1].typedCount = 1
+        pills[2].state = .miss; pills[2].typedCount = 1
+        pills[3].badge = "⌘K"
+        pills[4].borderEffect = borderEffectFor(themeName) ?? .neon
+        return pills
     }
 
     private var stripes: some View {
@@ -155,16 +173,17 @@ struct MockThemedPillCanvas: View, ShowcaseBench {
                                 borderEffect: i > 1 ? borderEffectFor(themeName) ?? .neon : nil)
                       }, height: 60)
             }
-            cell("PillStyle with perch's values · not elevated · idle, matched, miss, badge") {
-                field(shape: .pill, style: perchStyle,
-                      pills: [
-                          .init(label: "SD", position: CGPoint(x: 60, y: 30), anchor: .center),
-                          .init(label: "SD", position: CGPoint(x: 170, y: 30), anchor: .center,
-                                typedCount: 1, state: .matched),
-                          .init(label: "SD", position: CGPoint(x: 280, y: 30), anchor: .center,
-                                typedCount: 1, state: .miss),
-                          .init(label: "SD", position: CGPoint(x: 390, y: 30), anchor: .center, badge: "⌘"),
-                      ], elevated: false, height: 60)
+            // Each look with the same pills, to tell the glows, the rim's place, the
+            // badge's font and the idle bar apart.
+            ForEach([("the kit's look", PillStyle(fontSize: 15)), ("PillStyle with perch's values", perchStyle)],
+                    id: \.0) { name, style in
+                cell("\(name) · not elevated · idle, matched, miss, badge, effect rim") {
+                    VStack(spacing: 0) {
+                        ForEach([ThemedPillView.Shape.pill, .underline], id: \.self) { shape in
+                            field(shape: shape, style: style, pills: statePills, elevated: false, height: 60)
+                        }
+                    }
+                }
             }
         }
         .padding(10)
