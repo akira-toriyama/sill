@@ -233,6 +233,20 @@ private func ownLookStyle() -> ThemedListStyle {
     }
 }
 
+// A menu's rows, with icons and a mark greyer than the titles.
+@MainActor private func vibrantItems() -> [ThemeKitUI.ListItem<String>] {
+    let grey = HexColor(0x7C7C7C)
+    return [
+        ThemeKitUI.ListItem(id: "rows", primary: "Rows", kind: .sectionHeader()),
+        ThemeKitUI.ListItem(id: "a", image: glyph("compass", 18), primary: "Caption", secondary: "a second line",
+                            trailing: .shortcut("⌘R")).inkingImages(leading: grey),
+        ThemeKitUI.ListItem(id: "rule", primary: "", kind: .separator),
+        ThemeKitUI.ListItem(id: "b", image: glyph("hammer", 18), primary: "More",
+                            trailing: .custom(glyph("caret-right", 12)!)).inkingImages(leading: grey, trailing: grey),
+        ThemeKitUI.ListItem(id: "none", primary: "(no items)", isDisabled: true),
+    ]
+}
+
 // Rows whose icon plays when the pointer comes onto them.
 @MainActor private func iconEffectItems() -> [ThemeKitUI.ListItem<String>] {
     [
@@ -631,6 +645,34 @@ struct MockList: View, ShowcaseBench {
                             .overlay(RoundedRectangle(cornerRadius: 8)
                                 .stroke(Color(nsColor: p.border), lineWidth: 1))
                     }
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(alignment: .top, spacing: 20) {
+                let glass = p.with(background: .some(nil), vibrancyMaterial: .some(.menu))
+                ForEach([true, false], id: \.self) { vibrant in
+                    cell("usesVibrantInks · \(vibrant), over a blur") {
+                        let style = makeStyle {
+                            $0.density = .compact; $0.selectionMode = .none; $0.usesVibrantInks = vibrant
+                        }
+                        ThemedListView(items: vibrantItems(), style: style, palette: glass, preview: ListPreview())
+                            .frame(width: 246, height: ThemeKitUI.ListItem.contentHeight(
+                                of: vibrantItems(), collapsed: [], metrics: style.metrics))
+                            .themedBackdrop(glass, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                cell("insertionLineInk · the ink of the row below") {
+                    ThemedListView(items: accentItems(),
+                                   style: makeStyle { $0.selectionMode = .none; $0.draggable = true },
+                                   palette: p,
+                                   preview: ListPreview(dragSource: "i1",
+                                                        dropTarget: DropTarget(placement: .between(beforeID: "i4"))))
+                        .insertionLineInk { id in accentItems().first { $0.id == id }?.accent }
+                        .frame(width: 220, height: 120)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color(nsColor: p.border), lineWidth: 1))
                 }
                 Spacer(minLength: 0)
             }

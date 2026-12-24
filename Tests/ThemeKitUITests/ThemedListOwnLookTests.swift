@@ -89,6 +89,7 @@ final class ThemedListOwnLookTests: XCTestCase {
             s.highlightsDragGhost = false
             s.tiltsDragGhost = true
             s.insertionLineInset = nil
+            s.usesVibrantInks = false
         }
         let inked = everyKind.map { $0.isDisabled ? $0.disabled(ink: nil) : $0.accented(nil, ink: nil) }
         for preview in [ListPreview(highlight: "a"), ListPreview(highlight: "m"),
@@ -207,7 +208,7 @@ final class ThemedListOwnLookTests: XCTestCase {
 
     func testTheInkShowsOnlyOnTheFill() {
         let row = ListItem(id: "a", primary: "Title", secondary: "second line")
-        XCTAssertEqual(shot([row.accented(nil, ink: HexColor(0xFF0000))], style()).px, shot([row], style()).px)
+        XCTAssertEqual(shot([row.accented(nil, ink: HexColor(0xB05050))], style()).px, shot([row], style()).px)
     }
 
     func testADisabledRowTakesAnInkOfItsOwn() {
@@ -218,6 +219,35 @@ final class ThemedListOwnLookTests: XCTestCase {
         assertHue(color(r, 50, 12), is: NSColor(quiet), "title")
         assertHue(color(r, 50, 28), is: NSColor(quiet), "second line")
         assertHue(color(r, 50, 53), is: theme.disabledInk, "another disabled row keeps the theme's")
+    }
+
+    /// An icon and a mark at the end keep their inks on the accent fill; a coloured image
+    /// has none to take.
+    func testTheImagesTakeInksOfTheirOwn() throws {
+        let square = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { $0.fill(); return true }
+        let template = square.copy() as! NSImage
+        template.isTemplate = true
+        let blue = HexColor(0x3060FF), green = HexColor(0x30C040)
+        func inks(_ image: NSImage, on lit: Bool) -> (leading: RGBA, trailing: RGBA) {
+            let row = ListItem(id: "a", image: image, primary: "", trailing: .custom(image))
+                .inkingImages(leading: blue, trailing: green)
+            let r = shot([row], style(), ListPreview(highlight: lit ? "a" : nil))
+            return (color(r, 20, 13), color(r, width - 17, 13))
+        }
+        for lit in [false, true] {
+            assertHue(inks(template, on: lit).leading, is: NSColor(blue), "leading, lit \(lit)")
+            assertHue(inks(template, on: lit).trailing, is: NSColor(green), "trailing, lit \(lit)")
+            assertHue(inks(square, on: lit).leading, is: .black, "a black image, lit \(lit)")
+        }
+    }
+
+    func testADisabledHeaderTakesAnInkOfItsOwn() {
+        let quiet = HexColor(0x808000)
+        func title(_ item: ListItem<String>) -> RGBA { color(shot([item], style()), 40, 12) }
+        let header = ListItem(id: "h", primary: solid, kind: .sectionHeader())
+        assertHue(title(header.disabled(ink: quiet)), is: NSColor(quiet), "own")
+        assertHue(title(header.disabled(ink: nil)), is: theme.muted, "the kit's")
+        assertHue(title(header.accented(quiet)), is: theme.muted, "an accent is for an emphasized header")
     }
 
     // MARK: - Drag
@@ -237,6 +267,42 @@ final class ThemedListOwnLookTests: XCTestCase {
         }
         assertHue(color(kit, 20, y), is: theme.background!, "the kit's starts at the text")
         assertHue(color(kit, 295, y), is: theme.primary, "the kit's runs to the edge")
+    }
+
+    /// The colour of the insertion line with an ink for each row, above the row at `y`.
+    private func lineInks(_ list: ThemedListView<String>) -> ThemedListView<String> {
+        let inks = ["a": 0xB05050, "b": 0x50A060, "c": 0x5060B0, "e": 0xB0A050] as [String: UInt32]
+        return list.insertionLineInk { inks[$0].map { HexColor($0) } }
+    }
+
+    func testTheInsertionLineTakesTheInkOfTheRowItIsAt() {
+        func line(before id: String?, _ y: CGFloat) -> RGBA {
+            let list = ThemedListView(items: three, style: style { $0.insertionLineInset = 7 }, palette: theme,
+                                      preview: ListPreview(dropTarget: DropTarget(placement: .between(beforeID: id))))
+            return color(drawn(rasterizeHosted(lineInks(list), width: width, height: 200)), 150, y)
+        }
+        assertHue(line(before: "c", 53), is: NSColor(HexColor(0x5060B0)), "the row below the line")
+        assertHue(line(before: "d", 79), is: theme.primary, "a row without an ink")
+        assertHue(line(before: nil, 129), is: NSColor(HexColor(0xB0A050)), "the last row, at the end")
+    }
+
+    /// A pointer in the lower half of a row aims at the gap below it: the line has the ink
+    /// of the row that the pointer is on, not of the next one.
+    func testTheInsertionLineTakesTheInkOfTheRowUnderThePointer() {
+        let list = ThemedListView(items: three, style: style { $0.insertionLineInset = 7; $0.draggable = true },
+                                  palette: theme)
+        let window = OffscreenWindow(lineInks(list), width: width, height: 200)
+        defer { window.close() }
+        window.press(CGPoint(x: 150, y: 120))
+        window.drag(to: CGPoint(x: 150, y: 100))
+        for (y, line, ink, row) in [(49, 53, 0x50A060, "b, its lower half"), (55, 53, 0x5060B0, "c, its upper half")]
+            as [(CGFloat, CGFloat, UInt32, String)] {
+            // The lifted row goes to the right with the pointer, and the start of the line
+            // comes out of its shadow.
+            window.drag(to: CGPoint(x: 280, y: y))
+            window.settle()
+            assertHue(color(window.picture, 12, line), is: NSColor(HexColor(ink)), row)
+        }
     }
 
     /// The card stands half a row plus 22 pt below the top of the row it lifted.
