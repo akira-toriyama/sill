@@ -192,9 +192,9 @@ extension ThemeSpec {
         secondary: HexColor(0xFFB000))
 
     /// chomp — arcade Pac-Man look (yellow on a black maze, neon-blue walls,
-    /// ghost-red error). A CROSS-APP playful theme: facet, halo, perch and
-    /// wand all accept `theme = chomp` and share this palette + the matching
-    /// `EffectSpec.chomp` animated border.
+    /// ghost-red error). A CROSS-APP playful theme: facet, perch and wand
+    /// accept `theme = chomp` and share this palette. The matching animated
+    /// border, `EffectSpec.chomp`, is also halo's `effect = "chomp"`.
     /// A dark theme, so hover derives normally; border (wall-blue) and
     /// selection (yellow) are explicit because the arcade identity needs
     /// those exact hues.

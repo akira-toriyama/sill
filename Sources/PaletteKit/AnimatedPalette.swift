@@ -2,11 +2,10 @@
 //
 // `Effects.animatedPalette(theme:at:)` returns only the time-varying ACCENT
 // atoms (primary / secondary / selection) for one phase, DELIBERATELY not a
-// full `ResolvedPalette`: Effects must not depend on PaletteKit (halo links
-// Effects WITHOUT it), so the layer graph stays acyclic. The composition
-// therefore lives HERE — the higher AppKit tier that owns `ResolvedPalette` —
-// grafting the animated accent onto an otherwise-steady palette so a consumer
-// can drive a LIVE theme each frame.
+// full `ResolvedPalette`: PaletteKit depends on Effects, so Effects must not
+// depend on PaletteKit. The composition therefore lives HERE — the higher AppKit
+// tier that owns `ResolvedPalette` — grafting the animated accent onto an
+// otherwise-steady palette so a consumer can drive a LIVE theme each frame.
 //
 // This is the shared helper that was missing: a caller (facet) hand-assigned
 // the three fields onto a copy, with no one place that did it. prism now drives

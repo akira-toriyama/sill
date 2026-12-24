@@ -1,7 +1,7 @@
 // Re-export + bridge guards for 0.6.0. Deliberately `import Effects`
 // ONLY (no `import Palette`): compiling at all is the proof that the
-// `@_exported import Palette` re-export gives an Effects-only consumer
-// (halo) the pure vocabulary without a second dependency.
+// `@_exported import Palette` re-export gives a file that imports only
+// Effects the pure vocabulary.
 import XCTest
 import Effects
 
@@ -28,7 +28,7 @@ final class ReExportTests: XCTestCase {
 
     #if canImport(AppKit)
     /// `NSColor(HexColor)` materializes rgb + alpha in sRGB, and an
-    /// Effects-only consumer reaches it: Effects re-exports ColorBridge.
+    /// Effects-only file reaches it: Effects re-exports ColorBridge.
     @MainActor
     func testHexColorNSColorBridge() {
         let c = NSColor(HexColor(0x336699, 0.5))

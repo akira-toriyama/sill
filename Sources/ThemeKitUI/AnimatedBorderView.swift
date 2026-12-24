@@ -23,8 +23,7 @@
 // theme. Re-themes by reassigning `palette`.
 //
 // CLOCK: live = `TimelineView(.animation)` with a birth-relative reference-date
-// `@State var start` (the SAME `f(now)` the apps drive `resolveBorder` with),
-// matching `LinePetsView` / `ParticleBurstView`. The `Canvas` closure is a PURE
+// `@State var start`, like `ParticleBurstView`. The `Canvas` closure is a PURE
 // derivation of `now` — NO `@State` is written during render. The clock runs only
 // while the rim moves: an effect that neither cycles its colour nor breathes
 // (halo's default ring) gets ticks for the length of a flash and none between
@@ -326,7 +325,7 @@ func strokeRim(_ path: Path, frame: BorderFrame, glow: AnimatedBorderGlow,
 /// Materialize a resolved `BorderColor` into a SwiftUI `Color`. `.rainbowHue`
 /// goes through the CALIBRATED `NSColor(hue:…)` space the apps use for
 /// their own hues — pre-converting to sRGB would shift the rainbow's gamut
-/// (Effects.swift:289-292). `.off` is the palette-side fallback.
+/// (`BorderColor`). `.off` is the palette-side fallback.
 @MainActor
 private func rimColor(_ bc: BorderColor, palette: ResolvedPalette) -> Color {
     switch bc {
