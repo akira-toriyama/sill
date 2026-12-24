@@ -37,8 +37,8 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
         guard style.usesVibrantInks, !surfaceOpaque, palette.vibrancyMaterial != nil else { return nil }
         return Vibrancy(isDark: colorScheme == .dark)
     }
-    /// A grey that is added to the blur: everything but the title, an accent, and what
-    /// stands on the accent fill.
+    /// A grey that is added to the blur: everything but the title, an accent, and the ink
+    /// on the accent fill.
     private func quiet(_ color: NSColor) -> RowInk { RowInk(color: color, isQuiet: true) }
     /// The list's palette with `item.accent` in the place of `primary`, and of the
     /// `selection` wash at the theme's strength. The drop affordances read `palette`:
@@ -444,7 +444,8 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             if image.isTemplate {
                 Image(nsImage: image).renderingMode(.template).resizable().scaledToFit()
                     .frame(width: side, height: side)
-                    .inked(headerInk(hasSubtitle ? RowInk(color: palette.foreground) : quiet(palette.muted)), vibrancy)
+                    .inked(item.imageInk.map { quiet(NSColor($0)) }
+                        ?? headerInk(hasSubtitle ? RowInk(color: palette.foreground) : quiet(palette.muted)), vibrancy)
             } else {
                 Image(nsImage: image).renderingMode(.original).interpolation(.high)
                     .resizable().scaledToFit()

@@ -123,8 +123,8 @@ public struct ThemedListStyle {
     /// so that they keep their distance from it over a bright window, where a grey laid
     /// over the blur sinks into it. That is the second line, a section title, a disabled
     /// row, the chevron and the shortcut, the neutral badge, the rules, and the inks of
-    /// `ListItem.imageInk` and `ListItem.trailingInk`. The title, an accent and what stands
-    /// on the accent fill stay laid over it. A dynamic system colour is resolved in
+    /// `ListItem.imageInk` and `ListItem.trailingInk`. The title, an accent and what else
+    /// stands on the accent fill stay laid over it. A dynamic system colour is resolved in
     /// the vibrant appearance, where macOS has another value for it.
     ///
     /// Only for a list whose palette has a `vibrancyMaterial` and that has no opaque surface

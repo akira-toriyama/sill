@@ -239,6 +239,8 @@ final class ThemedListOwnLookTests: XCTestCase {
             assertHue(inks(template, on: lit).trailing, is: NSColor(green), "trailing, lit \(lit)")
             assertHue(inks(square, on: lit).leading, is: .black, "a black image, lit \(lit)")
         }
+        let header = ListItem(id: "h", image: template, primary: "", kind: .sectionHeader()).inkingImages(leading: blue)
+        assertHue(color(shot([header], style()), 20, 12), is: NSColor(blue), "the glyph of a header")
     }
 
     func testADisabledHeaderTakesAnInkOfItsOwn() {
