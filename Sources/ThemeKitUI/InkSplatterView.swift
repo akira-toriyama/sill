@@ -10,7 +10,7 @@
 //
 // Live mode: `TimelineView(.animation)` drives the Canvas; the splat is a PURE
 // derivation of `now` — the cadence index (`floor(now/loopPeriod)`) picks a
-// deterministic per-cadence seed (golden-ratio mix), so a new splat rolls each
+// deterministic per-cadence seed (`loopSeed`), so a new splat rolls each
 // cadence and is stable within it, with NO state mutation during render (the
 // f(now)/replayable contract). Frozen mode: no TimelineView — one static Canvas
 // frame with the stable seed, at the frozen clock value.
@@ -27,7 +27,12 @@ public struct InkSplatterView: View {
     public var center: (CGRect) -> CGPoint
     /// The splat extent in points, from the view's bounds. Default = 0.78·min side.
     public var size: (CGRect) -> Double
-    /// Live re-stamp seed. nil = a fresh random splat each cadence.
+    /// Which splat is rolled: the same seed gives the same splat, live or frozen.
+    /// With `loopPeriod`, each period rolls a splat of its own from it.
+    ///
+    /// nil = a fixed seed, so every one-shot splat looks the same. For a splat that
+    /// differs each time, pass a new random seed per trigger and keep it while the
+    /// splat shows: the view rolls the splat again on every frame.
     public var seed: UInt64?
     public var duration: TimeInterval
     /// nil = stamp ONCE; non-nil = re-stamp every `loopPeriod` seconds.
@@ -107,16 +112,9 @@ public struct InkSplatterView: View {
                         stampNow = startBaseline
                     }
 
-                    // Deterministic per-cadence seed (no randomness during render).
-                    let stampSeed: UInt64
-                    if let s = seed {
-                        stampSeed = s &+ cadenceIndex &* 0x9E3779B97F4A7C15
-                    } else {
-                        stampSeed = (cadenceIndex &+ 1) &* 0x9E3779B97F4A7C15
-                    }
-
                     let shape = rollSplatter(at: c, size: sz, colors: colors,
-                                             seed: stampSeed, now: stampNow,
+                                             seed: loopSeed(seed, period: cadenceIndex),
+                                             now: stampNow,
                                              duration: duration)
                     // alpha(now:) measures `now - stampNow`, so the fade is correct.
                     drawSplat(shape, now: now, into: &ctx)
