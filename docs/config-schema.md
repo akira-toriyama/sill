@@ -214,7 +214,7 @@ nested tree. Move each app in one pull request.
 
 1. Declare a `ConfigFile`, and delete the app's own load, validate and schema
    writer. A file with a line that is not TOML is refused as a whole, where
-   `parseFlat` skipped the line.
+   `parseFlat` (gone in swift-toml-edit 4) skipped the line.
 2. Point the key paths at the real model and delete the flat struct in between.
 3. Move each hand-written row loop into `.rows` or `.tables`: the keys become
    builders, "drop the row without X" becomes `.required()` or a rule, and the rest
