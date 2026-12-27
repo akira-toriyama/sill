@@ -3,11 +3,11 @@
 // `Effects`' `SplatterShape` (rollSplatter → alpha(now:) → vertices) is pure
 // geometry. #17a promoted the live host into the public
 // `ThemeKitUI.InkSplatterView`; #17h made it SwiftUI-native (a `View` rendering
-// the splat with a `Canvas` + Catmull-Rom `Path`, the clock from
-// `TimelineView(.animation)`); prism just drives it (drift-zero, the #16
-// pattern). It re-stamps a fresh splat on a fixed period and fades it
-// (hold ⅔ → fade ⅓). Theme-tinted: the splat units pick from the card's accent +
-// festive hues, so a single stamp can land 2–3 differently-coloured splats.
+// the splat with a `Canvas` + Catmull-Rom `Path`, on a `BurstClock`); prism
+// just drives it (drift-zero, the #16 pattern). It re-stamps a fresh splat on a
+// fixed period and fades it (hold ⅔ → fade ⅓). Theme-tinted: the splat units pick
+// from the card's accent + festive hues, so a single stamp can land 2–3
+// differently-coloured splats.
 //
 // `PRISM_PARTICLE_T` freezes a deterministic frame (a stable seed kicks in for a
 // frozen view with no explicit seed); absent it, the bench runs live.

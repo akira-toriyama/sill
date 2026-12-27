@@ -7,9 +7,9 @@
 //
 // CLOCK DESIGN
 // `@State private var start` is initialised once when the view appears and is
-// READ (never written) inside the Canvas/TimelineView closure. The absolute
-// reference-date epoch (`Date.timeIntervalSinceReferenceDate`) is used for
-// `now` so that `startedAt` math in `resolveParticles` is consistent.
+// READ (never written) inside the Canvas/TimelineView closure. `now` counts the
+// seconds from it. The dates come from a `BurstClock`: nothing is drawn once the
+// burst is gone, or between two bursts of a loop.
 //
 // COORDINATE SYSTEM
 // SwiftUI Canvas has +y DOWN (top-left origin), which matches the Effects sim
@@ -76,10 +76,7 @@ public struct ParticleBurstView: View {
         self.frozen = frozen
     }
 
-    // The absolute reference-date epoch for `start` — keeps the `startedAt`
-    // math consistent with how `resolveParticles` measures elapsed time.
     @State private var start = Date()
-
 
     /// Reduce Motion rests the effect on a still frame instead of running the
     /// clock — the same substitution `AnimatedBorderView` makes for its rim.
@@ -112,53 +109,31 @@ public struct ParticleBurstView: View {
                 drawBurst(burst, now: frozenNow, scale: scale, into: &ctx)
             }
         } else {
-            // TimelineView drives the animation clock. The Canvas is a PURE
-            // derivation of `now` — no @State writes inside the closure.
-            // `start` is captured at launch (READ only) so that one-shot and
-            // looping cadence indices are anchored to a stable baseline.
-            TimelineView(.animation) { timeline in
+            // A PURE derivation of the clock's date: no @State is written while drawing.
+            let clock = BurstClock(start: start, duration: duration, loopPeriod: loopPeriod)
+            TimelineView(clock) { timeline in
                 Canvas { ctx, canvasSize in
-                    let now = timeline.date.timeIntervalSinceReferenceDate
-                    let startBaseline = start.timeIntervalSinceReferenceDate
-                    let bounds = CGRect(origin: .zero, size: canvasSize)
-                    let pts = emitters(bounds)
-
-                    let burst: ParticleBurst
-                    if let period = loopPeriod, period > 0 {
-                        // Each cadence window rolls a deterministic burst of
-                        // its own (`loopSeed`) that is STABLE within the
-                        // window — no flicker, no @State write.
-                        let elapsed = now - startBaseline
-                        let cadenceIndex = UInt64(max(0, floor(elapsed / period)))
-                        let stampNow = startBaseline + Double(cadenceIndex) * period
-                        burst = rollBurst(seed: loopSeed(seed, period: cadenceIndex),
+                    let now = timeline.date.timeIntervalSince(start)
+                    let cadence = clock.cadence(at: now)
+                    // Each period of a loop rolls a burst of its own, which stays the same
+                    // until the next one, so it does not flicker.
+                    let loops = loopPeriod.map { $0 > 0 } ?? false
+                    let burst = rollBurst(seed: loopSeed(loops ? seed : seed ?? 0xB0BAFE77,
+                                                         period: cadence.index),
                                           emission: emission,
-                                          from: pts,
+                                          from: emitters(CGRect(origin: .zero, size: canvasSize)),
                                           colors: colors,
                                           intensity: intensity,
-                                          now: stampNow,
+                                          now: cadence.landed,
                                           duration: duration,
                                           radiusSpeed: radiusSpeed)
-                    } else {
-                        // A single burst rolled at `startBaseline`. It plays
-                        // once; `resolveParticles` returns [] once the burst
-                        // settles — nothing more to draw.
-                        burst = rollBurst(seed: seed ?? 0xB0BAFE77,
-                                          emission: emission,
-                                          from: pts,
-                                          colors: colors,
-                                          intensity: intensity,
-                                          now: startBaseline,
-                                          duration: duration,
-                                          radiusSpeed: radiusSpeed)
-                    }
                     drawBurst(burst, now: now, scale: scale, into: &ctx)
                 }
             }
         }
     }
 
-    /// Paint all live particles of `burst` at wall-clock `now` into `ctx`.
+    /// Paint all live particles of `burst` at `now` into `ctx`.
     private func drawBurst(_ burst: ParticleBurst, now: Double,
                            scale: CGFloat, into ctx: inout GraphicsContext) {
         for rp in resolveParticles(burst, now: now) {
