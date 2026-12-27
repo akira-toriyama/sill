@@ -8,7 +8,7 @@
 // when frozen without an explicit `seed` a stable default keeps it deterministic
 // (prism's old fixed-seed capture).
 //
-// Live mode: a `TimelineView` on a `SplatterClock` drives the Canvas, and draws only
+// Live mode: a `TimelineView` on a `BurstClock` drives the Canvas, and draws only
 // when the splat changes: nothing is drawn while it holds, or once it is gone. The
 // splat is a PURE derivation of `now` — the cadence index (`floor(now/loopPeriod)`)
 // picks a deterministic per-cadence seed (`loopSeed`), so a new splat rolls each
@@ -91,7 +91,8 @@ public struct InkSplatterView: View {
             // deterministic, replayable splat from a per-cadence seed; the index changes
             // per cadence so the shape varies, but it never re-rolls (and never flickers)
             // within a frame.
-            let clock = SplatterClock(start: start, duration: duration, loopPeriod: loopPeriod)
+            let clock = BurstClock(start: start, duration: duration, loopPeriod: loopPeriod,
+                                   holdFraction: SplatterShape.holdFraction)
             TimelineView(clock) { timeline in
                 Canvas { ctx, size in
                     // Both branches are birth-anchored, so `now` and the landing are
@@ -146,50 +147,5 @@ public struct InkSplatterView: View {
             p.addCurve(to: cg(p2), control1: c1, control2: c2)
         }
         p.closeSubpath(); return p
-    }
-}
-
-/// The dates on which a live splat has to be drawn: when it lands, for every frame of its
-/// fade, and once when it is gone. Between them nothing on it moves (`SplatterShape.alpha`).
-struct SplatterClock: TimelineSchedule {
-    let start: Date
-    let duration: TimeInterval
-    let loopPeriod: Double?
-
-    /// The step of `TimelineView(.animation)`: 120 frames a second, also on a screen that
-    /// refreshes 165 times (measured on macOS 26, 2026-12-24).
-    private static let frame = 1.0 / 120
-
-    /// The cadence that is running `now` seconds after `start`, counted from 0, and the
-    /// second its splat landed.
-    func cadence(at now: Double) -> (index: UInt64, landed: Double) {
-        guard let loopPeriod, loopPeriod > 0 else { return (0, 0) }
-        let index = UInt64(max(0, floor(now / loopPeriod)))
-        return (index, Double(index) * loopPeriod)
-    }
-
-    /// Ends on `.distantFuture`: a schedule that runs out of dates with the fade holds most
-    /// of a core from then on, and its last picture never shows (measured on macOS 26,
-    /// 2026-12-24).
-    func entries(from startDate: Date, mode: Mode) -> UnfoldFirstSequence<Date> {
-        sequence(first: startDate) { date in
-            guard date < .distantFuture else { return nil }
-            return min(start.addingTimeInterval(next(after: date.timeIntervalSince(start))), .distantFuture)
-        }
-    }
-
-    private func next(after now: Double) -> Double {
-        let landed = cadence(at: now).landed, age = now - landed
-        let landsAgain = loopPeriod.map { $0 > 0 ? landed + $0 : .infinity } ?? .infinity
-        let change = if age < SplatterShape.holdFraction * duration {
-            min(landed + SplatterShape.holdFraction * duration, landsAgain)
-        } else if age < duration {
-            now
-        } else {
-            landsAgain
-        }
-        // Never closer than a frame. That also corrects a `Date` that was rounded to just
-        // before the change: the one after it draws the new picture.
-        return max(change, now + Self.frame)
     }
 }

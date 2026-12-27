@@ -1,9 +1,9 @@
 // ThemeKitUI / InkSplatterView — a live splat is drawn when it changes and at no other
 // time: not while it holds, and not once it is gone.
 //
-// The view asks `center` for the place of the splat once per draw, so a closure that
-// counts those calls counts the draws. `AnimatedBorderRestTests` says why a `FrameClock`
-// runs beside a view that must stay still.
+// The view asks `center` for the place of the splat once per draw, so that closure tells
+// `LiveEffect` of every draw. `AnimatedBorderRestTests` says why a `FrameClock` runs
+// beside a view that must stay still.
 //
 // (CI-only: XCTest needs a full Xcode.)
 
@@ -19,6 +19,11 @@ final class InkSplatterRestTests: XCTestCase {
 
     // MARK: - The dates of the clock
 
+    private func splatClock(start: Date = .now, duration: Double, loopPeriod: Double? = nil) -> BurstClock {
+        BurstClock(start: start, duration: duration, loopPeriod: loopPeriod,
+                   holdFraction: SplatterShape.holdFraction)
+    }
+
     /// At any moment, the picture of the clock's last date is the one that belongs there:
     /// the splat of that cadence, and no more of its fade behind than one frame.
     func testTheClockMissesNoChange() {
@@ -26,7 +31,7 @@ final class InkSplatterRestTests: XCTestCase {
         let frame = 1.0 / 100, step = 0.0007
         for (duration, loopPeriod) in [(1.4, nil), (1.4, 1.8), (0.3, 1.1), (1, 1), (1, 0.8), (1, 0.5),
                                        (0, nil), (0, 0.5), (1, 0)] as [(Double, Double?)] {
-            let clock = SplatterClock(start: start, duration: duration, loopPeriod: loopPeriod)
+            let clock = splatClock(start: start, duration: duration, loopPeriod: loopPeriod)
             func picture(_ now: Double) -> (index: UInt64, alpha: Double) {
                 let (index, landed) = clock.cadence(at: now)
                 return (index, SplatterShape(units: [], startedAt: landed, duration: duration).alpha(now: now))
@@ -48,73 +53,36 @@ final class InkSplatterRestTests: XCTestCase {
 
     /// A one-shot splat, from its landing on: its fade, and no other date.
     func testTheClockRestsBeforeAndAfterTheFade() {
-        let clock = SplatterClock(start: .now, duration: 10, loopPeriod: nil)
+        let clock = splatClock(duration: 10)
         let dates = clock.entries(from: clock.start, mode: .normal).map { $0.timeIntervalSince(clock.start) }
         XCTAssertEqual(dates.first, 0)
         XCTAssertEqual(dates.last, Date.distantFuture.timeIntervalSince(clock.start))
         XCTAssertTrue(dates.dropFirst().dropLast().allSatisfy { (6.6 ... 10.01).contains($0) })
         XCTAssertGreaterThan(dates.count, 3 * 100, "the fade is smooth")
 
-        let forever = SplatterClock(start: .now, duration: .infinity, loopPeriod: nil)
+        let forever = splatClock(duration: .infinity)
         XCTAssertEqual(Array(forever.entries(from: forever.start, mode: .normal)),
                        [forever.start, .distantFuture])
     }
 
     // MARK: - The view
 
-    /// A splat in an unordered window, as in AnimatedBorderRestTests.
-    private final class Live {
-        private final class Counter { var draws = 0 }
-        private let counter = Counter()
-        private let window: NSWindow
-        private let host: NSHostingView<AnyView>
-        private let side: CGFloat = 60
-
-        @MainActor init(_ splat: InkSplatterView) {
-            window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: side, height: side),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
-            host = NSHostingView(rootView: AnyView(EmptyView()))
-            window.contentView = host
-            show(splat)
+    private func splat(_ color: UInt32 = 0xFFD700, duration: Double, loopPeriod: Double? = nil) -> LiveEffect.Make {
+        { drawn in
+            InkSplatterView(colors: [color], duration: duration, loopPeriod: loopPeriod,
+                            center: { drawn(); return CGPoint(x: $0.midX, y: $0.midY) })
         }
-
-        @MainActor func show(_ splat: InkSplatterView) {
-            var splat = splat
-            splat.center = { [counter] in counter.draws += 1; return CGPoint(x: $0.midX, y: $0.midY) }
-            // Reduce Motion is on on the hosted runner, and would stop the clock.
-            host.rootView = AnyView(splat.frame(width: side, height: side)
-                .environment(\._accessibilityReduceMotion, false))
-            host.layoutSubtreeIfNeeded()
-        }
-
-        /// Out of its window the view stops. Ordered out, it would tick on.
-        @MainActor func close() { window.contentView = nil }
-
-        /// Whether the view goes on to draw `times` more times.
-        @MainActor func draws(_ times: Int) -> Bool {
-            let goal = counter.draws + times
-            return reaches { counter.draws >= goal }
-        }
-
-        @MainActor func rests(by clock: FrameClock) -> Bool { clock.seesTheEnd { counter.draws } }
-
-        @MainActor var picture: [UInt8] { rasterize(host).px }
-        @MainActor var isBlank: Bool { !picture.contains { $0 != 0 } }
-    }
-
-    private func splat(_ color: UInt32 = 0xFFD700, duration: Double, loopPeriod: Double? = nil) -> InkSplatterView {
-        InkSplatterView(colors: [color], duration: duration, loopPeriod: loopPeriod)
     }
 
     func testASplatThatHoldsIsNotDrawnAgain() {
-        let clock = FrameClock(), live = Live(splat(duration: 1e6))
+        let clock = FrameClock(), live = LiveEffect(splat(duration: 1e6))
         defer { clock.stop(); live.close() }
         XCTAssertTrue(live.rests(by: clock))
         XCTAssertFalse(live.isBlank)
     }
 
     func testASplatThatIsGoneIsNotDrawnAgain() {
-        let clock = FrameClock(), live = Live(splat(duration: 0.2))
+        let clock = FrameClock(), live = LiveEffect(splat(duration: 0.2))
         defer { clock.stop(); live.close() }
         XCTAssertTrue(reaches { live.isBlank }, "the fade wakes the view by itself")
         XCTAssertTrue(live.rests(by: clock))
@@ -122,7 +90,7 @@ final class InkSplatterRestTests: XCTestCase {
     }
 
     func testALoopWakesForEverySplat() {
-        let live = Live(splat(duration: 0.1, loopPeriod: 0.2))
+        let live = LiveEffect(splat(duration: 0.1, loopPeriod: 0.2))
         defer { live.close() }
         for _ in 0 ..< 3 {
             XCTAssertTrue(reaches { live.isBlank }, "gone")
@@ -132,7 +100,7 @@ final class InkSplatterRestTests: XCTestCase {
 
     /// What the caller changes shows at once, also on a splat that rests.
     func testAChangeShowsWhileTheSplatRests() {
-        let clock = FrameClock(), live = Live(splat(duration: 1e6))
+        let clock = FrameClock(), live = LiveEffect(splat(duration: 1e6))
         defer { clock.stop(); live.close() }
         XCTAssertTrue(live.rests(by: clock))
         let gold = live.picture
@@ -150,7 +118,7 @@ final class InkSplatterRestTests: XCTestCase {
     func testARestingSplatDoesNotSpin() {
         func cpu() -> Double { Double(Darwin.clock()) / Double(CLOCKS_PER_SEC) }
         for duration in [1e6, 0.01] {
-            let frames = FrameClock(), live = Live(splat(duration: duration))
+            let frames = FrameClock(), live = LiveEffect(splat(duration: duration))
             defer { live.close() }
             XCTAssertTrue(live.rests(by: frames))
             frames.stop()
