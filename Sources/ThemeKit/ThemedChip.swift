@@ -2,8 +2,8 @@
 // <kbd>), themed by assigning a PaletteKit `ResolvedPalette`. AppKit / @MainActor.
 // sill v1.10.0, docs/ROADMAP.md #3.
 //
-// ONE part for three things the family would otherwise hand-draw: a TAG (facet's
-// tag pills — clickable to filter, deletable), a STATUS pill, and a KEYCAP (the
+// ONE part for three things the family would otherwise hand-draw: a TAG
+// (clickable to filter, deletable), a STATUS pill, and a KEYCAP (the
 // `⌘⇧N` shortcut glyphs perch builds as bare strings today). The first two are
 // MUI <Chip>; the keycap is <kbd> — a mono, key-shaped variant. perch's hint
 // OVERLAY is deliberately OUT of scope: it draws N pills in a tight CG loop with

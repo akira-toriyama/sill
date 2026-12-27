@@ -5,10 +5,9 @@
 // secondary / error), themed by assigning a PaletteKit `ResolvedPalette`.
 // AppKit / @MainActor.
 //
-// The family hand-rolls clickable controls today (facet's drawn buttons / popup
-// rows); ThemeKit makes it ONE part. Subclasses `NSControl` for the real
-// control contract — `isEnabled`, `target`/`action`, `sendAction`, key
-// activation — alongside the sill-idiom `onTap` closure. The interaction 演出
+// Subclasses `NSControl` for the real control contract — `isEnabled`,
+// `target`/`action`, `sendAction`, key activation — alongside the sill-idiom
+// `onTap` closure. The interaction 演出
 // (hover / pressed / keyboard-focus / disabled) is REQUIRED and runs LIVE in
 // `still`; `previewHovered` / `previewPressed` / `previewFocused` force a state
 // for deterministic screenshots (the analogue of ThemedTextField's

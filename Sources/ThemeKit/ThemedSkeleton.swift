@@ -5,9 +5,9 @@
 // when the window is hidden, and freezable at a fixed phase for deterministic
 // still capture. Themed by assigning `palette`. AppKit / @MainActor.
 //
-// Every app shows a loading state and hand-rolls a grey box today; ThemeKit
-// makes it ONE part. The wash is `muted` at a low alpha (PaletteKit's `.subtle`
-// ink tier), so it reads as a faint placeholder over any theme's background.
+// facet's tree is made of these while it loads. The wash is `muted` at a low
+// alpha (PaletteKit's `.subtle` ink tier), so it reads as a faint placeholder
+// over any theme's background.
 //
 // Ambient-animation discipline (the load-bearing correctness here): CoreAnimation
 // does NOT pause an infinite animation when its window is miniaturized / occluded

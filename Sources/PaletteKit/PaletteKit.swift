@@ -1,7 +1,7 @@
 // PaletteKit — the AppKit resolver. Turns a pure `ThemeSpec` into a
 // `ResolvedPalette` of `NSColor`s, applying the DERIVE RECIPE for any field
-// the spec left nil. Also provides the `@MainActor` module-level `pal` var (facet's
-// invariant), the `uiFont` factory (incl. `.menu`), the derive
+// the spec left nil. Also provides the `@MainActor` module-level `pal` var, the
+// `uiFont` factory (incl. `.menu`), the derive
 // accessors (`tertiary` field, `ink`, `onPrimary`), and `blendThrough`.
 //
 // Layer rule: a consumer that wants only the pure spec depends on
@@ -568,10 +568,10 @@ private func complement(of c: NSColor) -> NSColor {
                    saturation: sat, brightness: br, alpha: a)
 }
 
-/// Current resolved theme. facet's invariant: a short `@MainActor`
-/// module-level var read as `pal.foreground` etc. at hundreds of
-/// view-side call sites. PaletteKit owns it (the View layer no longer
-/// defines it). Seeded from the `terminal` preset.
+/// Current resolved theme, for an app with ONE theme at a time: a short
+/// `@MainActor` module-level var, read as `pal.foreground` etc. An app that
+/// themes each surface on its own (facet) holds one `ResolvedPalette` per
+/// surface instead. Seeded from the `terminal` preset.
 @MainActor
 public var pal: ResolvedPalette = resolve(.terminal)
 

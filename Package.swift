@@ -223,9 +223,8 @@ let package = Package(
         // `Effects.AnimatedFrame` onto a resolved palette).
         .target(name: "PaletteKit", dependencies: ["Palette", "ColorBridge", "Effects"]),
 
-        // AppKit shared WIDGET KIT — MUI-style themed UI parts the family
-        // draws by hand today (facet's tree filter / tag-rename fields, popup
-        // menus, …). PaletteKit resolves the theme; ThemeKit draws in it.
+        // AppKit shared WIDGET KIT — MUI-style themed UI parts.
+        // PaletteKit resolves the theme; ThemeKit draws in it.
         // `ThemedTextField` (the first widget) is a rounded/outlined (+ filled
         // / standard) text field: floating label, leading/trailing SF
         // adornments, focus-accent transition, helper/error, IME-aware. Themed

@@ -7,10 +7,9 @@
 // tier that owns `ResolvedPalette` — grafting the animated accent onto an
 // otherwise-steady palette so a consumer can drive a LIVE theme each frame.
 //
-// This is the shared helper that was missing: a caller (facet) hand-assigned
-// the three fields onto a copy, with no one place that did it. prism now drives
-// each widget's palette through it (see the gallery's `TimelineView`); apps
-// adopt it from their View layer at their own redraw cadence.
+// The caller owns the redraw cadence: facet cycles the theme of each of its
+// surfaces through it from a 30 Hz timer, and prism each widget's palette from
+// the gallery's `TimelineView`.
 //
 // Layer note: this is the one edge that adds PaletteKit → Effects (both are
 // AppKit-tier; Effects depends only on Palette, so no cycle). A `Palette`-only

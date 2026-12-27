@@ -8,12 +8,8 @@ for one reason — the **north star**:
 > (halo でも同じ事を言うから)」 = 共有 lib が在る理由 = **同じ事を二度言わないため**。
 
 This is the first module of plan **atelier** (lib = `sill`, dev workbench
-= `bench`). Status: **shipped into facet (#189) + perch (#108) on tag
-`0.1.0`. `ThemeSpec v2` (Phase T) shipped on `0.2.0`. Phase V (value
-redesign) — role names renamed to a Tailwind-style vocabulary +
-catalog 0-base rebuilt to 12 blessed themes — on branch
-`feat/phase-v-catalog`; `swift build` clean.** See §4b for the Phase T
-decisions and **§4c for the Phase V rename + catalog**.
+= `bench`). **§4b** has the Phase T decisions (`ThemeSpec v2`), **§4c** the
+Phase V rename of the roles and the catalog, and §6 where each app stands.
 
 > **Widget kit + 1.0 (2026-06):** atop the theming core, sill now ships
 > **`ThemeKit`** — a 12-widget MUI-style themed AppKit kit (TextField →
@@ -68,15 +64,12 @@ AppKit** — that is what lets perch's pure `PerchCore` use the spec.
 
 | app | imports | from layer |
 |---|---|---|
-| facet | Palette + PaletteKit + Effects | View (`pal.foreground`…) |
+| facet | Palette (Core) + PaletteKit + Effects + ThemeKit + ThemeKitUI (the views) | View (`palette.foreground`…) |
 | perch | Palette (Core) + PaletteKit + Effects (Adapter) | the split it already invented |
 | wand | Palette + PaletteKit + Effects | adapter |
 | halo | Palette (Core) + PaletteKit + Effects + ThemeKitUI (the app) | the ring |
 | glance | Palette + PaletteKit + ThemeKit (window shell) + MarkdownKitUI | panel |
 | chord | — | headless, zero need |
-
-*(sill role names shown; each app's view call sites adopt them at migration —
-until then an un-migrated app pinned to `0.1.0` keeps the old `pal.text`/`pal.accent` spelling.)*
 
 **Why not one module / monorepo:** see plan-atelier. Pure↔AppKit must be
 separable (perch); `1 repo = 1 version` is SwiftPM's grain.
@@ -147,11 +140,9 @@ The Phase V catalog (§4c) is **lean**:
   (light/special — the dark-ink recipe would derive wrong).
 - **system** resolves dynamic OS colors (special-cased in `resolve`).
 
-`pal` stays a short `@MainActor` module-level var (facet's invariant) —
-owned by PaletteKit as a `ResolvedPalette`. The role **fields are renamed**
-(Phase V), so migrating apps update view call sites (`pal.text` →
-`pal.foreground`, `pal.accent` → `pal.primary`, …) at migration time; apps
-pinned to `0.1.0` are untouched until they bump.
+`pal` is a short `@MainActor` module-level var, a `ResolvedPalette` that
+PaletteKit owns, for an app with one theme at a time. facet themes each of its
+surfaces on its own, so it holds one `ResolvedPalette` per surface instead.
 
 ---
 
@@ -627,23 +618,17 @@ A new widget MUST also satisfy:
 
 1.0 marks the widget kit **complete and its API stable**. Pre-1.0 a minor could
 break and consumers pinned `.upToNextMinor`; from 1.0 the kit follows standard
-semver. The next consumer-facing step is the **facet / wand redesign** adopting
-`ThemedList` + `ThemedMenu` (the parts built last, for exactly that) — a separate
-round, app-side.
+semver.
 
 ---
 
 ## 6. Per-app migration (not done yet, except where a row says so)
 
-- **facet** (biggest): delete `FacetView/Palette.swift` preset bodies +
-  `BorderEffect.swift`; depend on the 3 modules; `paletteFor` now returns
-  `ThemeSpec`; `pal` moves to PaletteKit (`ResolvedPalette`). **Phase V
-  renames the role fields**, so view call sites update at this step
-  (`pal.text`→`pal.foreground`, `pal.accent`→`pal.primary`, …) — the one
-  spot that touches "hundreds of lines" per facet's CLAUDE.md note. `uiFont`
-  / `borderEffectFor` / `blendThrough` / `animatedPalette` come from sill.
-  Also resolve the FacetCore name-list + `animatableThemes` Set duplication
-  against sill (Q8/Q10).
+- **facet**: done. The tree is a `ThemedListView` and the grid a `ThemedGridView`;
+  the rail draws its own cells. The tree panel, the grid, the rail, the editors
+  and the overlays are sill's window shells, the menus are `ThemedMenu`, and
+  `[border]` is an `AnimatedBorderView`. Its config, log, command line, file
+  watching and daemon link are sill's too.
 - **perch**: `ThemePalette` → `ThemeSpec` (already pure UInt32 in Core);
   `ResolvedPalette` → `PaletteKit.resolve`. `missHex` → `error`,
   `pillBgAlpha` → `backgroundAlpha`; perch `system` fork folds into
@@ -684,12 +669,11 @@ v2 (Phase T) residual risks — carried, not blocking:
   alpha case only; facet's ~21 stops and wand's
   mode-conditioned alphas keep deriving at the draw site. The shared lib
   **reduces** alpha divergence, it doesn't eliminate it.
-- **`.systemDynamic` consumer-through-`resolve()`**: perch (its motivating
-  case) hand-rolls `resolvePalette` and links `Palette` only, so it reads
-  the field directly rather than through `resolve()`. The gate branch is
-  implemented + smoke-verified, but a concrete `resolve()`-path consumer
-  (facet, once migrated) should be confirmed; also unify with the
-  existing `bgOverride:` param so the two mechanisms don't overlap.
+- **`.systemDynamic` has no consumer**: perch, its motivating case, resolves
+  its themes through `resolve()` and none of them is `.systemDynamic`, nor is
+  any theme of the catalog. The gate branch is implemented + smoke-verified.
+  Also unify with the existing `bgOverride:` param so the two mechanisms
+  don't overlap.
 - **derive primitives**: `ink()` is alpha-over only; perch's base+delta and
   facet's blend-toward-white are different operations, still app-local.
 

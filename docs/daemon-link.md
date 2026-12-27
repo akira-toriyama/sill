@@ -182,7 +182,6 @@ Delete, per app, and call the link instead:
 |---|---|---|
 | perch | `enum DaemonLink` in PerchCLI.swift (`post`, `isServerRunning`), `noDaemon`, the hand-written `showStatus`, `writeStatus`'s `try? text.write(toFile: statusPath …)`, `installControlObserver`'s DNC block, `controlNotificationName` / `statusPath` as standalone constants | `link.send`, `link.showStatus()`, `link.writeStatus`, `link.observe`, `link.doctorCheck()` in Doctor.swift |
 | wand | `isServerRunning` and `runClient` (Commands+Tome.swift), `runShow` (Commands+Diagnostics.swift), the daemon line of `doctor`, `installCLIControl`'s DNC block and its userInfo unpacking | the same calls; `tome --open` posts its userInfo through `send`, and the daemon reads `message.strings` / `message.numbers` |
-| facet | `isServerRunning` and `requireServerAlive` (Main.swift), `postControl` (FacetApp+Client.swift), the DNC block in Controller+CLIDispatch.swift | `requireRunning` + `post`; `facet query` reads `/tmp/facet-status.json` only after `probe` says running; FacetApp+Rescue's "server is running" note asks `probe` |
 | chord | `Control.postAndWait`'s use as a liveness check, the doctor's socket-as-liveness line | `requireRunning` + `post`, `doctorCheck()`. See below |
 
 Each app also claims the lock at the top of its daemon path, and the formula's

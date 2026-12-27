@@ -4,8 +4,8 @@
 // optional track) with a `ResolvedPalette` role instead, so EVERY scrollable
 // surface in the family scrolls in-theme rather than in macOS grey.
 //
-// Kept in ThemeKit for DIRECT app consumption (facet themes its own NSScrollViews
-// with it; the retired AppKit `ThemedList` was the in-kit installer). A host app:
+// For an app that scrolls an `NSScrollView` of its own; no app does today, since
+// `ThemedListView` paints its own indicator. A host app:
 //
 //     scrollView.verticalScroller = ThemedScroller()          // keep .overlay
 //     // on (re)theme:
