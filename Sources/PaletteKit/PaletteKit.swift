@@ -186,7 +186,7 @@ public extension ResolvedPalette {
     }
 
     /// An alpha-over tint of a base ink at a named tier. Alpha-over ONLY —
-    /// base+delta (perch) and blend-toward-white (facet) stay app-local.
+    /// base+delta (perch) stays app-local.
     func ink(_ tier: InkTier, of root: InkRoot = .foreground) -> NSColor {
         let base: NSColor
         switch root {

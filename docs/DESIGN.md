@@ -315,8 +315,8 @@ the common alpha case only.
    theme and nil for the others, unless the caller passes `material:`. A consumer
    draws `pal.vibrancyMaterial`, through `ThemedBackdropView`, and picks no
    material at the draw site.
-3. `ink()` is **alpha-over only**; perch's base+delta and facet's
-   blend-toward-white stay app-local (no sill helper yet).
+3. `ink()` is **alpha-over only**; perch's base+delta stays app-local (no
+   sill helper yet).
 
 ---
 
@@ -674,8 +674,8 @@ v2 (Phase T) residual risks — carried, not blocking:
   any theme of the catalog. The gate branch is implemented + smoke-verified.
   Also unify with the existing `bgOverride:` param so the two mechanisms
   don't overlap.
-- **derive primitives**: `ink()` is alpha-over only; perch's base+delta and
-  facet's blend-toward-white are different operations, still app-local.
+- **derive primitives**: `ink()` is alpha-over only; perch's base+delta is a
+  different operation, still app-local.
 
 ---
 
