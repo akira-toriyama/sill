@@ -194,8 +194,8 @@ Two more mistakes have a report of their own:
   A second `[header]` replaces nothing, and its report says `this adds to the one on
   line 2` (`ConfigFileTests.testANameDefinedTwiceIsReportedAndTheFileIsUsed`). The
   rules are those of `Toml.Annotated.typedTree()`
-  (`RedefinitionsTests.testItFindsWhatTheStrictReaderRefuses`), except that a key set
-  twice inside one `{ … }` is not reported.
+  (`RedefinitionsTests.testItFindsWhatTheStrictReaderRefuses`), except that a name
+  defined twice inside one `{ … }` is not reported.
 
 A refused value is reported as `'bluish' is not accepted`, or with the list of its
 `domain:`. `Field.hint` puts something more useful in place of the list: what to

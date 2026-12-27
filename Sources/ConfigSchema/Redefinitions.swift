@@ -4,8 +4,9 @@
 // the earlier one, and two tables are read as one. `Toml.Annotated.typedTree()` has
 // the same rules, but it stops at the first name and does not say where it is.
 //
-// A key set twice inside one inline table (`{ a = 1, a = 2 }`) is not found. The
-// document holds the text of such a value, not its keys.
+// A name defined twice inside one inline table (`{ a = 1, a = 2 }`, or
+// `{ a = 1, a.b = 2 }`) is not found. The document holds the text of such a value,
+// not its keys.
 
 import Toml
 
