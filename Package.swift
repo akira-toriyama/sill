@@ -62,8 +62,8 @@ let package = Package(
     dependencies: [
         // The family's ONE TOML implementation now lives in its own repo
         // (swift-toml-edit / Sill-1): a lossless, round-trippable `Toml.Annotated`
-        // DOM that ALSO ships the lossy `parse` / `parseFlat` projection this
-        // package used to vendor as `Sources/Toml`. The module name stays `Toml`,
+        // DOM that ALSO ships the lossy `parse` projection this package used to
+        // vendor as `Sources/Toml`. The module name stays `Toml`,
         // so every consumer's `import Toml` survives untouched; ConfigSchema
         // decodes the nested tree of `parse`. See atelier docs/swift-toml-edit.md.
         // 2.0.0: `Toml.Value.arrayOfTables` now holds `[Toml.Row]` (row +
@@ -74,8 +74,13 @@ let package = Package(
         // BEHIND the same `parse` surface.
         // 3.0.2: a `[header]` without a key is in the tree, so ConfigSchema can
         // report an empty `[nope]`.
+        // 4.0.0: `parseFlat` and its `Document` are gone, a dotted key inside an
+        // inline table nests, and `parse` throws where a string in a multi-line
+        // array crosses a line break. An app that also declares swift-toml-edit
+        // raises its own requirement together with its sill pin: SwiftPM cannot
+        // resolve one without the other.
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.2")),
+                 .upToNextMajor(from: "4.0.0")),
 
         // SwiftDraw (Zlib · zero deps · pure-Swift CoreGraphics SVG renderer,
         // macOS 10.15+) — ThemeKit's SVG rasterizer. The ONLY path that
