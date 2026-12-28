@@ -441,6 +441,16 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return mods
     }
 
+    /// What the recognizer of `item`'s row does with a right mouse-down, or nil
+    /// where a right-click reports nothing: no seam, a hosted list, a disabled row,
+    /// a separator. The same rows as the hover report.
+    private func secondaryPress(on item: ListItem<ID>) -> ((SecondaryPress.Press) -> Void)? {
+        guard secondaryClickAction != nil, !style.hosted, !item.isDisabled else { return nil }
+        if case .separator = item.kind { return nil }
+        let seam = secondaryClick
+        return { seam.press(item.id, $0) }
+    }
+
     /// The row a right-click would report right now (the hovered enabled row or
     /// header), and whether the seam's monitor is installed — `package` so the
     /// seam is testable without synthesizing a mouse event. A test injects the
@@ -450,15 +460,6 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         var copy = self
         copy.injectedSecondaryClick = probe
         return copy
-    }
-    /// What the recognizer of `item`'s row does with a right mouse-down, or nil
-    /// where a right-click reports nothing: no seam, a hosted list, a disabled row,
-    /// a separator. The same rows as the hover report.
-    private func secondaryPress(on item: ListItem<ID>) -> ((SecondaryPress.Press) -> Void)? {
-        guard secondaryClickAction != nil, !style.hosted, !item.isDisabled else { return nil }
-        if case .separator = item.kind { return nil }
-        let seam = secondaryClick
-        return { seam.press(item.id, $0) }
     }
     package var secondaryClickTarget: ID? { secondaryClick.hovered }
     package var secondaryClickInstalled: Bool { secondaryClick.isInstalled }
