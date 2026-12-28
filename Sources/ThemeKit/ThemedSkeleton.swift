@@ -5,7 +5,7 @@
 // when the window is hidden, and freezable at a fixed phase for deterministic
 // still capture. Themed by assigning `palette`. AppKit / @MainActor.
 //
-// facet's tree is made of these while it loads. The wash is `muted` at a low
+// No app uses this class (facet has `ThemedSkeletonView`). The wash is `muted` at a low
 // alpha (PaletteKit's `.subtle` ink tier), so it reads as a faint placeholder
 // over any theme's background.
 //

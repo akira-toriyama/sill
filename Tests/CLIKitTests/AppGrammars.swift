@@ -10,10 +10,10 @@
 // one of these tables does have to explain itself.
 //
 // facet is the one table that is not a transcription: facet's top-level verbs
-// (`--view NAME`, `--theme NAME`, `--quit`, …) have no domain today, so they
+// (`--view NAME`, `--theme NAME`, `--quit`, …) had no domain then, so they
 // sit here under PROVISIONAL domains `view` and `daemon`, and bare `facet query`
-// is `facet query --status`. The spelling facet ships is its adoption task's
-// call (projects t-jxd2); what this table proves is that the shape fits.
+// is `facet query --status`. The spelling that facet chose is in its
+// `FacetApp+Grammar.swift`; what this table proves is that the shape fits.
 //
 // glance, the last table, is the one grammar without domains: its flags are the
 // ones of glance 75d4e1a (2026-12-23). It is not in `apps`, whose tests walk

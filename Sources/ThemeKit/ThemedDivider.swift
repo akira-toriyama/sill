@@ -4,7 +4,7 @@
 // an optional centred text-in-divider label. Decorative + non-hit-testable;
 // no animation. Themed by assigning `palette`. AppKit / @MainActor.
 //
-// facet's tag and section editors separate their field from their list with it.
+// No app uses this class: facet's editors use its SwiftUI twin, `ThemedDividerView`.
 // Tinted with the canonical `border` role — the same neutral@0.10 every card
 // outline uses — so a divider always reads as the theme's hairline. The rule is
 // rendered at one DEVICE pixel (1/scale pt), pixel-phase-aligned, so it stays
