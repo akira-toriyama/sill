@@ -89,6 +89,12 @@ final class ThemedListOwnLookTests: XCTestCase {
             s.highlightsDragGhost = false
             s.tiltsDragGhost = true
             s.insertionLineInset = nil
+            s.insertionLineStaysInPointedRow = false
+            s.dragGhostInset = 12
+            s.dragGhostScale = 1
+            s.dragGhostOpacity = 1
+            s.holdsDragGhostWhereGrabbed = false
+            s.liftedRowOpacity = nil
             s.usesVibrantInks = false
         }
         let inked = everyKind.map { $0.isDisabled ? $0.disabled(ink: nil) : $0.accented(nil, ink: nil) }
@@ -351,6 +357,155 @@ final class ThemedListOwnLookTests: XCTestCase {
                           ListPreview(dragSource: "h"))
         // The middle of the ghost, over the text of row 0 and clear of the header's own.
         assertHue(color(lifted, 150, 12 + 22), is: theme.background!, "ground")
+    }
+
+    private func fill(_ opacity: CGFloat) -> NSColor {
+        blend(theme.primary.withAlphaComponent(opacity), on: theme.background!)
+    }
+    /// The box, in points, of the pixels of `r` in the accent at `opacity`.
+    private func fillBox(_ r: Raster, _ opacity: CGFloat = 1) -> CGRect {
+        let s = CGFloat(r.w) / width, wanted = sRGB(fill(opacity))
+        var box = CGRect.null
+        for y in 0 ..< r.h {
+            for x in 0 ..< r.w {
+                let c = r.at(x, y)
+                if abs(c.r - wanted.r) + abs(c.g - wanted.g) + abs(c.b - wanted.b) < 0.03 {
+                    box = box.union(CGRect(x: CGFloat(x) / s, y: CGFloat(y) / s, width: 1 / s, height: 1 / s))
+                }
+            }
+        }
+        return box
+    }
+    private func assertBox(_ got: CGRect, _ want: CGRect, _ message: String = "", line: UInt = #line) {
+        for (g, w) in [(got.minX, want.minX), (got.minY, want.minY), (got.maxX, want.maxX), (got.maxY, want.maxY)] {
+            XCTAssertEqual(g, w, accuracy: 1.1, "\(message) \(got), not \(want)", line: line)
+        }
+    }
+
+    func testTheGhostHasAWidthAScaleAndAnOpacityOfItsOwn() {
+        let one = [ListItem(id: "a", primary: "Title")]
+        let lift = ListPreview<String>(dragSource: "a")
+        func ghost(_ opacity: CGFloat = 1, _ configure: @escaping (inout ThemedListStyle) -> Void) -> CGRect {
+            fillBox(shot(one, style { $0.highlightsDragGhost = true; configure(&$0) }, lift), opacity)
+        }
+        // 3 pt of the row are outside its fill, on both sides.
+        assertBox(ghost { _ in }, CGRect(x: 15, y: 22, width: 270, height: 26), "the kit's")
+        assertBox(ghost { $0.dragGhostInset = 0 }, CGRect(x: 3, y: 22, width: 294, height: 26), "as wide as the row")
+        assertBox(ghost { $0.dragGhostInset = 0; $0.dragGhostScale = 0.5 },
+                  CGRect(x: 76.5, y: 28.5, width: 147, height: 13), "half")
+        assertBox(ghost(0.6) { $0.dragGhostOpacity = 0.6 }, CGRect(x: 15, y: 22, width: 270, height: 26), "see-through")
+        // The kit's own card, whose accent is the border.
+        let card = shot(one, style { $0.dragGhostOpacity = 0.6 }, lift)
+        assertHue(color(card, 150, 22), is: fill(0.6), "the border", tolerance: 0.06)
+    }
+
+    /// The list with a row held at `grab`, which is where the drag begins, and moved to `p`.
+    private func held(_ configure: (inout ThemedListStyle) -> Void, at grab: CGPoint, to p: CGPoint) -> Raster {
+        let s = style {
+            $0.draggable = true; $0.highlightsDragGhost = true; $0.showsScrollIndicators = false
+            $0.takesKeyboardFocus = false              // the ring has the colour of the ghost
+            configure(&$0)
+        }
+        let window = OffscreenWindow(ThemedListView(items: three, style: s, palette: theme)
+            .dropTargetValidator { _, _ in false }, width: width, height: 200)
+        defer { window.close() }
+        window.press(CGPoint(x: grab.x - 20, y: grab.y))
+        window.drag(to: CGPoint(x: grab.x - 6, y: grab.y))       // sends `grab` first
+        window.drag(to: p)
+        window.settle()
+        return window.picture
+    }
+
+    /// Row b, taken 8 pt under its top.
+    func testTheGhostStaysWhereItWasGrabbed() {
+        let grab = CGPoint(x: 211, y: 34)
+        func box(_ p: CGPoint, _ configure: @escaping (inout ThemedListStyle) -> Void = { _ in }) -> CGRect {
+            fillBox(held({ $0.tiltsDragGhost = false; $0.holdsDragGhostWhereGrabbed = true; configure(&$0) }, at: grab, to: p))
+        }
+        assertBox(box(CGPoint(x: 206, y: 90)), CGRect(x: 10, y: 82, width: 270, height: 26))
+        assertBox(box(CGPoint(x: 120, y: 90)) { $0.dragGhostInset = 0; $0.dragGhostScale = 0.5 },
+                  CGRect(x: 16, y: 86, width: 147, height: 13), "as wide as the row, at half the size")
+        assertBox(box(CGPoint(x: 100, y: 90)), CGRect(x: 0, y: 82, width: 174, height: 26), "past the edge of the list")
+    }
+
+    /// The point that was grabbed is the pivot: the middle of the card is below it here.
+    func testTheGhostLeansAroundThePointThatWasGrabbed() {
+        let r = held({ $0.holdsDragGhostWhereGrabbed = true }, at: CGPoint(x: 250, y: 34), to: CGPoint(x: 200, y: 90))
+        XCTAssertGreaterThan(abs(ghostTop(r, 60) - ghostTop(r, 200)), 10, "it leans")
+        XCTAssertEqual(ghostTop(r, 200), 90 - 8, accuracy: 1)
+    }
+
+    /// A header with its section: the grabbed row is the second one that the card shows.
+    func testTheGhostOfAChunkStaysWhereItWasGrabbed() {
+        let s = style {
+            $0.draggable = true; $0.highlightsDragGhost = true; $0.showsScrollIndicators = false
+            $0.takesKeyboardFocus = false; $0.tiltsDragGhost = false; $0.holdsDragGhostWhereGrabbed = true
+        }
+        let window = OffscreenWindow(ThemedListView(items: three, style: s, palette: theme)
+            .dragChunk { _ in ["a", "b", "c"] }.dropTargetValidator { _, _ in false }, width: width, height: 200)
+        defer { window.close() }
+        window.press(CGPoint(x: 130, y: 34))
+        window.drag(to: CGPoint(x: 144, y: 34))
+        window.drag(to: CGPoint(x: 150, y: 134))
+        window.settle()
+        assertBox(fillBox(window.picture), CGRect(x: 15, y: 100, width: 270, height: 78))
+    }
+
+    /// The text and the fill of the lifted row let the same share of the list through; in
+    /// the kit's, the fill also shows through the text.
+    func testALiftedRowFadesAsOnePicture() {
+        let row = [ListItem(id: "a", primary: solid)]
+        let lift = ListPreview<String>(highlight: "a", dragSource: "a")
+        let ink = theme.onPrimary(1), ground = theme.background!
+        let own = shot(row, style { $0.liftedRowOpacity = 0.5 }, lift), kit = shot(row, style(), lift)
+        assertHue(color(own, 280, 12), is: fill(0.5), "the fill")
+        assertHue(color(own, 50, 12), is: blend(ink.withAlphaComponent(0.5), on: ground), "the text")
+        assertHue(color(kit, 280, 12), is: fill(0.4), "the kit's fill", tolerance: 0.04)
+        assertHue(color(kit, 50, 12), is: blend(ink.withAlphaComponent(0.4), on: fill(0.4)), "the kit's text", tolerance: 0.06)
+        // A row at rest is not touched, and one that the host dims stays the kit's.
+        let rest = [ListItem(id: "a", primary: solid), ListItem(id: "b", primary: solid).dimmed()]
+        XCTAssertEqual(shot(rest, style { $0.liftedRowOpacity = 0.5 }).px, shot(rest, style()).px)
+    }
+
+    func testTheInsertionLineCanStayInThePointedRow() {
+        func lineTop(before id: String?, pointer: String?, stays: Bool = true, chunk: [String]? = nil) -> CGFloat {
+            let aim = ListPreview<String>(dropTarget: DropTarget(placement: .between(beforeID: id)), dragChunk: chunk)
+            let r = shot(three, style { $0.insertionLineInset = 7; $0.insertionLineStaysInPointedRow = stays },
+                         aim.hovering(pointer))
+            return ghostTop(r, 20)
+        }
+        XCTAssertEqual(lineTop(before: "d", pointer: "c"), 76, "in the lower edge of c")
+        XCTAssertEqual(lineTop(before: "d", pointer: "d"), 78, "in the upper edge of d")
+        XCTAssertEqual(lineTop(before: "d", pointer: nil), 78, "no pointer")
+        XCTAssertEqual(lineTop(before: "d", pointer: "a"), 78, "a pointer that is not at the gap")
+        XCTAssertEqual(lineTop(before: "d", pointer: "c", stays: false), 78, "the kit's")
+        XCTAssertEqual(lineTop(before: nil, pointer: "e"), 128, "the end of the list")
+        // The bar of a section, 3 pt.
+        XCTAssertEqual(lineTop(before: "d", pointer: "c", chunk: ["e"]), 75, "a lifted section")
+    }
+
+    /// A live drag with every part of a look of its own still ends in a drop.
+    func testADragInThatLookDrops() {
+        var drops: [DropTarget<String>] = []
+        let s = style {
+            $0.draggable = true; $0.dragMode = .reorderBetween; $0.showsScrollIndicators = false
+            $0.highlightsDragGhost = true; $0.tiltsDragGhost = false; $0.insertionLineInset = 7
+            $0.insertionLineStaysInPointedRow = true; $0.liftedRowOpacity = 0.5
+            $0.dragGhostInset = 0; $0.dragGhostScale = 0.5; $0.dragGhostOpacity = 0.9; $0.holdsDragGhostWhereGrabbed = true
+        }
+        let window = OffscreenWindow(ThemedListView(items: three, highlight: .constant("a"), style: s, palette: theme,
+                                                    onDrop: { drops.append($1) }), width: width, height: 200)
+        defer { window.close() }
+        window.press(CGPoint(x: 280, y: 13))
+        window.drag(to: CGPoint(x: 280, y: 60))
+        window.drag(to: CGPoint(x: 290, y: 75))
+        window.settle()
+        assertHue(color(window.picture, 12, 77), is: theme.primary, "the line, in the lower edge of c")
+        assertHue(color(window.picture, 8, 13), is: fill(0.5), "the lifted row")
+        window.release(CGPoint(x: 290, y: 75))
+        window.settle()
+        XCTAssertEqual(drops, [DropTarget(placement: .between(beforeID: "d"))])
+        assertHue(color(window.picture, 8, 13), is: theme.primary, "the row is back")
     }
 
     /// A row held in a live drag that moved to the left. No row takes the drop, so that no

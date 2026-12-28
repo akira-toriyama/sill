@@ -259,7 +259,13 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @FocusState private var focused: Bool            // standalone keyboard focus (.onKeyPress)
 
     // Drag/reorder (M2c) — the live lift + the per-row geometry the pure resolvers consume.
-    private struct DragInfo { var source: ID; var chunkIDs: [ID]; var target: ListCore.DropTarget<ID>?; var location: CGPoint; var isKeyboard: Bool = false; var tilt: CGFloat = 0 }
+    private struct DragInfo {
+        var source: ID; var chunkIDs: [ID]; var target: ListCore.DropTarget<ID>?; var location: CGPoint
+        var isKeyboard: Bool = false; var tilt: CGFloat = 0
+        /// Where the pointer was in the lifted rows when the drag began, from the leading
+        /// edge of the list and the top of the first lifted row. nil for a keyboard lift.
+        var grab: CGPoint? = nil
+    }
     @State private var dragState: DragInfo?
     /// The row whose drag gesture is running. SwiftUI resets it when the gesture
     /// ends, also when it reports no end: macOS 27 stops the gesture of a row that
@@ -360,7 +366,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
 
     @ViewBuilder private func rowView(_ item: ListItem<ID>, parity: [ID: Bool], opaque: Bool,
                                       dividers: [ID: CGFloat], band: DropBand? = nil,
-                                      lineInk: NSColor? = nil) -> some View {
+                                      lineInk: NSColor? = nil, lineBelow: ID? = nil) -> some View {
         ThemedListRow(item: item, metrics: metrics, style: style, palette: palette,
                       isSelected: effectiveSelection.contains(item.id),
                       isHighlighted: effectiveHighlight == item.id,
@@ -370,7 +376,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                       dividerInset: dividers[item.id],
                       isCollapsed: headerIsCollapsed(item),
                       dimmed: dimmedIDs.contains(item.id),
-                      drop: rowDrop(item.id, band: band),
+                      drop: rowDrop(item.id, band: band, lineBelow: lineBelow),
                       insertionInk: lineInk,
                       frozenIconEffect: preview?.hovered == item.id ? preview?.iconEffect : nil)
             .reportRowGeom(item.id)
@@ -513,22 +519,23 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let sections = groupedSections
         let band = dropBand
         let lineInk = insertionInk
+        let lineBelow = rowAboveInsertionLine
         ScrollView(scrollAxes) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 ForEach(sections) { sec in
                     if let header = sec.header {
                         Section {
-                            ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk) }
+                            ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk, lineBelow: lineBelow) }
                         } header: {
                             // Explicit scroll-target identity: a Section header is not a
                             // ForEach child, so without this `.id` the keyboard follow's
                             // `scrollTo(id:)` cannot resolve a header row and silently
                             // no-ops (facet's tree — every row a header — never scrolled).
-                            rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk)
+                            rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk, lineBelow: lineBelow)
                                 .id(header.id)
                         }
                     } else {
-                        ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk) }
+                        ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk, lineBelow: lineBelow) }
                     }
                 }
             }
@@ -781,6 +788,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         if keyboardDragging || dragState?.source != id {
             cancelDrag()
             dragState = DragInfo(source: id, chunkIDs: chunkIDs(for: id), target: nil, location: location)
+            dragState?.grab = grab(of: id, at: location)
         }
         var ds = dragState!
         // Lean into the sideways motion, the way a held card does. Smoothed
@@ -887,6 +895,20 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return nil
     }
 
+    /// The lifted rows that the card shows, and how many it only counts.
+    private var ghostContent: (shown: [ListItem<ID>], hidden: Int) {
+        let all = ghostItems
+        return (Array(all.prefix(ghostRowCap)), max(0, all.count - ghostRowCap))
+    }
+
+    /// `DragInfo.grab` of the lift of `source` that begins at `location`. A source that
+    /// the card only counts stands at its end.
+    private func grab(of source: ID, at location: CGPoint) -> CGPoint {
+        let above = ghostContent.shown.prefix { $0.id != source }.reduce(0) { $0 + $1.laidOutHeight(metrics) }
+        let top = geom(source)?.yOffset ?? metricRowTop(source) ?? location.y
+        return CGPoint(x: location.x, y: location.y - top + above)
+    }
+
     /// Live lift follows the pointer. A frozen `preview` has no pointer, so the card
     /// parks just below the row it lifted — the pose a real lift settles into.
     private func ghostCentre(in size: CGSize) -> CGPoint? {
@@ -903,7 +925,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @ViewBuilder private func ghostCard(width: CGFloat) -> some View {
         let ground = Color(nsColor: palette.background ?? .windowBackgroundColor)
         let rows = ghostRows.frame(width: width, alignment: .leading)
-        Group {
+        let card = Group {
             if style.highlightsDragGhost {
                 // The ground is for a wash and for a header, which cover nothing.
                 let rounded = style.roundedSelection
@@ -918,11 +940,16 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
         }
         .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        // A group is not drawn to the same pixels when it leans, so only where it is needed.
+        if style.dragGhostOpacity == 1 {
+            card
+        } else {
+            card.compositingGroup().opacity(style.dragGhostOpacity)
+        }
     }
 
     @ViewBuilder private var ghostRows: some View {
-        let shown = Array(ghostItems.prefix(ghostRowCap))
-        let hidden = ghostItems.count - shown.count
+        let (shown, hidden) = ghostContent
         VStack(alignment: .leading, spacing: 0) {
             ForEach(shown, id: \.id) { item in
                 ThemedListRow(item: item, metrics: metrics, style: style, palette: palette,
@@ -933,23 +960,40 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                 Text("+\(hidden)")
                     .font(Font(metrics.font(.badge, in: palette) as CTFont))
                     .foregroundColor(Color(nsColor: palette.onPrimary(1)))
-                    .padding(.horizontal, 7).frame(height: 16 * metrics.scale)
+                    .padding(.horizontal, 7).frame(height: ghostCountHeight)
                     .background(Capsule().fill(Color(nsColor: palette.primary)))
-                    .padding(.horizontal, metrics.leadingInset).padding(.bottom, 6)
+                    .padding(.horizontal, metrics.leadingInset).padding(.bottom, ghostCountGap)
             }
         }
+    }
+    private var ghostCountHeight: CGFloat { 16 * metrics.scale }
+    private var ghostCountGap: CGFloat { 6 }
+    private var ghostHeight: CGFloat {
+        let (shown, hidden) = ghostContent
+        return shown.reduce(hidden > 0 ? ghostCountHeight + ghostCountGap : 0) { $0 + $1.laidOutHeight(metrics) }
+    }
+
+    /// The point of the card that stays under the pointer, where it is not the middle.
+    private func heldPoint(cardWidth: CGFloat, listWidth: CGFloat) -> UnitPoint? {
+        guard style.holdsDragGhostWhereGrabbed, let grab = dragState?.grab else { return nil }
+        return UnitPoint(x: (grab.x - (listWidth - cardWidth) / 2) / cardWidth, y: grab.y / ghostHeight)
     }
 
     @ViewBuilder private var dragGhostLayer: some View {
         if !ghostItems.isEmpty {
             GeometryReader { proxy in
                 if let centre = ghostCentre(in: proxy.size) {
-                    let width = max(120, proxy.size.width - 24)
+                    let width = max(120, proxy.size.width - 2 * style.dragGhostInset)
+                    let held = heldPoint(cardWidth: width, listWidth: proxy.size.width)
                     ghostCard(width: width)
-                        .rotationEffect(.degrees(style.tiltsDragGhost ? Double(dragState?.tilt ?? 0) : 0))
-                        .position(CGPoint(x: ghostClampedX(centre.x, ghostWidth: width,
-                                                           contentWidth: proxy.size.width),
-                                          y: centre.y))
+                        .scaleEffect(style.dragGhostScale, anchor: held ?? .center)
+                        .rotationEffect(.degrees(style.tiltsDragGhost ? Double(dragState?.tilt ?? 0) : 0),
+                                        anchor: held ?? .center)
+                        .position(held.map {
+                            CGPoint(x: centre.x + (0.5 - $0.x) * width, y: centre.y + (0.5 - $0.y) * ghostHeight)
+                        } ?? CGPoint(x: ghostClampedX(centre.x, ghostWidth: width * style.dragGhostScale,
+                                                      contentWidth: proxy.size.width),
+                                     y: centre.y))
                         .allowsHitTesting(false)
                         .transition(.opacity)
                 }
@@ -1045,15 +1089,26 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return insertionInkProvider(row).map { NSColor($0) }
     }
 
-    /// The row under the pointer of a live lift.
+    /// The pointed row, when `insertionLineStaysInPointedRow` puts the line along its lower
+    /// edge: the drop is aimed at the gap below it. nil ⇒ the kit's own place for the line.
+    private var rowAboveInsertionLine: ID? {
+        guard style.insertionLineStaysInPointedRow, case let .between(beforeID) = effDropTarget?.placement,
+              let row = pointedRow else { return nil }
+        let ids = visible.map(\.id)
+        guard let i = ids.firstIndex(of: row), beforeID == (i + 1 < ids.count ? ids[i + 1] : nil) else { return nil }
+        return row
+    }
+
+    /// The row under the pointer of a lift.
     private var pointedRow: ID? {
-        guard preview == nil, let ds = dragState, !ds.isKeyboard else { return nil }
+        if let preview { return preview.hovered }
+        guard let ds = dragState, !ds.isKeyboard else { return nil }
         let rows = visible
         return rowIndex(atDocY: ds.location.y, geom: rows.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) })
             .map { rows[$0].id }
     }
 
-    package func rowDrop(_ id: ID, band: DropBand? = nil) -> RowDrop? {
+    package func rowDrop(_ id: ID, band: DropBand? = nil, lineBelow: ID? = nil) -> RowDrop? {
         guard let target = effDropTarget else { return nil }
         // A band OWNS the affordance for its rows: the line/ring would otherwise
         // draw a second, finer promise on top of the area the drop really hits.
@@ -1067,11 +1122,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         case let .onto(tid):
             return id == tid ? .onto : nil
         case let .between(beforeID):
-            if let bid = beforeID {
-                guard id == bid else { return nil }
+            if let beforeID, lineBelow == nil {
+                guard id == beforeID else { return nil }
                 return isChunk ? .sectionBarAbove : .betweenAbove
             } else {                                   // end gap → bottom of the last row
-                guard id == visible.last?.id else { return nil }
+                guard id == lineBelow ?? visible.last?.id else { return nil }
                 return isChunk ? .sectionBarBelow : .betweenBelow
             }
         }

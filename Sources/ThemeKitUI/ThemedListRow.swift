@@ -150,10 +150,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             .background(rowBackground)
             .overlay(alignment: .bottom) { bottomRule }
             .overlay(outlineRing)
-            // One veil, two voices: the transient drag lift and the host's
-            // standing `isDimmed` (parked rows) share the fade — same weight,
-            // so the two never disagree about what "faded" looks like.
-            .opacity((dimmed || item.isDimmed) ? 0.4 : 1)
+            .modifier(RowVeil(isDimmed: dimmed || item.isDimmed, lifted: dimmed ? style.liftedRowOpacity : nil))
             .overlay { dropOverlay }       // drop affordance at full opacity, above the dim
             .modifier(RowAX(vends: style.vendsRowAXElements && item.asRow.isSelectable,
                             flattens: style.flattensRowAXChildren,
@@ -706,6 +703,23 @@ private struct Inked: ViewModifier {
 extension View {
     fileprivate func inked(_ ink: RowInk, _ vibrancy: Vibrancy?) -> some View {
         modifier(Inked(ink: ink, vibrancy: vibrancy))
+    }
+}
+
+/// One veil, two voices: the transient drag lift and the host's standing `isDimmed`
+/// (parked rows) share the fade — same weight, so the two never disagree about what
+/// "faded" looks like. `lifted` is `ThemedListStyle.liftedRowOpacity` on a lifted row.
+private struct RowVeil: ViewModifier {
+    let isDimmed: Bool
+    let lifted: CGFloat?
+    func body(content: Content) -> some View {
+        // Only while the row is lifted: the group stops `usesVibrantInks`. The drag
+        // gesture is outside this branch (`RowPointer` says why that matters).
+        if let lifted {
+            content.compositingGroup().opacity(lifted)
+        } else {
+            content.opacity(isDimmed ? 0.4 : 1)
+        }
     }
 }
 
