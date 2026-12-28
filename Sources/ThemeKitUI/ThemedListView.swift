@@ -626,6 +626,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         .onChange(of: heldRow) { _, held in
             // A release has committed by now (`onEnded` runs first), so a pointer
             // lift that is still here has no gesture left to end it.
+            print("PROBE26 heldRow -> \(String(describing: held)), a pointer lift is active: \(pointerDragActive)")
             if held == nil, pointerDragActive { cancelDrag() }
         }
         .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen

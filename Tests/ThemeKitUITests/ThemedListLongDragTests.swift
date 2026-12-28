@@ -231,4 +231,31 @@ final class ThemedListLongDragTests: XCTestCase {
         XCTAssertEqual(card.lowerBound, lifted.minY + 22, accuracy: 1)
         XCTAssertEqual(card.upperBound, lifted.maxY + 22, accuracy: 1)
     }
+    func testProbeBeforeTheChange() {
+        print("PROBE26 os \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        for (name, items, held) in [("sectioned 60/30", rows(60, headerEvery: 30), 1),
+                                    ("plain 120", rows(120), 0), ("plain 40", rows(40), 0)] {
+            let (window, model) = bench(items)
+            let from = model.rects[held]!
+            print("PROBE26 \(name): press")
+            window.press(CGPoint(x: 200, y: from.midY))
+            window.drag(to: CGPoint(x: 200, y: from.midY + 30))
+            window.drag(to: CGPoint(x: 200, y: height - 4))
+            window.settle()
+            var trace: [Int] = []
+            var stalled = 0, last = whole(model)
+            while !whole(model).contains(items.count - 1), stalled < 6 {
+                for y in [height - 4, height - 2] { window.drag(to: CGPoint(x: 200, y: y)); window.settle() }
+                stalled = whole(model) == last ? stalled + 1 : 0
+                last = whole(model)
+                trace.append(last.last ?? -1)
+                print("PROBE26 \(name): step \(trace.count), whole rows up to \(last.last ?? -1), held row laid out \(model.rects[held] != nil)")
+            }
+            print("PROBE26 \(name): release")
+            window.release(CGPoint(x: 200, y: height - 4))
+            window.settle()
+            print("PROBE26 \(name): END whole rows \(whole(model)), steps \(trace.count), drops \(model.drops)")
+            window.close()
+        }
+    }
 }
