@@ -512,13 +512,15 @@ text, `setText` refuses and `focus(selectingAll:)` keeps the selection.
 `Sources/ThemeKitUI/ThemedTextFieldView.swift`, *ThemedTextFieldHandle*.
 
 **secondary click** — `ThemedListView.onSecondaryClick(_:)`: a right
-mouse-down on the row or section header under the pointer, reported as its id
-plus the click's screen point (where a host opens its themed context menu).
-Not a floor: SwiftUI has no secondary-click gesture and `.contextMenu` opens a
-native `NSMenu`, so the list resolves the target from its rows' own hover and
-watches right mouse-downs with a local `NSEvent` monitor — no `NSView`, nothing
-the floor gate counts. Observe-only, standalone lists only (a hosted list's
-AppKit host owns the mouse). `Sources/ThemeKitUI/ListSecondaryClick.swift`.
+mouse-down on a row or section header, reported as its id plus the click's
+screen point (where a host opens its themed context menu). Not a floor: SwiftUI
+has no secondary-click gesture and `.contextMenu` opens a native `NSMenu`, so
+each row carries an `NSGestureRecognizer` for the right mouse-down, attached
+through SwiftUI's `NSGestureRecognizerRepresentable` — no `NSView`, nothing the
+floor gate counts. SwiftUI hit-tests the recognizer as it does the row's tap, so
+the target is the row that the click lands on, hovered or not
+(`ThemedListSecondaryClickTests`). Standalone lists only (a hosted list's AppKit
+host owns the mouse). `Sources/ThemeKitUI/ListSecondaryClick.swift`.
 
 **debt** — an AppKit construct in the tree that is NOT justified by a floor, i.e.
 awaiting SwiftUI conversion. At booking (2026-07-28) the count was **16

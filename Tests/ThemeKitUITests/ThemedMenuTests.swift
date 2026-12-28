@@ -1089,8 +1089,8 @@ final class ThemedMenuTests: XCTestCase {
         m.dismiss(animated: false)
     }
 
-    /// A list's `onSecondaryClick` hears of the click in a monitor of its own, which may run
-    /// before the menu's.
+    /// A host may hear of the click in a monitor of its own, which may run before the
+    /// menu's.
     func testARightClickElsewhereMovesAnOpenContextMenu() throws {
         let (m, anchor) = anchoredMenu(layoutItems()) { $0.highlightsCheckedOnOpen = true }
         let win = try XCTUnwrap(anchor.window)
@@ -1102,23 +1102,23 @@ final class ThemedMenuTests: XCTestCase {
                 windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
             pump()
         }
-        for listFirst in [true, false] {
+        for hostFirst in [true, false] {
             func watch() -> Any? {
                 NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { ev in
                     MainActor.assumeIsolated { m.present(at: ev.locationInWindow, in: win) }
                     return ev
                 }
             }
-            var monitor = listFirst ? watch() : nil
+            var monitor = hostFirst ? watch() : nil
             m.present(at: CGPoint(x: 10, y: 40), in: win)
             pump()
-            if !listFirst { monitor = watch() }
+            if !hostFirst { monitor = watch() }
             _ = m._handleKey(keyDown(125))
             XCTAssertEqual(m.menuProbe.highlightedID, "Float")
             let before = m.menuProbe.menuFrame
             edges = []
             rightClick(CGPoint(x: 60, y: 20))
-            XCTAssertTrue(m.menuProbe.isOpen, "listFirst \(listFirst)")
+            XCTAssertTrue(m.menuProbe.isOpen, "hostFirst \(hostFirst)")
             XCTAssertEqual(edges, [false, true])
             XCTAssertNotEqual(m.menuProbe.menuFrame.origin, before.origin)
             XCTAssertEqual(m.menuProbe.highlightedID, "Stack", "it opens as a new menu does")

@@ -27,3 +27,17 @@ API breakage: constructor NSColor.init(_:) has been removed
 # prism's filter samples. `previewContent(_:filter:palette:_:)` took its place,
 # with a closure that sets the menu up. The differ reports `package` names too.
 API breakage: func ThemedMenu.previewFiltering(_:filter:palette:) has been removed
+
+# why: `package` access, so no consumer could call it: it read the row that a
+# right-click would report, for a test that sent no mouse event.
+# `ThemedListSecondaryClickTests` sends right mouse-downs to the list instead.
+API breakage: var ThemedListView.secondaryClickTarget has been removed
+
+# why: `package` access, so no consumer could call it: it read whether the
+# list's `NSEvent` monitor was installed. The list has no monitor to install.
+API breakage: var ThemedListView.secondaryClickInstalled has been removed
+
+# why: `package` access, so no consumer could call it: it ran the right-click
+# report for a test that sent no mouse event. `ThemedListSecondaryClickTests`
+# sends right mouse-downs to the list instead.
+API breakage: func ThemedListView.performSecondaryClick(at:) has been removed

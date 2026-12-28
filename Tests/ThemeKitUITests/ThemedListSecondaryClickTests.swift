@@ -1,25 +1,139 @@
 // The standalone list's secondary-click seam (`onSecondaryClick`, t-gdf2).
 //
-// SwiftUI has no secondary-click gesture, so the list resolves a right
-// mouse-down to the row the pointer is over — the target the rows' own hover
-// edges already report. These tests drive the same `package` seams the live
-// monitor uses (`handleHover` feeds the target, `performSecondaryClick` is the
-// monitor's fire path), so no NSEvent has to be synthesized. Each list gets an
-// injected helper (`secondaryClickProbe`): outside a view hierarchy a `@State`
-// value is not stored, and every read would see a fresh, empty helper.
+// The target is the row that the right mouse-down lands on, not the row that
+// SwiftUI's hover last reported: macOS 27 reports no hover while the cursor is
+// hidden, and a right-click after a typed filter then opened nothing (t-v2by).
+// So no case here hovers anything. Each one sends real mouse events to a list
+// in an offscreen window, through `NSApplication`, and asserts on what the
+// host's action received.
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit
-@testable import Palette
+import TestSupport
 @testable import PaletteKit
 @testable import ThemeKitUI
 
 @MainActor
 final class ThemedListSecondaryClickTests: XCTestCase {
 
-    private let theme = resolve(Theme.dracula.spec)
+    private struct Report: Equatable {
+        var id: String
+        var at: CGPoint
+    }
+
+    @MainActor private final class Model: ObservableObject {
+        @Published var items: [ListItem<String>]
+        @Published var highlight: String?
+        /// The host attached `onSecondaryClick`.
+        @Published var reports = true
+        @Published var hosted = false
+        @Published var draggable = false
+        /// Goes into each report, from the render that built the action.
+        @Published var tag = ""
+        var seen: [Report] = []
+        var activated: [String] = []
+        /// Each drop the host received, as "source→target".
+        var drops: [String] = []
+        var rects: [String: CGRect] = [:]
+        init(_ items: [ListItem<String>]) { self.items = items }
+    }
+
+    private struct Host: View {
+        @ObservedObject var model: Model
+        var body: some View {
+            var style = ThemedListStyle()
+            style.showsScrollIndicators = false
+            style.hosted = model.hosted
+            style.draggable = model.draggable
+            style.dragMode = .dropOnto
+            let tag = model.tag
+            let list = ThemedListView<String>(
+                items: model.items, highlight: $model.highlight, style: style, palette: pal,
+                onActivate: { model.activated.append($0) },
+                onDrop: { context, target in
+                    if case .onto(let id) = target.placement { model.drops.append("\(context.sourceID)→\(id)") }
+                },
+                onRowRects: { model.rects = $0 })
+            return model.reports
+                ? list.onSecondaryClick { id, at in model.seen.append(Report(id: tag + id, at: at)) }
+                : list
+        }
+    }
+
+    /// The list in an offscreen window, and the mouse buttons over it.
+    @MainActor private final class Bench {
+        /// Never key: a window that could be key spends the first click on becoming it.
+        private final class Window: NSWindow {
+            override var canBecomeKey: Bool { false }
+        }
+        let model: Model
+        private let window: Window
+        private let height: CGFloat = 300
+        private var events = 0
+
+        init(_ items: [ListItem<String>]) {
+            model = Model(items)
+            window = Window(contentRect: NSRect(x: -5000, y: -5000, width: 300, height: height),
+                            styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: Host(model: model))
+            window.orderBack(nil)
+            settle()
+        }
+        func close() { window.orderOut(nil) }
+
+        func settle() {
+            window.contentView?.layoutSubtreeIfNeeded()
+            runMainLoop(for: 0.15)
+        }
+
+        /// Through `NSApplication`, as a real click arrives: its local monitors
+        /// see the event, then the window does.
+        private func mouse(_ type: NSEvent.EventType, _ p: CGPoint) throws {
+            events += 1
+            var event = try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: p.x, y: height - p.y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: events, clickCount: 1, pressure: 1))
+            if type == .rightMouseDown || type == .rightMouseUp {
+                // `mouseEvent(with:)` makes every event one of button 0, and SwiftUI
+                // reads the button from the number: its tap would take this click.
+                let cg = try XCTUnwrap(event.cgEvent)
+                cg.setIntegerValueField(.mouseEventButtonNumber, value: 1)
+                event = try XCTUnwrap(NSEvent(cgEvent: cg))
+            }
+            NSApplication.shared.sendEvent(event)
+            runMainLoop(for: 0.02)
+        }
+        func middle(of id: String) throws -> CGPoint {
+            let r = try XCTUnwrap(model.rects[id], "row \(id) is not laid out")
+            return CGPoint(x: 100, y: r.midY)
+        }
+        func rightClick(_ p: CGPoint) throws {
+            try mouse(.rightMouseDown, p)
+            try mouse(.rightMouseUp, p)
+        }
+        func rightClick(_ id: String) throws { try rightClick(try middle(of: id)) }
+        func click(_ id: String) throws {
+            let p = try middle(of: id)
+            try mouse(.leftMouseDown, p)
+            try mouse(.leftMouseUp, p)
+        }
+        /// Two moves, so the drag is past its minimum distance and has settled.
+        func drag(_ from: String, onto to: String) throws {
+            let p = try middle(of: to)
+            try mouse(.leftMouseDown, try middle(of: from))
+            try mouse(.leftMouseDragged, CGPoint(x: p.x + 6, y: p.y))
+            try mouse(.leftMouseDragged, p)
+            try mouse(.leftMouseUp, p)
+        }
+        /// A point of the list (y down) in AppKit's global screen coordinates.
+        func screen(_ p: CGPoint) -> CGPoint {
+            window.convertPoint(toScreen: NSPoint(x: p.x, y: height - p.y))
+        }
+    }
 
     private func rows() -> [ListItem<String>] {
         [ListItem<String>(id: "H", primary: "H", kind: .sectionHeader(subtitle: "sub")),
@@ -29,109 +143,118 @@ final class ThemedListSecondaryClickTests: XCTestCase {
          ListItem<String>(id: "sep", primary: "", kind: .separator)]
     }
 
-    private func item(_ id: String) -> ListItem<String> { rows().first { $0.id == id }! }
-
-    private func list(_ record: @escaping (String, CGPoint) -> Void) -> ThemedListView<String> {
-        ThemedListView<String>(items: rows(), style: ThemedListStyle(), palette: theme)
-            .onSecondaryClick(record)
-            .secondaryClickProbe(ListSecondaryClick<String>())
-    }
-
-    /// A right-click reports the hovered row and the click's screen point.
-    func testReportsHoveredRowAndPoint() {
-        var seen: [(String, CGPoint)] = []
-        let v = list { seen.append(($0, $1)) }
-        v.handleHover(item("b"), true)
-        XCTAssertTrue(v.performSecondaryClick(at: CGPoint(x: 40, y: 300)))
-        XCTAssertEqual(seen.map(\.0), ["b"])
-        XCTAssertEqual(seen.first?.1, CGPoint(x: 40, y: 300))
+    /// A right-click reports the row under it and the click's screen point,
+    /// with no hover before it.
+    func testARightClickReportsTheRowUnderIt() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        let p = try bench.middle(of: "b")
+        try bench.rightClick(p)
+        XCTAssertEqual(bench.model.seen, [Report(id: "b", at: bench.screen(p))])
     }
 
     /// Section headers are targets too — the tree's header menus need them.
-    func testReportsHoveredHeader() {
-        var seen: [String] = []
-        let v = list { id, _ in seen.append(id) }
-        v.handleHover(item("H"), true)
-        XCTAssertEqual(v.secondaryClickTarget, "H")
-        v.performSecondaryClick(at: .zero)
-        XCTAssertEqual(seen, ["H"])
+    func testAHeaderIsATarget() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        try bench.rightClick("H")
+        XCTAssertEqual(bench.model.seen.map(\.id), ["H"])
     }
 
-    /// No row under the pointer (never hovered, or the pointer left it) ⇒
-    /// nothing is reported: a right-click on empty list space is not a row's.
-    func testNoTargetWithoutHover() {
-        var seen: [String] = []
-        let v = list { id, _ in seen.append(id) }
-        XCTAssertFalse(v.performSecondaryClick(at: .zero), "never hovered")
-
-        v.handleHover(item("a"), true)
-        v.handleHover(item("a"), false)
-        XCTAssertNil(v.secondaryClickTarget)
-        XCTAssertFalse(v.performSecondaryClick(at: .zero), "the pointer left the row")
-        XCTAssertTrue(seen.isEmpty)
+    /// A disabled row, a separator and the blank space under the last row are
+    /// nobody's: a right-click there reports nothing.
+    func testDisabledSeparatorAndBlankSpaceReportNothing() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        try bench.rightClick("off")
+        try bench.rightClick("sep")
+        try bench.rightClick(CGPoint(x: 100, y: 280))
+        XCTAssertEqual(bench.model.seen, [])
     }
 
-    /// The target follows the pointer: entering b after a moves it, and a
-    /// late exit edge from a (b already entered) does not clear b.
-    func testTargetFollowsHoverAcrossRows() {
-        let v = list { _, _ in }
-        v.handleHover(item("a"), true)
-        v.handleHover(item("b"), true)
-        v.handleHover(item("a"), false)
-        XCTAssertEqual(v.secondaryClickTarget, "b")
+    /// The target is the row that is under the click now. Here a filter takes
+    /// `a` away and `b` moves up into its place, as a typed filter does.
+    func testItReportsTheRowThatIsThereNow() throws {
+        let bench = Bench([ListItem<String>(id: "a", primary: "a"), ListItem<String>(id: "b", primary: "b")])
+        defer { bench.close() }
+        let p = try bench.middle(of: "a")
+        try bench.rightClick(p)
+        bench.model.items.removeFirst()
+        bench.settle()
+        try bench.rightClick(p)
+        XCTAssertEqual(bench.model.seen.map(\.id), ["a", "b"])
     }
 
-    /// Disabled rows and separators never become targets — the same rule as
-    /// the hover report.
-    func testDisabledAndSeparatorAreNotTargets() {
-        let v = list { _, _ in }
-        v.handleHover(item("off"), true)
-        v.handleHover(item("sep"), true)
-        XCTAssertNil(v.secondaryClickTarget)
+    /// The action that runs is the one the host attached last.
+    func testItCallsTheActionOfTheLastRender() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        try bench.rightClick("a")
+        bench.model.tag = "second "
+        bench.settle()
+        try bench.rightClick("a")
+        XCTAssertEqual(bench.model.seen.map(\.id), ["a", "second a"])
     }
 
-    /// Without the seam the list installs no monitor and reports nothing.
-    func testNoSeamNoMonitor() {
-        let v = ThemedListView<String>(items: rows(), style: ThemedListStyle(), palette: theme)
-            .secondaryClickProbe(ListSecondaryClick<String>())
-        v.handleHover(item("a"), true)
-        XCTAssertFalse(v.performSecondaryClick(at: .zero))
-        XCTAssertFalse(v.secondaryClickInstalled)
+    /// Without the seam a right-click reports nothing, and the left button
+    /// still activates the row.
+    func testWithoutTheSeamNothingIsReported() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        bench.model.reports = false
+        bench.settle()
+        try bench.rightClick("a")
+        try bench.click("a")
+        XCTAssertEqual(bench.model.seen, [])
+        XCTAssertEqual(bench.model.activated, ["a"])
     }
 
-    /// With the seam, binding installs the local monitor.
-    func testSeamInstallsMonitor() {
-        let v = list { _, _ in }
-        v.performSecondaryClick(at: .zero)
-        XCTAssertTrue(v.secondaryClickInstalled)
+    /// The seam can come and go: a list that gains it reports, one that loses
+    /// it stops.
+    func testTheSeamCanBeAttachedLater() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        bench.model.reports = false
+        bench.settle()
+        bench.model.reports = true
+        bench.settle()
+        try bench.rightClick("a")
+        bench.model.reports = false
+        bench.settle()
+        try bench.rightClick("b")
+        XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
     }
 
-    /// The monitor helper itself: unbinding removes the monitor, and a fire
-    /// after unbinding reports nothing.
-    func testUnbindRemovesMonitor() {
-        let s = ListSecondaryClick<String>()
-        var fired = 0
-        s.bind { _, _ in fired += 1 }
-        XCTAssertTrue(s.isInstalled)
-        s.hovered = "a"
-        XCTAssertTrue(s.fire(at: .zero))
-        s.bind(nil)
-        XCTAssertFalse(s.isInstalled)
-        XCTAssertFalse(s.fire(at: .zero))
-        XCTAssertEqual(fired, 1)
+    /// A `hosted` list (combo / menu) reports nothing: its AppKit host owns
+    /// the mouse.
+    func testAHostedListReportsNothing() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        bench.model.hosted = true
+        bench.settle()
+        try bench.rightClick("a")
+        XCTAssertEqual(bench.model.seen, [])
+    }
+
+    /// A draggable row keeps its drag beside the right-click report, in either
+    /// order.
+    func testADraggableRowStillDragsAndStillReports() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        bench.model.draggable = true
+        bench.settle()
+        try bench.drag("a", onto: "b")
+        try bench.rightClick("a")
+        try bench.drag("b", onto: "a")
+        XCTAssertEqual(bench.model.drops, ["a→b", "b→a"])
+        XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
     }
 
     /// A right-click changes no list state on its own (the highlight stays
-    /// where it was) — the host decides what a secondary click means.
-    func testSecondaryClickChangesNoState() {
-        var highlight: String? = "a"
-        let binding = Binding<String?>(get: { highlight }, set: { highlight = $0 })
-        let v = ThemedListView<String>(items: rows(), highlight: binding,
-                                       style: ThemedListStyle(), palette: theme)
-            .onSecondaryClick { _, _ in }
-            .secondaryClickProbe(ListSecondaryClick<String>())
-        v.handleHover(item("H"), true)          // a header: no highlight follow
-        v.performSecondaryClick(at: .zero)
-        XCTAssertEqual(highlight, "a")
+    /// where it was, nothing activates) — the host decides what it means. The
+    /// left button keeps its own meaning on the same row.
+    func testARightClickChangesNoState() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        bench.model.highlight = "b"
+        bench.settle()
+        try bench.rightClick("a")
+        XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
+        XCTAssertEqual(bench.model.highlight, "b")
+        XCTAssertEqual(bench.model.activated, [])
+        try bench.click("a")
+        XCTAssertEqual(bench.model.activated, ["a"])
+        XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
     }
 }

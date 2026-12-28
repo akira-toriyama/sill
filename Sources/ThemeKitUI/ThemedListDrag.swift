@@ -89,17 +89,21 @@ extension View {
     }
 }
 
-/// The row's SwiftUI tap + hover — installed only for a STANDALONE list. A `hosted`
-/// popup (combo/menu) drives activation + hover from the host's AppKit `mouseUp` /
-/// tracking area instead, so the SwiftUI gestures are omitted to avoid double-firing
-/// and the non-key-panel tick slip (#17b M3).
+/// The row's SwiftUI tap + hover, and its right mouse-down — installed only for a
+/// STANDALONE list. A `hosted` popup (combo/menu) drives activation + hover from the
+/// host's AppKit `mouseUp` / tracking area instead, so the SwiftUI gestures are
+/// omitted to avoid double-firing and the non-key-panel tick slip (#17b M3).
 struct StandaloneRowInteraction: ViewModifier {
     let active: Bool
     let onTap: () -> Void
     let onHover: (Bool) -> Void
+    /// A right mouse-down on the row, with its screen point. nil ⇒ the row
+    /// reports none (`ListSecondaryClick.swift`).
+    let onSecondaryPress: ((CGPoint) -> Void)?
     func body(content: Content) -> some View {
         if active {
             content.onTapGesture(perform: onTap).onHover(perform: onHover)
+                .gesture(SecondaryPress(action: onSecondaryPress))
         } else {
             content
         }

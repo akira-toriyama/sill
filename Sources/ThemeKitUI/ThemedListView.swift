@@ -116,12 +116,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// The insertion line's colour, by row. `nil` ⇒ the theme's `primary`. Set via
     /// `insertionLineInk(_:)`.
     var insertionInkProvider: ((ID) -> HexColor?)?
-    /// A right-click on a row or section header. `nil` ⇒ no monitor at all.
+    /// A right-click on a row or section header. `nil` ⇒ the rows report none.
     /// Set via `onSecondaryClick(_:)`.
     var secondaryClickAction: ((ID, CGPoint) -> Void)?
-    /// Tests only: a helper to use instead of the `@State` one. Set via
-    /// `secondaryClickProbe(_:)`.
-    var injectedSecondaryClick: ListSecondaryClick<ID>?
 
     public init(items: [ListItem<ID>],
                 selection: Binding<Set<ID>> = .constant([]),
@@ -231,10 +228,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// A copy that reports a SECONDARY click (right mouse-down) on an enabled row
     /// or section header: `action(id, screenPoint)`, where `screenPoint` is the
     /// click in AppKit global screen coordinates — where a host opens its context
-    /// menu. The target is the row the pointer is over (the one `onHover` last
-    /// reported), so a right-click on empty list space, a separator or a disabled
-    /// row reports nothing. Observe-only: the event still reaches everything else.
-    /// Standalone lists only — a `hosted` list's AppKit host owns the mouse. The
+    /// menu. The target is the row that the click lands on, by the hit-test of a
+    /// left click, so a right-click on empty list space, a separator or a disabled
+    /// row reports nothing. It needs no hover: the pointer may have come to rest
+    /// there while the cursor was hidden. A host's event monitors still see the
+    /// click. Standalone lists only — a `hosted` list's AppKit host owns the mouse. The
     /// kit changes no state on its own; a host that wants the row highlighted sets
     /// `highlight` itself. (A copy-method rather than an init label: the API
     /// differ reads a changed label set as a removal.)
@@ -247,11 +245,6 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @State private var selectionAnchor: ID?          // sticky anchor for shift-range
     @State private var hoveredID: ID?                // pointer veil + highlightFollowsHover
     @State private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
-    @State private var secondaryClickState = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
-    /// The seam's helper: the view's own `@State` instance, or the one a test
-    /// injected (an uninstalled view's `@State` hands out a FRESH instance on
-    /// every read, so a test could never see the hover it fed).
-    private var secondaryClick: ListSecondaryClick<ID> { injectedSecondaryClick ?? secondaryClickState }
     @State private var scrollPos = ScrollPosition(edge: .top)   // frozen-preview + keyboard scroll
     @State private var openedOnHighlight = false     // the first scroll to the highlight is done
     @FocusState private var focused: Bool            // standalone keyboard focus (.onKeyPress)
@@ -377,7 +370,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             .modifier(RowPointer(kind: pointerAffordance(for: item)))
             .modifier(StandaloneRowInteraction(active: !style.hosted,
                                                onTap: { handleTap(item) },
-                                               onHover: { handleHover(item, $0) }))
+                                               onHover: { handleHover(item, $0) },
+                                               onSecondaryPress: secondaryPress(on: item)))
             .modifier(OptionalDrag(active: style.draggable && isDragSource(item), gesture: dragGesture(item)))
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
@@ -435,23 +429,13 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return mods
     }
 
-    /// The row a right-click would report right now (the hovered enabled row or
-    /// header), and whether the seam's monitor is installed — `package` so the
-    /// seam is testable without synthesizing a mouse event. A test injects the
-    /// helper with `secondaryClickProbe(_:)` first: outside a view hierarchy the
-    /// `@State` one does not persist between reads.
-    func secondaryClickProbe(_ probe: ListSecondaryClick<ID>) -> Self {
-        var copy = self
-        copy.injectedSecondaryClick = probe
-        return copy
-    }
-    package var secondaryClickTarget: ID? { secondaryClick.hovered }
-    package var secondaryClickInstalled: Bool { secondaryClick.isInstalled }
-    /// Drive the seam as the monitor does for a right mouse-down at `screenPoint`.
-    @discardableResult
-    package func performSecondaryClick(at screenPoint: CGPoint) -> Bool {
-        secondaryClick.bind(secondaryClickAction)
-        return secondaryClick.fire(at: screenPoint)
+    /// What a right mouse-down on `item` does: the host's action with the row's
+    /// id, or nil where a right-click reports nothing — no seam, a disabled row,
+    /// a separator. The same rows as the hover report.
+    private func secondaryPress(on item: ListItem<ID>) -> ((CGPoint) -> Void)? {
+        guard let action = secondaryClickAction, !item.isDisabled else { return nil }
+        if case .separator = item.kind { return nil }
+        return { action(item.id, $0) }
     }
 
     /// Three independent hover consequences, derived separately: the `onHover`
@@ -471,12 +455,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         if hovering {
             if isRow { hoveredID = item.id }
             reportedHoverID = item.id
-            secondaryClick.hovered = item.id                 // the right-click target is what hover reports
             onHover(item.id)
             if style.highlightFollowsHover, isRow { highlight = item.id }    // menu: hover drives the cursor
         } else {
             if hoveredID == item.id { hoveredID = nil }
-            if secondaryClick.hovered == item.id { secondaryClick.hovered = nil }
             if reportedHoverID == item.id {
                 reportedHoverID = nil
                 onHover(nil)
@@ -486,8 +468,6 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     public var body: some View {
-        // Re-bind every render so the monitor always calls the CURRENT closure.
-        let _ = secondaryClick.bind(secondaryClickAction)
         let _ = dragInputs.latest = .init(items: items, collapsed: $collapsed, style: style,
                                           liftValidate: liftValidate, chunkProvider: chunkProvider,
                                           dropValidate: dropValidate, onDrop: onDrop)
@@ -605,9 +585,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             // lift that is still here has no gesture left to end it.
             if held == nil, pointerDragActive { cancelDrag() }
         }
-        .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen
         .onAppear {
-            secondaryClick.bind(secondaryClickAction)
             // Freeze a deterministic scroll offset for a static prism capture.
             if let p = preview, p.scrollX != nil || p.scrollY != nil {
                 scrollPos.scrollTo(point: CGPoint(x: p.scrollX ?? 0, y: p.scrollY ?? 0))

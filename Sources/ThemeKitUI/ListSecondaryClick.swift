@@ -3,60 +3,58 @@
 //
 // SwiftUI has no secondary-click gesture on macOS: `onTapGesture` and
 // `SpatialTapGesture` take the primary button only, and `.contextMenu` opens a
-// NATIVE `NSMenu`, not a themed one. So the list watches right mouse-downs with a
-// local `NSEvent` monitor (the same plumbing `ThemedMenu` / `ThemedComboBox` use
-// for their outside-click) and resolves the TARGET from the rows' own hover: the
-// row or section header the pointer is over is exactly the one the standalone
-// rows already report through `onHover`. No geometry, no `NSView` — the list
-// cannot see its window, and does not need to.
+// NATIVE `NSMenu`, not a themed one. So each row carries an AppKit gesture
+// recognizer for the right mouse-down, attached through SwiftUI's own bridge
+// (`NSGestureRecognizerRepresentable`). SwiftUI hit-tests it as it does the
+// row's tap, so the target is the row that the click lands on.
 //
-// Observe-only: the event is never swallowed, so a host's own monitors (a shell's
-// outside-click dismiss, say) still see it. Installed only while a host has
-// attached an action AND the list is on screen. A `hosted` list (combo / menu)
-// takes no SwiftUI hover — its host owns the mouse — so the seam is inert there.
+// The target must not come from the rows' hover, as it once did. macOS 27 ends
+// every hover in a hosting view when typing hides the cursor, and starts none
+// until the cursor shows again: a right-click after a typed filter found no
+// hovered row and reported nothing. macOS 26 keeps the hover while the cursor
+// is hidden. Measured on 27.3 and 26.5, 2026-12-28 (projects t-v2by).
+//
+// A host's own monitors (a shell's outside-click dismiss, say) still see the
+// event: local monitors run before any recognizer. A `hosted` list (combo /
+// menu) carries no recognizer — its host owns the mouse.
 
 import AppKit
+import SwiftUI
 
-@MainActor
-final class ListSecondaryClick<ID: Hashable & Sendable> {
-    /// The enabled row or section header under the pointer, fed by the same hover
-    /// edges `ThemedListView.handleHover` reports (nil once the pointer leaves it).
-    var hovered: ID?
+/// Recognizes a right mouse-down, and nothing else: the left button stays with
+/// the row's tap and drag.
+final class SecondaryPressRecognizer: NSGestureRecognizer {
+    /// Where the last press landed, in AppKit global screen coordinates.
+    private(set) var screenPoint = CGPoint.zero
 
-    private var action: ((ID, CGPoint) -> Void)?
-    // `nonisolated(unsafe)`: read in the nonisolated `deinit` to remove the
-    // monitor (the ThemedMenu pattern); dead in the owner by then.
-    nonisolated(unsafe) private var monitor: Any?
+    override func rightMouseDown(with event: NSEvent) {
+        screenPoint = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
+            ?? NSEvent.mouseLocation
+        state = .recognized
+    }
+}
 
-    /// A monitor is installed — true exactly while an action is bound.
-    var isInstalled: Bool { monitor != nil }
+/// A right mouse-down on the view it is attached to: `action(screenPoint)`.
+///
+/// `action` nil turns the recognizer off, and the gesture stays attached. A row
+/// has one modifier chain with and without the seam, so a host that attaches
+/// the seam later does not make SwiftUI rebuild its rows (the reason
+/// `RowPointer` gives for its own branch-free body).
+struct SecondaryPress: NSGestureRecognizerRepresentable {
+    let action: ((CGPoint) -> Void)?
 
-    /// Bind the host's action (nil unbinds). Installs the monitor on the first
-    /// action and removes it on nil, so a list without the seam pays nothing.
-    func bind(_ action: ((ID, CGPoint) -> Void)?) {
-        self.action = action
-        if action != nil, monitor == nil {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] ev in
-                let screen = ev.window.map { $0.convertPoint(toScreen: ev.locationInWindow) }
-                    ?? NSEvent.mouseLocation
-                self?.fire(at: screen)
-                return ev                                   // observe only — never swallow
-            }
-        } else if action == nil, let m = monitor {
-            NSEvent.removeMonitor(m)
-            monitor = nil
-        }
+    func makeNSGestureRecognizer(context: Context) -> SecondaryPressRecognizer {
+        let recognizer = SecondaryPressRecognizer()
+        recognizer.isEnabled = action != nil
+        return recognizer
     }
 
-    /// Report a secondary click at `screenPoint` (AppKit global coordinates) on
-    /// the hovered row. Returns whether a row was under the pointer and an action
-    /// was bound — a click on empty list space, or with no seam, reports nothing.
-    @discardableResult
-    func fire(at screenPoint: CGPoint) -> Bool {
-        guard let id = hovered, let action else { return false }
-        action(id, screenPoint)
-        return true
+    func updateNSGestureRecognizer(_ recognizer: SecondaryPressRecognizer, context: Context) {
+        recognizer.isEnabled = action != nil
     }
 
-    deinit { removeMonitorSafely(monitor) }
+    func handleNSGestureRecognizerAction(_ recognizer: SecondaryPressRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        action?(recognizer.screenPoint)
+    }
 }
