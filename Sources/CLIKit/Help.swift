@@ -40,6 +40,10 @@ public extension CLIKit {
     ///
     ///     FLAGS
     ///       --<modifier> VALUE           <summary>
+    ///
+    /// What the table does not declare gets no line and no heading: with no
+    /// command, or with an action that takes no flag, USAGE lists bare `<tool>`,
+    /// `--help` and `--version`, and EXIT CODES follows.
     static func help(_ grammar: Grammar, domain: String? = nil) -> String {
         var blocks: [[Row]] = []
         if let name = domain {
@@ -52,17 +56,16 @@ public extension CLIKit {
         } else {
             let t = grammar.tool
             blocks.append([.text("\(t) — \(grammar.summary)")])
-            let hasDomains = grammar.unnamedDomain == nil
-            let commands: [Row] = hasDomains ? [
-                .pair("  \(t)", grammar.bare),
+            let flags = grammar.modifiers.isEmpty ? "" : " [--<flag> …]"
+            let commands: [Row] = grammar.domains.isEmpty ? [] : [
                 .pair("  \(t) <domain> --<verb> [--<modifier> …]", "a domain takes one verb"),
                 .pair("  \(t) <domain> --help, -h", "help for one domain"),
-            ] : [.pair("  \(t) [--<flag> …]", grammar.bare)]
-            blocks.append([.text("USAGE")] + commands + [
+            ]
+            blocks.append([.text("USAGE"), .pair("  \(t)" + flags, grammar.bare)] + commands + [
                 .pair("  \(t) --help, -h", "this help"),
                 .pair("  \(t) --version, -V", "print the version"),
             ])
-            if !hasDomains {
+            if !grammar.modifiers.isEmpty {
                 blocks.append([.text("FLAGS")] + grammar.modifiers.map {
                     .pair("  " + cell($0.flag, $0.arity), $0.summary)
                 })

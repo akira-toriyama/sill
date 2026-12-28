@@ -46,8 +46,9 @@ public extension CLIKit {
     /// Why argv is not a command. Every case is exit 2. `domain` is empty, not
     /// nil, in every error of a grammar without domains.
     enum UsageError: Error, Sendable, Equatable {
-        /// A token that is not flag-shaped where a flag belongs, or anything
-        /// after a top-level `--help` / `--version` (`domain` is nil there).
+        /// A token that is not flag-shaped where a flag belongs. `domain` is nil
+        /// for anything after a top-level `--help` / `--version`, and for a word
+        /// given to a grammar with no command.
         case unexpectedArgument(String, domain: String?)
         /// A flag typed before any domain that at least one domain knows
         /// (`chord --reload`).
@@ -88,6 +89,7 @@ public extension CLIKit {
             let known = topLevelFlags + grammar.domains.flatMap(\.flags)
             return .failure(.unknownFlag(head, domain: nil, suggestion: nearestFlag(head, in: known)))
         }
+        if grammar.domains.isEmpty { return .failure(.unexpectedArgument(head, domain: nil)) }
         guard let domain = grammar.domain(named: head) else {
             return .failure(.unknownDomain(head, suggestion: nearestWord(head, in: grammar.domains.map(\.name))))
         }
@@ -163,7 +165,8 @@ extension CLIKit.UsageError {
         let seeTool = "See `\(tool) --help`."
         func see(_ domain: String) -> String { domain.isEmpty ? seeTool : "See `\(tool) \(domain) --help`." }
         func hint(_ s: String?) -> String { s.map { " (did you mean '\($0)'?)" } ?? "" }
-        let domainList = "Domains: " + g.domains.map(\.name).joined(separator: " ") + "."
+        /// Empty, or ending in a space: a grammar with no command has none to list.
+        let domainList = g.domains.isEmpty ? "" : "Domains: " + g.domains.map(\.name).joined(separator: " ") + ". "
         /// The commands `flag` could be typed as: with each domain that knows
         /// it, or with the tool alone when no domain does (`--version`).
         func commands(_ flag: String) -> String {
@@ -181,11 +184,11 @@ extension CLIKit.UsageError {
             return "'\(flag)' needs a domain before it: \(commands(flag)). \(seeTool)"
 
         case let .unknownDomain(word, suggestion):
-            return "unknown domain '\(word)'\(hint(suggestion)). \(domainList) \(seeTool)"
+            return "unknown domain '\(word)'\(hint(suggestion)). \(domainList)\(seeTool)"
 
         case let .unknownFlag(flag, nil, suggestion):
             let hint = suggestion.map { " (did you mean \(commands($0))?)" } ?? ""
-            return "unknown flag '\(flag)'\(hint). \(domainList) \(seeTool)"
+            return "unknown flag '\(flag)'\(hint). \(domainList)\(seeTool)"
         case let .unknownFlag(flag, domain?, suggestion):
             let place = domain.isEmpty ? "" : " for `\(tool) \(domain)`"
             return "unknown flag '\(flag)'\(place)\(hint(suggestion)). \(see(domain))"

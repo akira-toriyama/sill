@@ -29,7 +29,6 @@ final class GrammarTests: XCTestCase {
     func testNames() {
         XCTAssertEqual(problems(tool: "two words", [domain(verbs: [verb()])]),
                        ["tool name 'two words' must be one word"])
-        XCTAssertEqual(problems([]), ["no domains"])
         XCTAssertEqual(problems([domain("--d", verbs: [verb()])]),
                        ["domain name '--d' must be one word that does not start with '-'"])
         XCTAssertEqual(problems([domain(verbs: [verb()]), domain(verbs: [verb()])]),
@@ -84,7 +83,6 @@ final class GrammarTests: XCTestCase {
         let m = Fixture.modifier("--m", "m")
         XCTAssertEqual(problems(Fixture.glance.modifiers), [])
         XCTAssertEqual(problems(tool: "two words", [m]), ["tool name 'two words' must be one word"])
-        XCTAssertEqual(problems([]), ["no modifiers"])
         XCTAssertEqual(problems([m, m]), ["'--m' declared twice"])
         XCTAssertEqual(problems([Fixture.modifier("-m", "m")]), ["'-m' must be a long flag: '--' then a word"])
         XCTAssertEqual(problems([Fixture.modifier("--help", "h"), Fixture.modifier("--version", "v")]),
@@ -95,6 +93,16 @@ final class GrammarTests: XCTestCase {
         XCTAssertEqual(problems([Fixture.modifier("--m", .flag, "m", standalone: true)]), [refused])
         XCTAssertEqual(problems([CLIKit.Modifier("--m", "m", needsDaemon: true)]), [refused])
         XCTAssertEqual(problems([m], exitCodes: [256: "x"]), ["exit code 256 is outside 0...255"])
+    }
+
+    /// `[]` declares that there is no command, or no flag. The rest of the
+    /// table is still checked.
+    func testAGrammarMayDeclareNoCommandAndNoFlag() {
+        XCTAssertEqual(CLIKit.Grammar.problems(tool: "t", domains: [], exitCodes: [:]), [])
+        XCTAssertEqual(CLIKit.Grammar.problems(tool: "t", modifiers: [], exitCodes: [:]), [])
+        let broken = ["tool name '' must be one word", "exit code 256 is outside 0...255"]
+        XCTAssertEqual(CLIKit.Grammar.problems(tool: "", domains: [], exitCodes: [256: "x"]), broken)
+        XCTAssertEqual(CLIKit.Grammar.problems(tool: "", modifiers: [], exitCodes: [256: "x"]), broken)
     }
 
     func testAritiesNameTheirValues() {

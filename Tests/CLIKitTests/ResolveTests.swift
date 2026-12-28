@@ -302,6 +302,28 @@ final class ResolveTests: XCTestCase {
         check(g, ["-v"], .failure(.unknownFlag("-v", domain: "", suggestion: nil)))
     }
 
+    func testWithoutDomainsTheActionMayTakeNoFlag() {
+        let g = Fixture.flagless
+        check(g, [], run("", "", [:]))
+        check(g, ["--help"], .success(.help(domain: nil)))
+        check(g, ["--version"], .success(.version))
+        check(g, ["--foo"], .failure(.unknownFlag("--foo", domain: "", suggestion: nil)))
+        check(g, ["foo"], .failure(.unexpectedArgument("foo", domain: "")))
+    }
+
+    // MARK: No command (rule 10)
+
+    func testNoCommandLeavesTheTopLevel() {
+        let g = Fixture.noCommand
+        check(g, [], .success(.bare))
+        for flag in ["--help", "-h"] { check(g, [flag], .success(.help(domain: nil))) }
+        for flag in ["--version", "-V"] { check(g, [flag], .success(.version)) }
+        check(g, ["--help", "x"], .failure(.unexpectedArgument("x", domain: nil)))
+        check(g, ["--foo"], .failure(.unknownFlag("--foo", domain: nil, suggestion: nil)))
+        check(g, ["--versoin"], .failure(.unknownFlag("--versoin", domain: nil, suggestion: "--version")))
+        for word in ["config", "-", ""] { check(g, [word], .failure(.unexpectedArgument(word, domain: nil))) }
+    }
+
     // MARK: The app tables, exhaustively
 
     /// Every verb of every app resolves, with values for its arity and its
