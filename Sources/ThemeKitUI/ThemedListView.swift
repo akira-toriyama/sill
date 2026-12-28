@@ -816,9 +816,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     /// The ONE drag gesture, on the stack of rows and not on each row. `LazyVStack` lets
-    /// go of a row that has left the viewport, and macOS 27 ends the gesture of a row
-    /// that is gone, with no `onEnded`: a lift that scrolled its own row away stopped
-    /// there, and dropped nothing (`ThemedListLongDragTests`). The stack stays.
+    /// go of a row that has left the viewport, and SwiftUI ends the gesture of a row that
+    /// is gone, with no `onEnded` (macOS 27.3 and 26.7.3): a lift that scrolled its own
+    /// row away stopped there, and dropped nothing (`ThemedListLongDragTests`). The
+    /// stack stays.
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedListContentSpace))
             .updating($dragRuns) { _, runs, _ in runs = true }

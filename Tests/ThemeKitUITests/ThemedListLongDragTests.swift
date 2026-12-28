@@ -1,11 +1,11 @@
 // A lift in a list that is longer than its viewport (projects t-jjss).
 //
 // The list scrolls under a held row, and `LazyVStack` lets go of a row that has
-// left the viewport. While each row carried its own `DragGesture`, macOS 27 ended
-// the drag with the row: on the host at once for a row of a section, and in wand's
-// tome (no sections, a real panel) once the row was a panel away. The drag ended
-// without a release, so nothing was dropped. One gesture on the list has no row to
-// lose.
+// left the viewport. While each row carried its own `DragGesture`, the drag ended
+// with the row, without a release, so nothing was dropped. For a row of a section in
+// an offscreen window, that was about 4 rows on with macOS 27.3 and about 20 rows on
+// with 26.7.3. In wand's tome and facet's tree on 27.3, it was once the row was a
+// panel or more away. One gesture on the list has no row to lose.
 //
 // Also here, because they showed in the same drags: where the card of a keyboard
 // lift stands, and what the hover does while a row is held.
