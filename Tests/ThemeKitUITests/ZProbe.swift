@@ -29,10 +29,13 @@ enum Probe {
         let w = OffscreenWindow(list, width: 300, height: 200)
         if pause { w.settle(); w.settle(); w.settle() }
         let before = w.picture
-        w.press(CGPoint(x: x, y: 13)); w.drag(to: CGPoint(x: x, y: 60)); w.drag(to: CGPoint(x: x + 10, y: 75)); w.settle()
-        let mid = w.picture
+        DragTrace.log = []
+        var shown = ""
+        w.press(CGPoint(x: x, y: 13))
+        for p in [CGPoint(x: x, y: 60), CGPoint(x: x + 10, y: 75)] { w.drag(to: p); shown += before.px != w.picture.px ? "L" : "-"; DragTrace.log.append("|") }
+        w.settle(); shown += before.px != w.picture.px ? "L" : "-"; DragTrace.log.append("settled")
         w.release(CGPoint(x: x + 10, y: 75)); w.settle()
-        print("ZP B \(name): lifted=\(before.px != mid.px) aimed=\(seen) drops=\(drops)")
+        print("ZP B \(name): \(shown) aimed=\(seen) drops=\(drops) \(DragTrace.log.joined(separator: " "))")
         w.close()
     }
     final class Model: ObservableObject { @Published var highlight: String? }
@@ -72,13 +75,56 @@ enum Probe {
 /// First in the bundle: a fresh process.
 @MainActor final class AAProbeTests: XCTestCase {
     func testB() {
-        for i in 0 ..< 3 { Probe.trial("cold \(i)") }
-        Probe.trial("no highlight", highlight: nil); Probe.trial("x 220", x: 220); Probe.trial("refused", refuse: true)
-        Probe.trial("no focus") { $0.takesKeyboardFocus = false }
-        Probe.trial("plain look") { $0 = { var s = ThemedListStyle(); s.density = .compact; s.draggable = true; return s }() }
-        for i in 0 ..< 3 { Probe.trial("warm \(i)") }
-        for i in 0 ..< 3 { Probe.scrolledAway(click: false); Probe.trial("after a row that scrolled away \(i)"); Probe.trial("  and the next \(i)") }
-        for i in 0 ..< 3 { Probe.scrolledAway(click: true); Probe.trial("after that and a click \(i)") }
+        Probe.trial("look"); Probe.trial("look again"); Probe.trial("look refused", refuse: true)
+        Probe.trial("- liftedRowOpacity") { $0.liftedRowOpacity = nil }
+        Probe.trial("- staysInPointedRow") { $0.insertionLineStaysInPointedRow = false }
+        Probe.trial("- insertionLineInset") { $0.insertionLineInset = nil }
+        Probe.trial("- ghostInset") { $0.dragGhostInset = 12 }
+        Probe.trial("- ghostScale") { $0.dragGhostScale = 1 }
+        Probe.trial("- ghostOpacity") { $0.dragGhostOpacity = 1 }
+        Probe.trial("- holds") { $0.holdsDragGhostWhereGrabbed = false }
+        Probe.trial("- highlightsDragGhost") { $0.highlightsDragGhost = false }
+        Probe.trial("- solidAccent") { $0.selectionInk = .wash }
+        Probe.trial("- rounded") { $0.roundedSelection = false }
+        Probe.trial("- reorderBetween") { $0.dragMode = .both }
+        Probe.trial("- focus") { $0.takesKeyboardFocus = false }
+        Probe.trial("- focus, no highlight", highlight: nil) { $0.takesKeyboardFocus = false }
+        func plain(_ f: (inout ThemedListStyle) -> Void = { _ in }) -> (inout ThemedListStyle) -> Void {
+            var s = ThemedListStyle(); s.density = .compact; s.draggable = true; s.showsScrollIndicators = false; f(&s)
+            return { $0 = s }
+        }
+        Probe.trial("plain", plain())
+        Probe.trial("plain + reorderBetween", plain { $0.dragMode = .reorderBetween })
+        Probe.trial("plain + reorderBetween + inset", plain { $0.dragMode = .reorderBetween; $0.insertionLineInset = 7 })
+        Probe.trial("plain + reorderBetween + stays", plain { $0.dragMode = .reorderBetween; $0.insertionLineStaysInPointedRow = true })
+        Probe.trial("plain + reorderBetween + lifted", plain { $0.dragMode = .reorderBetween; $0.liftedRowOpacity = 0.5 })
+        Probe.trial("plain + lifted", plain { $0.liftedRowOpacity = 0.5 })
+        Probe.trial("plain + ghostOpacity", plain { $0.dragGhostOpacity = 0.9 })
+        Probe.trial("plain + ghostScale", plain { $0.dragGhostScale = 0.5 })
+        Probe.trial("plain + holds", plain { $0.holdsDragGhostWhereGrabbed = true })
+        func today(_ s: inout ThemedListStyle) {
+            s.insertionLineStaysInPointedRow = false; s.liftedRowOpacity = nil; s.dragGhostInset = 12; s.dragGhostScale = 1
+            s.dragGhostOpacity = 1; s.holdsDragGhostWhereGrabbed = false; s.showsReorderGrip = false; s.selectionMode = .none; s.takesKeyboardFocus = false
+        }
+        Probe.trial("wand today", today); Probe.trial("wand today, again", today)
+        DragTrace.veil = 1; Probe.trial("look, static group"); Probe.trial("look, static group again")
+        DragTrace.noScroll = true; Probe.trial("look, static group, no scroll"); DragTrace.veil = 0; Probe.trial("look, no scroll")
+        DragTrace.noScroll = false; Probe.trial("look at the end")
+    }
+    func testAHosted() {
+        func ghost(_ tilts: Bool, _ o: CGFloat, _ d: Density) -> AnyView {
+            AnyView(ThemedListView(items: [ListItem<String>(id: "a", primary: "Title")],
+                                   style: Probe.style { $0.density = d; $0.tiltsDragGhost = tilts; $0.dragGhostInset = 12; $0.dragGhostScale = 1; $0.dragGhostOpacity = o },
+                                   palette: Probe.theme, preview: ListPreview(dragSource: "a")))
+        }
+        for tilts in [false, true] {
+            for o in [1, 0.6] as [CGFloat] {
+                let hosted = rasterizeHosted(ghost(tilts, o, .compact), width: 300, height: 200)
+                let w = OffscreenWindow(ghost(tilts, o, .compact), width: 300, height: 200); let windowed = w.picture; w.close()
+                func c(_ r: Raster) -> String { let k = CGFloat(r.w) / 300, p = r.at(Int(255 * k), Int(35 * k)); return String(format: "%.2f/%.2f/%.2f", p.r, p.g, p.b) }
+                print("ZP H tilts=\(tilts) opacity=\(o): no window", c(hosted), "window", c(windowed))
+            }
+        }
     }
     func testA() {
         print("ZP", ProcessInfo.processInfo.operatingSystemVersionString, NSScreen.screens.map { "\($0.backingScaleFactor)x \($0.colorSpace?.localizedName ?? "")" })
@@ -107,8 +153,4 @@ enum Probe {
                                                                palette: Probe.theme, preview: ListPreview(highlight: "a", dragSource: "a"))), CGSize(width: 300, height: 200), [(0.95, 5 / 200)])
         }
     }
-}
-/// Straight after `ThemedListDragLivenessTests`.
-@MainActor final class ThemedListDragNextProbeTests: XCTestCase {
-    func testB() { for i in 0 ..< 3 { Probe.trial("after the liveness suite \(i)") } }
 }

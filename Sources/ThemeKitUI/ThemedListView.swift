@@ -594,7 +594,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             scrollPos.scrollTo(id: h)
         }
         .onChange(of: dropTargetAnchor) { _, anchor in
-            guard let anchor, !previewPinsScroll else { return }
+            guard let anchor, !previewPinsScroll, !(DragTrace.noScroll && pointerDragActive) else { return }
             scrollPos.scrollTo(id: anchor)
         }
         .coordinateSpace(.named(themedListViewportSpace))          // hosted hit-test (M3)
@@ -624,6 +624,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         }
         .onChange(of: items.map(\.id)) { reconcileDrag() }
         .onChange(of: heldRow) { _, held in
+            DragTrace.log.append(held == nil ? "HELD-NIL" : "held")
             // A release has committed by now (`onEnded` runs first), so a pointer
             // lift that is still here has no gesture left to end it.
             if held == nil, pointerDragActive { cancelDrag() }
@@ -773,8 +774,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     private func dragGesture(_ item: ListItem<ID>) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedListContentSpace))
             .updating($heldRow) { _, held, _ in held = item.id }
-            .onChanged { current.pointerDragMoved(item.id, to: $0.location) }
-            .onEnded { _ in current.pointerDragEnded(item.id) }
+            .onChanged { DragTrace.log.append("m"); current.pointerDragMoved(item.id, to: $0.location) }
+            .onEnded { _ in DragTrace.log.append("END"); current.pointerDragEnded(item.id) }
     }
 
     private func pointerDragMoved(_ id: ID, to location: CGPoint) {
@@ -1209,3 +1210,6 @@ package func ghostClampedX(_ x: CGFloat, ghostWidth: CGFloat,
     let half = ghostWidth / 2
     return min(max(x, half), max(half, contentWidth - half))
 }
+
+/// Probe only.
+@MainActor enum DragTrace { static var log: [String] = []; static var noScroll = false; static var veil = 0 }

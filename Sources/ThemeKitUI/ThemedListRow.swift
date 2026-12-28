@@ -150,7 +150,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             .background(rowBackground)
             .overlay(alignment: .bottom) { bottomRule }
             .overlay(outlineRing)
-            .modifier(RowVeil(isDimmed: dimmed || item.isDimmed, lifted: dimmed ? style.liftedRowOpacity : nil))
+            .modifier(RowVeil(isDimmed: dimmed || item.isDimmed, lifted: dimmed ? style.liftedRowOpacity : nil, groups: style.liftedRowOpacity != nil))
             .overlay { dropOverlay }       // drop affordance at full opacity, above the dim
             .modifier(RowAX(vends: style.vendsRowAXElements && item.asRow.isSelectable,
                             flattens: style.flattensRowAXChildren,
@@ -712,10 +712,13 @@ extension View {
 private struct RowVeil: ViewModifier {
     let isDimmed: Bool
     let lifted: CGFloat?
+    var groups = false
     func body(content: Content) -> some View {
         // Only while the row is lifted: the group stops `usesVibrantInks`. The drag
         // gesture is outside this branch (`RowPointer` says why that matters).
-        if let lifted {
+        if DragTrace.veil == 1, groups {
+            content.compositingGroup().opacity(lifted ?? (isDimmed ? 0.4 : 1))
+        } else if let lifted {
             content.compositingGroup().opacity(lifted)
         } else {
             content.opacity(isDimmed ? 0.4 : 1)
