@@ -515,10 +515,16 @@ text, `setText` refuses and `focus(selectingAll:)` keeps the selection.
 mouse-down on the row or section header under the pointer, reported as its id
 plus the click's screen point (where a host opens its themed context menu).
 Not a floor: SwiftUI has no secondary-click gesture and `.contextMenu` opens a
-native `NSMenu`, so the list resolves the target from its rows' own hover and
-watches right mouse-downs with a local `NSEvent` monitor — no `NSView`, nothing
-the floor gate counts. Observe-only, standalone lists only (a hosted list's
-AppKit host owns the mouse). `Sources/ThemeKitUI/ListSecondaryClick.swift`.
+native `NSMenu`, so the list learns of the click from AppKit in two ways, and
+reports one press once. A local `NSEvent` monitor takes the target from the
+rows' own hover; macOS 27 gives the rows no hover while typing has hidden the
+cursor. An `NSGestureRecognizer` on each row, attached through SwiftUI's
+`NSGestureRecognizerRepresentable`, takes the row that the click lands on;
+macOS 26 sends it no right mouse-down in a window that is not key. Neither is
+an `NSView`, and the floor gate counts neither (`ThemedListSecondaryPressTests`,
+and the measurements in the header of the source file). Observe-only,
+standalone lists only (a hosted list's AppKit host owns the mouse).
+`Sources/ThemeKitUI/ListSecondaryClick.swift`.
 
 **debt** — an AppKit construct in the tree that is NOT justified by a floor, i.e.
 awaiting SwiftUI conversion. At booking (2026-07-28) the count was **16
