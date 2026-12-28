@@ -960,13 +960,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return CGPoint(x: location.x, y: location.y - top + above)
     }
 
-    /// Live lift follows the pointer. A frozen `preview` has no pointer, so the card
-    /// parks just below the row it lifted — the pose a real lift settles into.
+    /// A pointer lift follows the pointer. A keyboard lift and a frozen `preview` have
+    /// none, so the card parks just below the row it lifted — the pose a real lift
+    /// settles into.
     private func ghostCentre(in size: CGSize) -> CGPoint? {
         // x is clamped at the placement site (`dragGhostLayer`), where the card's
         // width is known — the raw pointer x returned here may sit anywhere.
-        if let ds = dragState { return ds.location }
-        guard preview != nil, let src = ghostAnchor, let top = metricRowTop(src),
+        if let ds = dragState, !ds.isKeyboard { return ds.location }
+        guard preview != nil || keyboardDragging, let src = ghostAnchor, let top = metricRowTop(src),
               let first = ghostItems.first
         else { return nil }
         return CGPoint(x: size.width / 2,
