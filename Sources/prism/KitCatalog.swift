@@ -816,7 +816,7 @@ ThemedMenuTriggerView(palette: resolve(themeSpec), title: "Actions", items: item
                  "default cell (ThemedThumbnailCell): image (resizable, .fill aspect) or shimmer-loading placeholder (nil image) + optional bottom-scrim label",
                  "selection: uncontrolled / controlled, single-select / multi-select (Cmd-click toggle, plain click replaces)",
                  "drag affordance (.draggable grids): the resolved .onto target lights up (2pt primary ring + faint fill, the list's ring); the lifted source cell dims to 40%; the ghost re-renders the REAL cell at the pointer with a primary hairline + shadow; a pointer past the 32pt escape margin resolves nothing (release = abort). Insertion slots (.at) draw the 2pt primary insertion line with 6pt end caps at the slot edge",
-                 "carousel/hero rail is OUT OF SCOPE (facet #18 F2 decides its home); keyboard lift: Space lift → arrow aim → Return/Space commit → Esc cancel (t-mej6)",
+                 "carousel/hero rail is OUT OF SCOPE (facet's rail draws its own); keyboard lift: Space lift → arrow aim → Return/Space commit → Esc cancel (t-mej6)",
              ],
         family: .collection,
         defaultType: "ThemedThumbnailGridView",
@@ -1075,8 +1075,7 @@ func kitComponent(_ name: String) -> KitComponent {
 /// Per-app prism-tab metadata: a one-line blurb + what the app ACTUALLY consumes
 /// from sill + its notable themes (grounded in the app-repo survey 2026-06-21).
 /// Drives the caption under each per-app tab so the bench shows the CONSUMER
-/// reality (apps are theme + effect-painted bespoke chrome — they barely use the
-/// ThemeKit widgets, which exist for build-best-then-migrate).
+/// reality.
 struct AppChrome: Identifiable {
     let tab: KitFamily       // .facet/.wand/.perch/.halo/.glance
     let blurb: String        // what the app's surface is
@@ -1088,8 +1087,8 @@ struct AppChrome: Identifiable {
 let appChromes: [AppChrome] = [
     AppChrome(tab: .facet,
         blurb: "window/workspace manager — sidebar tree · grid · rail overlays",
-        uses: "Palette · PaletteKit · Effects · ThemedScroller · border/flash/pets",
-        themes: "14 themes (terminal · chomp · rainbow · …)"),
+        uses: "Palette · PaletteKit · Effects · ThemeKit's window shell and text field · ThemeKitUI's list, grid, menu, overlays, AnimatedBorderView and LinePetsView",
+        themes: "every theme of the catalog (terminal · chomp · rainbow · …)"),
     AppChrome(tab: .wand,
         blurb: "gesture daemon — fullscreen trail + non-activating launcher tome",
         uses: "Palette · Effects · CLIKit · ThemedMenu (tome cascade + .toolbar/.labeledToolbar bar) · line-pets (trail bespoke)",

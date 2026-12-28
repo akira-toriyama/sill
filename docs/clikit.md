@@ -339,7 +339,7 @@ Per app, from the survey (projects t-eyts):
 - **facet** — the `ArgCursor` parsers go; every flag fits `.flag` or `.takes`.
   The top-level verbs (`--view`, `--theme`, `--quit`, …) need a domain, and bare
   `facet query` needs a verb. `Tests/CLIKitTests/AppGrammars.swift` shows one
-  provisional placement; facet's adoption task chooses the spelling.
+  provisional placement; the one that facet chose is its `FacetApp+Grammar.swift`.
 
 `Tests/CLIKitTests/AppGrammars.swift` holds the five apps' command lines as
 grammars (a snapshot; its header has the dates), and

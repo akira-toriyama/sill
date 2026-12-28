@@ -88,9 +88,7 @@ public extension ThemedTransition {
 public extension ThemedTransition {
     /// Linear progress `0…1` of a transition that began at `start` (a
     /// wall-clock stamp, e.g. `CACurrentMediaTime()`) and runs for `duration`,
-    /// optionally after `delay`. Clamped to `0…1`. This is the single line
-    /// every app re-implements — perch/facet/wand each write
-    /// `min(elapsed / duration, 1)` in a dozen places. A non-positive
+    /// optionally after `delay`. Clamped to `0…1`. A non-positive
     /// `duration` snaps to `1` once `start + delay` is reached (a 0-second
     /// "transition" is just an instant set).
     static func progress(now: Double, start: Double,
@@ -118,9 +116,9 @@ public extension ThemedTransition {
     /// height, a width, a travel distance); returns SECONDS. `extent <= 0`
     /// returns `0`.
     ///
-    /// Use for an auto-sized expand/collapse (facet's grid reorder span, a
-    /// list section open, wand's panel grow) where a fixed token would feel
-    /// too fast for a tall surface and too slow for a short one. The literal
+    /// Use for an auto-sized expand/collapse (a list section open, wand's
+    /// panel grow) where a fixed token would feel too fast for a tall
+    /// surface and too slow for a short one. The literal
     /// constants are MUI's published formula
     /// (`(4 + 15·c^0.25 + c/5)·10` ms, `c = extent/36`).
     static func autoDuration(forExtent extent: Double) -> TimeInterval {

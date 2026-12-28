@@ -9,8 +9,8 @@
 // transition (border + label go `primary` while editing), helper / error
 // text, and IME-safe editing.
 //
-// The family hand-draws this today (facet's tree filter + tag-rename
-// fields); ThemeKit makes it ONE part. Themed by assignment — set
+// facet's three text fields are this one: the tree's search, the tag editor
+// and the section editor. Themed by assignment — set
 // `palette` and the field repaints. AppKit / @MainActor.
 
 import AppKit

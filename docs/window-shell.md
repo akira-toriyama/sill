@@ -63,12 +63,10 @@ Live check: prism, WindowShell bench, the three `overlay ·` triggers.
 
 ### Its properties
 
-The middle column is what sill sets and why. The right three columns are facet's
-hand-built overlays on 2026-12-15, the baseline its move to `OverlayShell` must
-keep: `FacetView/PreviewOverlay.swift` (the tree's hover preview),
-`FacetView/DndPredictionOverlay.swift` (the real-window drop preview) — both from the
-`clickThroughOverlay` factory in `FacetView/OverlayPanel.swift` — and the line-pets
-window in `FacetApp/PanelHost.swift` + `PetWindowView.swift`.
+The middle column is what sill sets and why. The right three columns are the
+overlays that facet built by hand until it moved to `OverlayShell`, as they were on
+2026-12-15: the tree's hover preview, the drop preview of a real window (the DnD
+veil), and the line-pets window.
 
 | property | sill overlay, and why | hover preview | DnD veil | line-pets |
 |---|---|---|---|---|
@@ -79,7 +77,7 @@ window in `FacetApp/PanelHost.swift` + `PetWindowView.swift`.
 | Spaces | every Space, `.stationary` in Mission Control, `.fullScreenAuxiliary`, `.ignoresCycle` (out of the ⌘-backtick window cycle, which it can never be the target of) — `overlayCollectionBehavior`, a knob | the first three, no `.ignoresCycle` | same | the tree panel's (`addChildWindow` adds `.ignoresCycle`) |
 | shadow | off by default, a knob. Traced from the content's alpha, so a rounded card casts a rounded shadow; `OverlayShell` re-traces it on every `show(at:)` and content change | on | off | off |
 | background | clear and non-opaque: the content decides every pixel | same | same | same |
-| hides while the app is inactive | no (`hidesOnDeactivate = false`). An `.accessory` app is never active, so the `NSPanel` default would keep the overlay off screen | no | no | **not set — the `NSPanel` default, yes** (see below) |
+| hides while the app is inactive | no (`hidesOnDeactivate = false`). An `.accessory` app is never active, so the `NSPanel` default would keep the overlay off screen | no | no | **not set — the `NSPanel` default, yes** |
 | ordering in | `orderFrontRegardless`: shows while the app is inactive, without activating it | `orderFront(nil)` | `orderFront(nil)` | with the tree panel, as its child |
 | placement | `show(at:)` with a rect in AppKit screen space (bottom-left origin); a child rides its parent through `ChildOverlayGlue` | `setFrame` to the rect beside the row | `setFrame` to the screen | `syncPetWindow()`, called wherever the panel frame changes |
 | content | SwiftUI in an `NSHostingView` with `sizingOptions = []` (the caller's frame is the frame; by default the host pins its window to the content's ideal size) and `safeAreaRegions = []` (content space is exactly the window's) | `NSImageView` | `NSView.draw` | `NSView.draw` (sill's `drawLinePets`) |
@@ -179,10 +177,6 @@ only way a borderless window gets the OS edge and corner resize (no `Chrome` cas
 does). The panel takes key only in keyboard navigation: the host switches
 `ShellPanel.keyMode` between `.never` and `.onDemand` at run time, and the
 `becomesKeyOnlyIfNeeded` the spec set stays.
-
-Not measured: whether facet's pets window, which leaves `hidesOnDeactivate` at the
-`NSPanel` default, disappears while facet is inactive after it has been active (facet
-switches itself to `.regular` and back). The sill overlay does not hide either way.
 
 ## Other overlays in the family (2026-12-15)
 

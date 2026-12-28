@@ -40,8 +40,7 @@ func paletteFoundations(spec: ThemeSpec, p: ResolvedPalette,
 }
 
 /// The per-app caption — what this app's surface is + what it ACTUALLY consumes
-/// from sill + its notable themes (the consumer reality; apps barely use the
-/// ThemeKit widgets the Kit tabs showcase). Grounded data, see `appChromes` in
+/// from sill + its notable themes. Grounded data, see `appChromes` in
 /// KitCatalog.swift. Extracted from `ThemeCard` unchanged.
 @MainActor
 func appCaption(_ tab: KitFamily, p: ResolvedPalette) -> AnyView {

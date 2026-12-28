@@ -27,9 +27,7 @@ helpers + the shared widget kit (`CLIKit`, `ConfigSchema`, `LogKit`,
 for the full design, decisions, and per-app migration plan.
 
 > Part of plan **atelier** — exists so "facet の theme 真似て" never has to
-> be said twice. Status: shipped into facet (#189) + perch (#108) on `0.1.0`;
-> `ThemeSpec v2` shipped on `0.2.0`. Phase V (Tailwind-style role names +
-> 12-theme catalog rebuild) on branch `feat/phase-v-catalog`.
+> be said twice.
 
 > **Family TOML lib**: sill's config-schema layer (`ConfigSchema`,
 > [docs/config-schema.md](docs/config-schema.md)) decodes

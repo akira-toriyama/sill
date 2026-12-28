@@ -230,8 +230,8 @@ accessors*.
 
 **ink tier** — a named alpha stop for tinting a base ink: `faint` 0.06, `subtle`
 0.16, `wash` 0.30, `strong` 0.55, applied by `ink(_:of:)` over one of three
-`InkRoot`s (foreground, muted, primary). Alpha-over ONLY — base+delta (perch) and
-blend-toward-white (facet) stay app-local.
+`InkRoot`s (foreground, muted, primary). Alpha-over ONLY — base+delta (perch)
+stays app-local.
 `Sources/PaletteKit/PaletteKit.swift`, *InkTier*.
 
 **surface tier** — a fill layered OVER `background`: `.raised` (a gentle card or
