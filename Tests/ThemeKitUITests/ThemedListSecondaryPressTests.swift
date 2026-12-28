@@ -273,6 +273,16 @@ final class ThemedListSecondaryPressTests: XCTestCase {
         XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
     }
 
+    /// The seam leaves a row's drag alone. This case sends no right-click, so
+    /// it also runs where the recognizer gets none (macOS 26).
+    func testADraggableRowWithTheSeamStillDrags() throws {
+        let bench = Bench(rows()); defer { bench.close() }
+        bench.model.draggable = true
+        bench.settle()
+        try bench.drag("a", onto: "b")
+        XCTAssertEqual(bench.model.drops, ["a→b"])
+    }
+
     /// A right-click changes no list state on its own (the highlight stays
     /// where it was, nothing activates) — the host decides what it means. The
     /// left button keeps its own meaning on the same row.
@@ -288,6 +298,40 @@ final class ThemedListSecondaryPressTests: XCTestCase {
         try bench.click("a")
         XCTAssertEqual(bench.model.activated, ["a"])
         XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
+    }
+
+    // MARK: the parts, without a window
+
+    /// The recognizer takes a right mouse-down and keeps what tells that press
+    /// from the next.
+    func testTheRecognizerKeepsThePressItTook() throws {
+        let recognizer = SecondaryPressRecognizer()
+        let event = try XCTUnwrap(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: NSPoint(x: 3, y: 4), modifierFlags: [], timestamp: 42,
+            windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        recognizer.rightMouseDown(with: event)
+        XCTAssertEqual(recognizer.press.timestamp, 42)
+    }
+
+    /// A row's press is reported, unless the monitor reported that press from
+    /// the hover.
+    func testARowsPressIsReportedUnlessTheMonitorReportedIt() throws {
+        let seam = ListSecondaryClick<String>()
+        var seen: [String] = []
+        seam.bind { id, _ in seen.append(id) }
+        defer { seam.bind(nil) }
+        seam.press("a", SecondaryPress.Press(screenPoint: .zero, timestamp: 1))
+        XCTAssertEqual(seen, ["a"])
+
+        seam.hovered = "h"
+        let event = try XCTUnwrap(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 2,
+            windowNumber: 0, context: nil, eventNumber: 2, clickCount: 1, pressure: 1))
+        NSApplication.shared.sendEvent(event)               // the monitor reports "h"
+        seam.press("a", SecondaryPress.Press(screenPoint: .zero, timestamp: 2))
+        XCTAssertEqual(seen, ["a", "h"])
+        seam.press("b", SecondaryPress.Press(screenPoint: .zero, timestamp: 3))
+        XCTAssertEqual(seen, ["a", "h", "b"])
     }
 
     // MARK: a row is hovered

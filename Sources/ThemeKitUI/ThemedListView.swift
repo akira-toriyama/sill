@@ -379,9 +379,12 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             .modifier(RowPointer(kind: pointerAffordance(for: item)))
             .modifier(StandaloneRowInteraction(active: !style.hosted,
                                                onTap: { handleTap(item) },
-                                               onHover: { handleHover(item, $0) },
-                                               onSecondaryPress: secondaryPress(on: item)))
+                                               onHover: { handleHover(item, $0) }))
             .modifier(OptionalDrag(active: style.draggable && isDragSource(item), gesture: dragGesture(item)))
+            // Outermost, so the row's tap and drag are asked first: placed inside
+            // the drag, the recognizer kept wand's rows from being dragged on
+            // macOS 26.5 (capsule's `wand` profile, 2026-12-28).
+            .gesture(SecondaryPress(action: secondaryPress(on: item)))
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
@@ -449,10 +452,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return copy
     }
     /// What the recognizer of `item`'s row does with a right mouse-down, or nil
-    /// where a right-click reports nothing: no seam, a disabled row, a separator.
-    /// The same rows as the hover report.
+    /// where a right-click reports nothing: no seam, a hosted list, a disabled row,
+    /// a separator. The same rows as the hover report.
     private func secondaryPress(on item: ListItem<ID>) -> ((SecondaryPress.Press) -> Void)? {
-        guard secondaryClickAction != nil, !item.isDisabled else { return nil }
+        guard secondaryClickAction != nil, !style.hosted, !item.isDisabled else { return nil }
         if case .separator = item.kind { return nil }
         let seam = secondaryClick
         return { seam.press(item.id, $0) }
