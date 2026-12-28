@@ -231,9 +231,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// A copy that reports a SECONDARY click (right mouse-down) on an enabled row
     /// or section header: `action(id, screenPoint)`, where `screenPoint` is the
     /// click in AppKit global screen coordinates — where a host opens its context
-    /// menu. The target is the row the pointer is over (the one `onHover` last
-    /// reported), so a right-click on empty list space, a separator or a disabled
-    /// row reports nothing. Observe-only: the event still reaches everything else.
+    /// menu. The target is the row the pointer is over: the one `onHover` last
+    /// reported, or, while the rows have no hover (macOS 27 gives none while typing
+    /// has hidden the cursor), the row that the click lands on. A right-click on
+    /// empty list space, a separator or a disabled row reports nothing.
+    /// Observe-only: the event still reaches everything else.
     /// Standalone lists only — a `hosted` list's AppKit host owns the mouse. The
     /// kit changes no state on its own; a host that wants the row highlighted sets
     /// `highlight` itself. (A copy-method rather than an init label: the API
@@ -379,6 +381,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                                                onTap: { handleTap(item) },
                                                onHover: { handleHover(item, $0) }))
             .modifier(OptionalDrag(active: style.draggable && isDragSource(item), gesture: dragGesture(item)))
+            // Outermost, so the row's tap and drag are asked first: placed inside
+            // the drag, the recognizer kept wand's rows from being dragged on
+            // macOS 26.5 (capsule's `wand` profile, 2026-12-28).
+            .gesture(SecondaryPress(action: secondaryPress(on: item)))
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
@@ -444,6 +450,15 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         var copy = self
         copy.injectedSecondaryClick = probe
         return copy
+    }
+    /// What the recognizer of `item`'s row does with a right mouse-down, or nil
+    /// where a right-click reports nothing: no seam, a hosted list, a disabled row,
+    /// a separator. The same rows as the hover report.
+    private func secondaryPress(on item: ListItem<ID>) -> ((SecondaryPress.Press) -> Void)? {
+        guard secondaryClickAction != nil, !style.hosted, !item.isDisabled else { return nil }
+        if case .separator = item.kind { return nil }
+        let seam = secondaryClick
+        return { seam.press(item.id, $0) }
     }
     package var secondaryClickTarget: ID? { secondaryClick.hovered }
     package var secondaryClickInstalled: Bool { secondaryClick.isInstalled }
