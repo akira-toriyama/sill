@@ -160,6 +160,14 @@ final class ListDragInputs<ID: Hashable & Sendable> {
     var held: (start: CGPoint, row: ID?)?
 }
 
+/// Tests only: the hover of a row of an installed `ThemedListView`
+/// (`ThemedListView.hoverProbe(_:)`).
+@MainActor
+final class ListHoverProbe<ID: Hashable & Sendable> {
+    /// Set by the list at each render.
+    var hover: ((ID, Bool) -> Void)?
+}
+
 /// Attach a drag gesture only when the cell is a live drag source (so non-draggable cells
 /// keep their plain tap/hover handling untouched). `ThemedGridView`'s; the list has one
 /// gesture for all its rows (`ThemedListView.dragGesture`).

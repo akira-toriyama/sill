@@ -7,11 +7,11 @@
 // without a release, so nothing was dropped. One gesture on the list has no row to
 // lose.
 //
-// Also here, because it showed in the same drags: where the card of a keyboard lift
-// stands.
+// Also here, because they showed in the same drags: where the card of a keyboard
+// lift stands, and what the hover does while a row is held.
 //
 // These cases drive the REAL gesture: mouse and key events are sent to an offscreen
-// window.
+// window. No pointer is over that window, so the hover edges are the test's own.
 //
 // (CI-only: XCTest needs a full Xcode.)
 import XCTest
@@ -43,6 +43,7 @@ final class ThemedListLongDragTests: XCTestCase {
         var drops: [DropTarget<Int>] = []
         var hovers: [Int?] = []
         var rects: [Int: CGRect] = [:]
+        let hover = ListHoverProbe<Int>()
         init(_ items: [ListItem<Int>]) { self.items = items }
     }
 
@@ -66,6 +67,7 @@ final class ThemedListLongDragTests: XCTestCase {
                 onDrop: { model.drops.append($1) },
                 onRowRects: { model.rects = $0 })
                 .dropTargetValidator { _, _ in !takesNoDrop }
+                .hoverProbe(model.hover)
         }
     }
 
@@ -230,5 +232,57 @@ final class ThemedListLongDragTests: XCTestCase {
         let card = try XCTUnwrap(accent(in: window.picture), "no card in the viewport")
         XCTAssertEqual(card.lowerBound, lifted.minY + 22, accuracy: 1)
         XCTAssertEqual(card.upperBound, lifted.maxY + 22, accuracy: 1)
+    }
+
+    // MARK: - Hover while a row is held
+
+    /// In wand on macOS 27.3, the rows that the pointer of a drag passed, and those that
+    /// a scroll brought under it, lit up as hovered. The edges here are the test's own
+    /// (`hoverProbe`), so this holds what the list does with them, not that they come.
+    func testTheHoverStaysWhereItWasWhileARowIsHeld() {
+        let (window, model) = bench(rows(6)) { $0.followsHover = true }
+        model.hover.hover?(1, true)
+        window.settle()
+        XCTAssertEqual(model.hovers, [1])
+        XCTAssertEqual(model.highlight, 1)
+
+        window.press(CGPoint(x: 200, y: row * 1.5))
+        window.drag(to: CGPoint(x: 200, y: row * 2.5))
+        model.hover.hover?(1, false)
+        model.hover.hover?(2, true)
+        window.drag(to: CGPoint(x: 200, y: row * 4.5))
+        model.hover.hover?(2, false)
+        model.hover.hover?(4, true)
+        window.settle()
+        XCTAssertEqual(model.hovers, [1], "a row that the lift passed was reported as hovered")
+        XCTAssertEqual(model.highlight, 1, "the cursor of a menu left the lifted row")
+
+        window.release(CGPoint(x: 200, y: row * 4.5))
+        window.settle()
+        XCTAssertEqual(model.hovers, [1, nil, 4], "the pointer is over row 4 now")
+        XCTAssertEqual(model.highlight, 4)
+        model.hover.hover?(4, false)
+        XCTAssertEqual(model.hovers, [1, nil, 4, nil], "hover is live again")
+    }
+
+    func testALiftThatNoHoverEdgeCameDuringLeavesTheHoverAlone() {
+        let (window, model) = bench(rows(6))
+        model.hover.hover?(1, true)
+        window.press(CGPoint(x: 200, y: row * 1.5))
+        window.drag(to: CGPoint(x: 200, y: row * 3.5))
+        window.release(CGPoint(x: 200, y: row * 3.5))
+        window.settle()
+        XCTAssertEqual(model.hovers, [1])
+    }
+
+    func testThePointerThatLeftTheListDuringALiftHoversNothingAfterIt() {
+        let (window, model) = bench(rows(6))
+        model.hover.hover?(1, true)
+        window.press(CGPoint(x: 200, y: row * 1.5))
+        window.drag(to: CGPoint(x: 200, y: row * 3.5))
+        model.hover.hover?(1, false)
+        window.release(CGPoint(x: 200, y: row * 3.5))
+        window.settle()
+        XCTAssertEqual(model.hovers, [1, nil])
     }
 }

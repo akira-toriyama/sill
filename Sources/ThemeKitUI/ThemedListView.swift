@@ -122,6 +122,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// Tests only: a helper to use instead of the `@ViewState` one. Set via
     /// `secondaryClickProbe(_:)`.
     var injectedSecondaryClick: ListSecondaryClick<ID>?
+    /// Tests only: takes the hover of the installed list. Set via `hoverProbe(_:)`.
+    var injectedHover: ListHoverProbe<ID>?
 
     public init(items: [ListItem<ID>],
                 selection: Binding<Set<ID>> = .constant([]),
@@ -249,6 +251,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @ViewState private var selectionAnchor: ID?          // sticky anchor for shift-range
     @ViewState private var hoveredID: ID?                // pointer veil + highlightFollowsHover
     @ViewState private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
+    /// The row that the last hover edge of the running pointer lift put the pointer over:
+    /// `.some(nil)` is none, and nil is no edge yet. See `handleHover`.
+    @ViewState private var hoverDuringLift: ID??
     @ViewState private var secondaryClickState = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
     /// The seam's helper: the view's own `@ViewState` instance, or the one a test
     /// injected (an uninstalled view's `@ViewState` hands out a FRESH instance on
@@ -462,6 +467,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         copy.injectedSecondaryClick = probe
         return copy
     }
+    /// `probe.hover(id, hovering)` is then a hover edge of the installed list's row `id`:
+    /// no pointer is over a window that is off the screen, and a hover edge that the test
+    /// sends to its own copy of the view reaches none of the installed one's state.
+    func hoverProbe(_ probe: ListHoverProbe<ID>) -> Self {
+        var copy = self
+        copy.injectedHover = probe
+        return copy
+    }
     package var secondaryClickTarget: ID? { secondaryClick.hovered }
     package var secondaryClickInstalled: Bool { secondaryClick.isInstalled }
     /// Drive the seam as the monitor does for a right mouse-down at `screenPoint`.
@@ -484,6 +497,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     package func handleHover(_ item: ListItem<ID>, _ hovering: Bool) {
         if case .separator = item.kind { return }
         guard !item.isDisabled else { return }
+        // The pointer of a lift is not hovering: it passes rows, and a scroll brings rows
+        // under it. In wand on macOS 27.3 each of them lit up as hovered, and the lifted
+        // row lost its own look to them. The last edge is kept for the end of the lift.
+        if pointerDragActive {
+            if hovering { hoverDuringLift = .some(item.id) }
+            else if (hoverDuringLift ?? reportedHoverID) == item.id { hoverDuringLift = .some(nil) }
+            return
+        }
         let isRow: Bool = { if case .row = item.kind { return true }; return false }()
         if hovering {
             if isRow { hoveredID = item.id }
@@ -492,19 +513,36 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             onHover(item.id)
             if style.highlightFollowsHover, isRow { highlight = item.id }    // menu: hover drives the cursor
         } else {
-            if hoveredID == item.id { hoveredID = nil }
-            if secondaryClick.hovered == item.id { secondaryClick.hovered = nil }
-            if reportedHoverID == item.id {
-                reportedHoverID = nil
-                onHover(nil)
-            }
+            endHover(of: item.id)
             // highlightFollowsHover keeps the last-lit row on exit (AppKit menu parity) — don't clear highlight
         }
+    }
+
+    private func endHover(of id: ID) {
+        if hoveredID == id { hoveredID = nil }
+        if secondaryClick.hovered == id { secondaryClick.hovered = nil }
+        if reportedHoverID == id {
+            reportedHoverID = nil
+            onHover(nil)
+        }
+    }
+
+    /// Hover the row that the pointer was over when its lift ended, where the hover
+    /// edges of the lift (`hoverDuringLift`) named another one than the row hovered now.
+    private func resumeHover() {
+        guard let pointed = hoverDuringLift else { return }
+        hoverDuringLift = nil
+        guard pointed != reportedHoverID else { return }
+        if let old = reportedHoverID { endHover(of: old) }
+        if let item = visible.first(where: { $0.id == pointed }) { handleHover(item, true) }
     }
 
     public var body: some View {
         // Re-bind every render so the monitor always calls the CURRENT closure.
         let _ = secondaryClick.bind(secondaryClickAction)
+        let _ = injectedHover?.hover = { id, hovering in
+            if let item = items.first(where: { $0.id == id }) { handleHover(item, hovering) }
+        }
         let _ = dragInputs.latest = .init(items: items, collapsed: $collapsed, style: style,
                                           liftValidate: liftValidate, chunkProvider: chunkProvider,
                                           dropValidate: dropValidate, onDrop: onDrop)
@@ -1112,7 +1150,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         cancelDrag()
     }
 
-    private func cancelDrag() { dragState = nil; dragAim = []; dragAimIndex = 0 }
+    private func cancelDrag() {
+        dragState = nil; dragAim = []; dragAimIndex = 0
+        resumeHover()
+    }
 
     /// The band a drop paints, resolved ONCE per render (the body hands the same
     /// value to every row): the member set plus its first/last row in VISIBLE
