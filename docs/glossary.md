@@ -153,8 +153,8 @@ for one. `Sources/PaletteKit/PaletteKit.swift`, *ResolvedPalette*.
 
 **resolve** — the one function that turns a spec into a resolved palette, taking
 optional `bgOverride` / `material` / `forceDark` so an app can substitute its own
-panel background (perch's translucent pill vs facet's opaque panel) while keeping
-the canonical inks. `Sources/PaletteKit/PaletteKit.swift`, *resolve(_:)*.
+panel background while keeping the canonical inks.
+`Sources/PaletteKit/PaletteKit.swift`, *resolve(_:)*.
 
 **derive recipe** — the documented rules `resolve` applies to fill an unset
 optional: `secondary` = the primary's hue rotated +180° at its saturation and

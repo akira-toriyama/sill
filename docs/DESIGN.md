@@ -65,7 +65,7 @@ AppKit** — that is what lets perch's pure `PerchCore` use the spec.
 | app | imports | from layer |
 |---|---|---|
 | facet | Palette (Core) + PaletteKit + Effects + ThemeKit + ThemeKitUI (the views) | View (`palette.foreground`…) |
-| perch | Palette (Core) + PaletteKit + Effects (Adapter) | the split it already invented |
+| perch | Palette (Core) + PaletteKit + Effects + Motion + ThemeKitUI (the adapter) | the overlays |
 | wand | Palette + PaletteKit + Effects | adapter |
 | halo | Palette (Core) + PaletteKit + Effects + ThemeKitUI (the app) | the ring |
 | glance | Palette + PaletteKit + ThemeKit (window shell) + MarkdownKitUI | panel |
@@ -109,8 +109,8 @@ public struct ThemeSpec: Sendable, Hashable {
 value type (no CoreGraphics → portable + Sendable). `FontKind` adds `.menu`
 (wand's native menu typeface). `backgroundMode` defaults from `background`
 (nil → `.vibrancy`, else `.fixed`); **`.systemDynamic`** is a concrete fill
-with live OS inks (perch's system pill) — the case the old
-`background == nil` gate could not express.
+with live OS inks, which the old `background == nil` gate could not express.
+No theme uses it (§7).
 
 ### The derive recipe (PaletteKit)
 
@@ -293,7 +293,7 @@ these under the older `bg/text/dim/accent` spelling.)*
   `+ usesSystemColors`.
 - **pure `Palette`** (link-safe for PerchCore): `parseColorToken`,
   `suggestedPillAlpha(luminance:)`, `HexColor.bestForeground`,
-  `lightFillLuminanceThreshold`.
+  `prefersBlackForeground(fillRelLuminance:)`.
 - **`ResolvedPalette`** (AppKit): `tertiary` (now a stored field),
   `ink(_:of:)` with `InkTier{faint,subtle,wash,strong}` ×
   `InkRoot{foreground,muted,primary}`, `onPrimary(_:)`, `onPrimaryStroke`.
@@ -301,16 +301,17 @@ these under the older `bg/text/dim/accent` spelling.)*
 ### Extension model (the hybrid)
 
 Surface-specific paint is carried by **app-local config structs that EMBED
-a `ThemeSpec`** + add typed fields (perch `pillAlphaTable`/`missOverride`;
-wand color tokens + motion; halo
-`EffectSpec` + geometry). **No per-app fields enter sill.** `ink()` de-dups
-the common alpha case only.
+a `ThemeSpec`** + add typed fields (wand color tokens + motion; halo
+`EffectSpec` + geometry). perch needs none: `perchThemeSpec` sets the opacity of
+its pills in the spec's own `backgroundAlpha`. **No per-app fields enter sill.**
+`ink()` de-dups the common alpha case only.
 
 ### Implementation constraints (carry into the migrations)
 
-1. **PerchCore links `Palette` only** → contrast/derive VALUE logic lives in
-   pure Palette (`bestForeground` + `lightFillLuminanceThreshold`) so perch's
-   reimplementation can't drift from PaletteKit's NSColor path.
+1. **A Core links no AppKit** (PerchCore: `Palette`, `ConfigSchema`, `LogKit`,
+   `Glob`, `ScreenCoords`) → contrast VALUE logic lives in pure Palette.
+   `bestForeground` and PaletteKit's `onPrimary` both ask
+   `prefersBlackForeground`, so the two can't drift.
 2. **The palette owns the material.** `resolve` emits `.menu` for a `.vibrancy`
    theme and nil for the others, unless the caller passes `material:`. A consumer
    draws `pal.vibrancyMaterial`, through `ThemedBackdropView`, and picks no
@@ -629,10 +630,10 @@ semver.
   and the overlays are sill's window shells, the menus are `ThemedMenu`, and
   `[border]` is an `AnimatedBorderView`. Its config, log, command line, file
   watching and daemon link are sill's too.
-- **perch**: `ThemePalette` → `ThemeSpec` (already pure UInt32 in Core);
-  `ResolvedPalette` → `PaletteKit.resolve`. `missHex` → `error`,
-  `pillBgAlpha` → `backgroundAlpha`; perch `system` fork folds into
-  `.fixed` + `primary = 0` (Q6).
+- **perch**: done. The hints and the grid are a `ThemedPillCanvasView` over a
+  `ThemedBackdropView`, and `Effects` says how they move; the search modes draw
+  their own SwiftUI. Every window is an `OverlayShell`. Its config, log, command
+  line, file watching and daemon link are sill's too.
 - **wand**: `CastThemePalette` / `TomeThemePalette` (String) → `ThemeSpec`
   (deriving hex from the shared spec via `parseColorToken`); splatoon stays
   wand-local **motion** (no `ThemeMotion` — removed Phase A); `.menu` font +

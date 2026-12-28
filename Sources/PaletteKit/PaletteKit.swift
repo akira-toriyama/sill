@@ -467,9 +467,8 @@ public extension ResolvedPalette {
 /// emitted.
 ///
 /// `bgOverride` lets an app substitute its own panel/pill background
-/// (perch's translucent pill vs facet's opaque panel) while keeping the
-/// canonical primary/foreground/muted/font. `material` / `forceDark`
-/// override the system-preset rendering hints when supplied.
+/// while keeping the canonical primary/foreground/muted/font. `material` /
+/// `forceDark` override the system-preset rendering hints when supplied.
 @MainActor
 public func resolve(
     _ spec: ThemeSpec,

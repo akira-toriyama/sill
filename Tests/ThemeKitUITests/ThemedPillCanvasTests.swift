@@ -90,7 +90,8 @@ final class ThemedPillCanvasTests: XCTestCase {
         }
     }
 
-    /// The expected size is computed as perch's `OverlayCanvas.pillRect` does it.
+    /// The expected size is computed as perch did before sill drew its pills
+    /// (`OverlayCanvas.pillRect` at perch fc06c5e).
     func testPerchsStyleGivesPerchsSize() throws {
         for (i, palette) in themes.enumerated() {
             for size in [8, 15, 20.5, 32] as [CGFloat] {

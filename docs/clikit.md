@@ -35,8 +35,8 @@ modifies it:
 import CLIKit
 
 enum PerchCLI {
-    static let grammar = CLIKit.Grammar(
-        tool: "perch", version: PerchVersion.current,
+    static func grammar(version: String) -> CLIKit.Grammar { CLIKit.Grammar(
+        tool: "perch", version: version,
         summary: "keyboard-driven UI navigator for macOS",
         bare: "run as agent (waits for the hotkey)",
         domains: [
@@ -59,7 +59,7 @@ enum PerchCLI {
         footer: """
         CONFIG
           ~/.config/perch/config.toml is the single source of truth.
-        """)
+        """) }
 
     @MainActor static func activate(_ inv: CLIKit.Invocation) -> CLIKit.Outcome { … }
 }
@@ -67,7 +67,10 @@ enum PerchCLI {
 @main enum PerchApp {
     @MainActor static func main() {
         let argv = Array(CommandLine.arguments.dropFirst())
-        if let outcome = CLIKit.dispatch(argv, PerchCLI.grammar) { CLIKit.finish(outcome) }
+        // `version` is what the bundle's Info.plist says.
+        if let outcome = CLIKit.dispatch(argv, PerchCLI.grammar(version: version)) {
+            CLIKit.finish(outcome)
+        }
         runServer()
     }
 }
@@ -99,8 +102,8 @@ Give `Grammar` its `modifiers` and one `run` handler in place of `domains`:
 
 ```swift
 enum GlanceCLI {
-    static let grammar = CLIKit.Grammar(
-        tool: "glance", version: GlanceVersion.current,
+    static func grammar(version: String) -> CLIKit.Grammar { CLIKit.Grammar(
+        tool: "glance", version: version,
         summary: "display stdin in a non-activating macOS popover",
         bare: "show stdin in a panel",
         modifiers: [
@@ -110,7 +113,7 @@ enum GlanceCLI {
             CLIKit.Modifier("--hud", "borderless rounded-corner mode"),
             CLIKit.Modifier("--sticky", "only the close button dismisses the panel"),
         ],
-        run: show)
+        run: show) }
 
     @MainActor static func show(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
         if inv.has("--sticky"), inv.has("--hud") {
@@ -277,7 +280,6 @@ error.
    | app | commands |
    |---|---|
    | chord | `daemon --reload`, `--show`, `--quit`, `--pause`, `--resume`, `--toggle`; every `query` verb |
-   | perch | every `overlay` verb and its `--theme`; every `daemon` verb |
    | wand | `daemon --reload`, `--show`, `--quit`; `tome --open` |
    | facet | every verb of `view`, `workspace`, `section`, `window`, `scratchpad` and `query`; `daemon --theme`, `--reload`, `--quit` |
    | halo | none; delete the `exitCodes` text that says halo never exits 3 |
@@ -330,9 +332,6 @@ Per app, from the survey (projects t-eyts):
 - **chord** — closest already: its verb table, `dispatchDomain` and
   `SubcommandOutcome` are what CLIKit lifted. `config --doctor` moves to
   `DoctorReport`, which changes its output.
-- **perch** — `overlay --theme NAME` becomes a standalone modifier that every mode
-  verb lists; the hand-written exclusivity in `dispatchOverlay` goes. Eight
-  `CLIKit.die` calls become outcomes.
 - **wand** — `tome --open` requires `--items` and `--at`; `tome --validate`
   requires `--items` and no longer takes `--at`, `--selection` or `--title`
   (they were silently ignored). Six `CLIKit.die` calls become outcomes.

@@ -17,7 +17,7 @@ enum PillLogic {
         return (String(label[label.startIndex..<cut]), String(label[cut...]))
     }
 
-    /// A `.circle` pill is only drawn as a circle for a single glyph (perch parity).
+    /// A `.circle` pill is only drawn as a circle for a single glyph.
     static func isCircleEligible(_ label: String) -> Bool { label.count <= 1 }
 
     /// `.circle` degrades to `.pill` for multi-glyph labels; every other shape is
@@ -42,10 +42,11 @@ enum PillLogic {
 // MARK: - ThemedPillView (display / indicator pill; pure SwiftUI)
 
 /// A non-interactive themed pill — the display/indicator counterpart to the
-/// interactive `ThemedChip`. Absorbs perch's universal hint pill: 5 shape
-/// presets, a two-color typed-prefix label, idle/matched/miss result states,
-/// frost, a drop shadow, and an optional corner badge. Clickable tokens stay
-/// `ThemedChip`'s job — this widget renders, it does not interact.
+/// interactive `ThemedChip`: 5 shape presets, a two-color typed-prefix label,
+/// idle/matched/miss result states, frost, a drop shadow, and an optional corner
+/// badge. Clickable tokens stay `ThemedChip`'s job — this widget renders, it does
+/// not interact. No app draws with it: perch has hundreds of hints on screen, and
+/// draws the same look with `ThemedPillCanvasView`.
 public struct ThemedPillView: View {
     public enum Shape: Equatable, Sendable { case pill, square, circle, underline, tag }
     public enum State: Equatable, Sendable { case idle, matched, miss }
@@ -74,8 +75,8 @@ public struct ThemedPillView: View {
     public var borderGlow: AnimatedBorderGlow
     /// Seconds for one full colour cycle of the effect rim.
     public var borderCycleSeconds: Double
-    /// Bump to roll a focus/match blink burst on the effect rim (perch drives it
-    /// on a state change). No-op when `borderEffect == nil`.
+    /// Bump to roll a focus/match blink burst on the effect rim. No-op when
+    /// `borderEffect == nil`.
     public var flashToken: Int
     /// Hold the rim's live cycle at a fixed phase (prism deterministic capture).
     public var previewFrozen: Bool

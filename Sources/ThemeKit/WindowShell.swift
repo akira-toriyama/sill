@@ -17,11 +17,11 @@
 // Why a factory, not a controller: the existing transient widgets each COMPOSE the
 // helpers their own way (tooltip ≠ combo ≠ menu), and the five apps' shells differ
 // just as much (a click-through overlay ≠ a key-taking launcher ≠ a titled popover).
-// So the shell ships as a factory + composable helpers; a higher-level controller, if
-// a common shape emerges, is a follow-up the perch pilot (t-yc68) will inform. The
-// first shape that did emerge is the click-through OVERLAY (every app hand-built
-// it): its spec, screen→content math and child glue are `WindowShellOverlay.swift`,
-// its SwiftUI host ThemeKitUI's `OverlayShell` (docs/window-shell.md).
+// So the shell ships as a factory + composable helpers, with no controller above
+// them. One shape has a name of its own, the click-through OVERLAY of facet, perch,
+// wand and halo: its spec, screen→content math and child glue are
+// `WindowShellOverlay.swift`, its SwiftUI host ThemeKitUI's `OverlayShell`
+// (docs/window-shell.md).
 
 import AppKit
 import QuartzCore

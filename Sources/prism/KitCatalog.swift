@@ -321,7 +321,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
         appkitEscape: "ThemedChip (NSControl, module ThemeKit) — only if NOT in SwiftUI (a raw AppKit call site, or when you need the NSControl target/action channel); ThemedChipView is SwiftUI-native and draws the same anatomy."),
     KitComponent(
         name: "ThemedPill", module: "ThemeKitUI",
-        kind: "Display/indicator pill — perch's universal hint pill in ONE SwiftUI surface (tag/badge/status/search-indicator)",
+        kind: "Display/indicator pill — ONE SwiftUI surface (tag/badge/status/search-indicator)",
         summary: "Pure-SwiftUI display pill: 5 shapes, two-color typed-prefix label, idle/matched/miss, frost, drop shadow, corner badge. Non-interactive (use ThemedChip for clickable tokens).",
         consumes: "A SwiftUI View: ThemedPillView(palette:label:…); hit-test passes through (host in any SwiftUI hierarchy). For an overlay of tens or hundreds of pills use ThemedPillCanvasView, which draws the same look.",
         keyAPI: [
@@ -329,7 +329,7 @@ ThemedToolBarView(palette: palette, items: items) { index in
                  "label: String + typedCount: Int — two-color typed-prefix (first N chars in accent/miss colour, rest in foreground)",
                  "shape: .pill / .square / .circle / .underline / .tag",
                  "state: .idle / .matched / .miss — border/glow per result (fill unchanged on matched, error wash on miss)",
-                 "accent: Color? — override palette.primary (perch [overlay].accent); surfaceAlpha: Double? + frosted: Bool — translucency + .ultraThinMaterial",
+                 "accent: Color? — override palette.primary; surfaceAlpha: Double? + frosted: Bool — translucency + .ultraThinMaterial",
                  "badge: String? — optional top-right corner badge; elevated: Bool — themed drop shadow; transform/opacity — app-driven motion passthrough",
                  "borderEffect: EffectSpec? — animated neon/effect rim across ALL shapes (#17k, built on AnimatedBorderView; nil = static tri-state border). borderGlow / borderCycleSeconds / flashToken tune it",
                  "style: PillStyle — a var, not in the init: fontSize (nil = theme body) / padding / fitsFontBox / cornerRadius / missAlpha / badgeOffset / badgeFont / matchedGlow / signalAlpha / idleBarAlpha / rimWidth (1.5) / rimInset / rimGlow; the defaults give the look above",
@@ -501,7 +501,7 @@ ThemedDividerView(
                  "effect: EffectSpec? — nil = static primary border; set = the live effect rim (resolve via borderEffectFor(themeName))",
                  "effectsEnabled: Bool — MASTER switch (default true); false rests to the static primary stroke even with an effect set. Pass the SAME flag to ResolvedPalette.animated(forTheme:at:enabled:) so border + widget accents rest together",
                  "in shape: S: Shape — the stroked mask (default continuous rounded rect r=10); pass RoundedRectangle/Rectangle/Circle to match the host surface",
-                 "lineWidth / breathTo: CGFloat — resting width; the effect breathes lineWidth…breathTo (nil ⇒ ×2.5; pass ==lineWidth for no breath, e.g. wand/perch)",
+                 "lineWidth / breathTo: CGFloat — resting width; the effect breathes lineWidth…breathTo (nil ⇒ ×2.5; pass ==lineWidth for no breath, as wand does)",
                  "cycleSeconds: Double — one full colour cycle (default 5; wand 4)",
                  "glow: AnimatedBorderGlow — .none (flat) / .bloom (default, two-stop neon halo scaled by the breathing width; the effect rim only, unless glowsWithoutEffect)",
                  "flashToken: Int — bump to roll a focus/WS-switch blink burst (rolled internally on the view's own clock so the epoch matches); a view born with a non-zero token rolls it at entrance, anchored at attach so a slow cold summon cannot expire it before the first frame (0 = never flashed, no entrance blink)",
@@ -633,7 +633,7 @@ ThemedBackdropView(
     KitComponent(
         name: "WindowShell", module: "ThemeKit",
         kind: "The family's ONE parameterized AppKit window-shell factory — a long-lived non-activating NSPanel whose key behavior / chrome / level / collectionBehavior / click-through are knobs; content is SwiftUI via NSHostingView (the permitted 「窓の殻」 AppKit floor). SEPARATE from the internal transient-popup machinery (themedPopupPanel / placePopup / PopupFade).",
-        summary: "Builds a configured ShellPanel from a value-type WindowShellSpec, plus the helpers a floating shell needs (window fade, auto-size, screen-union, Esc/outside-click dismiss). The shell that the 5 apps' overlays/popovers/launchers (perch/glance/wand + facet's tree panel) move onto.",
+        summary: "Builds a configured ShellPanel from a value-type WindowShellSpec, plus the helpers a floating shell needs (window fade, auto-size, screen-union, Esc/outside-click dismiss). The 5 apps' overlays, popovers, launchers and panels are built on it.",
         consumes: "Free functions + value types, no controller: `let panel = makeWindowShell(WindowShellSpec(keyMode:.onDemand, chrome:.borderless))`, set `panel.contentView = NSHostingView(rootView: yourSwiftUIView)`, position it, show with `ShellFade().fadeIn(panel)`. Retain the panel + any monitors/glue for the shell's lifetime; dismiss with `ShellFade().fadeOut(panel)`.",
         keyAPI: [
                  "WindowShellSpec — value type: keyMode (.never/.onDemand/.always) · chrome (.borderless/.titled(resizable:closable:)/.hud) · nonactivating:Bool · level:NSWindow.Level · collectionBehavior · clickThrough:Bool · hasShadow/isOpaque/backgroundColor · hidesOnDeactivate (settable var, default false — opt in for a popover that should leave with its app) · resizable (settable var, default false — .resizable on any chrome; the only route to the OS edge resize for a .borderless shell: facet's tree panel). resolvedStyleMask computes the styleMask",
@@ -844,11 +844,11 @@ ThemedThumbnailGridView(items, palette: palette)
         keyAPI: [
                  "ThemedTransition.Duration — named TimeInterval (seconds) tokens: .snap(0) / .exit(.12) / .enter(.16, default) / .move(.18) / .emphasis(.22) / .staggerStep(.03). Calibrated to the family's measured band, NOT MUI's slower web ladder",
                  "ThemedTransition.Easing — a Sendable f(t)->value (input clamped 0…1, output not). Power: .linear/.easeOutQuad/.easeOutCubic(default)/.easeOutQuint/.easeInOutCubic. Material bezier (exact solver): .standard/.decelerate/.accelerate/.sharp. .spring(zeta:omega:) overshoots. .cubicBezier(x1,y1,x2,y2) for a custom curve",
-                 "ThemedTransition.Tween(start:duration:delay:easing:) — the (when, how-long, delay, curve) value every app re-derives. value(at:now) / value(at:from:to:) / rawProgress(at:) / isComplete(at:)",
+                 "ThemedTransition.Tween(start:duration:delay:easing:) — the (when, how-long, delay, curve) of one run. value(at:now) / value(at:from:to:) / rawProgress(at:) / isComplete(at:)",
                  "ThemedTransition.progress(now:start:duration:delay:) -> 0…1 clamped; .eased(now:…:easing:) runs it through a curve",
                  "ThemedTransition.lerp(a,b,t) — Double + (CoreGraphics) CGFloat/CGPoint/CGSize/CGRect overloads. spring(t,zeta:omega:) underdamped step. dampedSine(p,frequency:decay:) shake/vibrate envelope, with a phase: overload that starts inside the wave",
                  "ThemedTransition.frameStep(now:hz:frames:[T]) -> T — DISCRETE sprite-swap sampler (the counterpart to the continuous curves): index = floor(now·hz·count) wrapped, so frames cycle hz complete times/sec. Hard cuts, not blends — the chomp mouth [0,0.5,1,0.5]@5Hz, a 2-pose ghost waddle, a blinking caret. Negative-now total; frames must be non-empty",
-                 "ThemedTransition.autoDuration(forExtent:) — MUI's size→duration heuristic (sublinear). scaled(_:by:) — clamp+multiply for an app speed knob (perch duration-scale)",
+                 "ThemedTransition.autoDuration(forExtent:) — MUI's size→duration heuristic (sublinear). scaled(_:by:) — clamp+multiply for an app speed knob",
              ],
         variants: [
                  "Duration ladder: snap / exit / enter / move / emphasis / staggerStep",
@@ -1095,8 +1095,8 @@ let appChromes: [AppChrome] = [
         themes: "7 themes (chomp · splatoon · neon · vapor · mono · …)"),
     AppChrome(tab: .perch,
         blurb: "keyboard hint overlay — frosted hint pills over clickables",
-        uses: "Palette · PaletteKit · Effects · CLIKit · border · particles",
-        themes: "8 themes (system · dracula · nord · …)"),
+        uses: "Palette · PaletteKit · Effects · Motion · CLIKit · ThemeKitUI's OverlayShell, ThemedPillCanvasView and ThemedBackdropView",
+        themes: "every theme of the catalog (its system is a dark pill of its own) · custom ones from its config"),
     AppChrome(tab: .halo,
         blurb: "focus ring — thin click-through glow around the focused window",
         uses: "Palette · PaletteKit · Effects · ThemeKitUI's OverlayShell, AnimatedBorderView and LinePetsView",

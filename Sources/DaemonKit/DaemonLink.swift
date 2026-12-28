@@ -65,7 +65,7 @@
 // it macOS-specific. It depends on CLIKit for the client verbs' `Outcome`
 // (Outcomes.swift), so the "no daemon" message and exit 3 are written once.
 //
-// Adopting it, per app: docs/daemon-link.md.
+// How an app declares and calls it: docs/daemon-link.md.
 
 import Foundation
 

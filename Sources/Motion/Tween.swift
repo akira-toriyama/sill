@@ -1,12 +1,10 @@
 // Motion — the Tween value.
 //
 // EVERY one-shot animation in the family is the same four facts: WHEN it
-// started, HOW LONG it runs, an optional lead-in DELAY, and the EASING. The
-// apps store those as loose locals (`t0`, `duration`, `+ pow(...)`) and
-// re-derive progress inline at every draw. `Tween` bundles them into one
-// `Sendable` value the app stores in its animation cell and samples each
-// frame — `tween.value(at: now)` — with no re-derivation and no mutable
-// engine. Pure: it holds no clock; the caller passes `now`.
+// started, HOW LONG it runs, an optional lead-in DELAY, and the EASING.
+// `Tween` bundles them into one `Sendable` value the app stores in its
+// animation cell and samples each frame — `tween.value(at: now)` — with no
+// mutable engine. Pure: it holds no clock; the caller passes `now`.
 
 import Foundation
 

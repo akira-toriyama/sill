@@ -64,9 +64,10 @@ public enum FontKind: Sendable, Hashable, CaseIterable {
 ///   * `.fixed`         — a concrete authored `background` with static
 ///     authored inks. Every editor preset (terminal / dracula / …).
 ///   * `.systemDynamic` — a concrete authored `background` BUT live OS
-///     inks (label / controlAccent), non-adaptive. perch's translucent
-///     system pill (a fixed dark fill whose accent tracks the OS) is the
-///     witness; unexpressible under the `background == nil` gate.
+///     inks (label / controlAccent), non-adaptive; unexpressible under the
+///     `background == nil` gate. No theme uses it: perch's own `system`, a
+///     dark fill whose accent tracks the OS, is `.fixed` with the `primary`
+///     sentinel.
 public enum BackgroundMode: Sendable, Hashable, CaseIterable {
     case vibrancy, fixed, systemDynamic
 }
@@ -117,8 +118,7 @@ public struct ThemeSpec: Sendable, Hashable {
 
     /// How `background` + base inks are sourced. Defaults from
     /// `background`: `.vibrancy` when nil, else `.fixed`. Set
-    /// `.systemDynamic` for a concrete fill that still wants live OS inks
-    /// (perch's system pill).
+    /// `.systemDynamic` for a concrete fill that still wants live OS inks.
     public var backgroundMode: BackgroundMode
     /// Optional third text tier (least-emphasis captions). `nil` ⇒
     /// PaletteKit derives `foreground @ 0.55` (or `.tertiaryLabelColor`
@@ -1056,9 +1056,9 @@ public func parseColorToken(_ raw: String) -> HexColor? {
 // MARK: - Pill alpha suggestion (pure, opt-in)
 
 /// A suggested translucent-pill background alpha for a theme of the given
-/// `background` luminance — darker themes get a more opaque pill. Opt-in:
-/// perch MAY call this instead of hand-maintaining its per-preset table;
-/// it is NOT applied by the derive recipe (a nil `backgroundAlpha` still
+/// `background` luminance — darker themes get a more opaque pill. No app calls
+/// it: perch goes the other way, 0.85 on a light theme and 0.30 on a dark one.
+/// It is NOT applied by the derive recipe (a nil `backgroundAlpha` still
 /// means opaque).
 public func suggestedPillAlpha(luminance: Double) -> Double {
     let a = 0.92 - luminance * 0.55      // dark ≈ 0.92 … light ≈ 0.37
@@ -1076,8 +1076,8 @@ public func suggestedPillAlpha(luminance: Double) -> Double {
 /// promotion to one shared enum.
 ///
 /// Lives in `Palette` — not `Effects` — because it is a pure `Sendable`
-/// `Double` knob with no AppKit, so a `Palette`-only consumer (perch)
-/// can adopt it without linking `Effects`. (The `Double` multiplier
+/// `Double` knob with no AppKit, so a Core (perch's) can hold it without
+/// linking `Effects`. (The `Double` multiplier
 /// keeps the module CoreGraphics-free; callers wanting `CGFloat` wrap at
 /// the use site.)
 public enum EffectIntensity: String, Sendable, Hashable, CaseIterable {

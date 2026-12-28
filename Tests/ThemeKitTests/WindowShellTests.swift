@@ -6,8 +6,8 @@
 // the screen-reconfig observer wiring, the fade's end, and the dismiss monitor's keys
 // and close button. The LIVE window behaviors a shell adds (key-on-demand focus,
 // click-through, the multi-display hotplug REFLOW, a click outside, the fade with the
-// display asleep) need real hardware + focus and are proven LIVE in prism / the perch
-// pilot, not asserted here.
+// display asleep) need real hardware + focus and are proven LIVE in prism, not
+// asserted here.
 
 import XCTest
 import AppKit

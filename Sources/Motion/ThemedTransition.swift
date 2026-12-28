@@ -12,11 +12,10 @@
 //   * `Easing`   — named curves, each a usable pure `f(t) -> value` (NOT a
 //     CSS string the browser solves), incl. an exact cubic-bezier solver
 //     so the Material curves are byte-faithful.
-//   * `Tween`    — the (start, duration, delay, easing) value EVERY app
-//     re-implements by hand (`p = min(elapsed/duration, 1)` then ease),
-//     reduced to one struct sampled per frame.
+//   * `Tween`    — the (start, duration, delay, easing) of one run, as a
+//     struct sampled per frame.
 //   * `progress`/`eased`/`lerp`/`spring`/`dampedSine`/`autoDuration` —
-//     the per-frame primitives the three apps each hand-rolled.
+//     the per-frame primitives.
 //
 // PHILOSOPHY — same as `Effects`: NO timer, NO mutable animation state, NO
 // AppKit. Everything is a PURE function of a wall-clock `now` (the app owns
@@ -65,19 +64,18 @@ public extension ThemedTransition {
         /// `0.18 s` — repositioning on-screen: a slide / reorder / pop-open
         /// (facet rail-slide 0.17, grid reorder 0.15, wand pop 0.18).
         public static let move: TimeInterval = 0.18
-        /// `0.22 s` — a richer, attention-drawing beat: a match explode, a
-        /// particle burst, a commit-zoom (perch 0.22, facet 0.20).
+        /// `0.22 s` — a richer, attention-drawing beat: a particle burst
+        /// (perch 0.22), a commit-zoom (facet 0.20).
         public static let emphasis: TimeInterval = 0.22
         /// `0.03 s` — the per-ITEM delay STEP for a staggered cascade (item
         /// `i` starts at `i * staggerStep`); perch's pill cascade spacing.
         public static let staggerStep: TimeInterval = 0.03
     }
 
-    /// Scale a duration by a factor, never below 0. The shared form of perch's
-    /// `[overlay.effect].duration-scale` knob (and any app's "animation speed"
-    /// preference): `scaled(.move, by: cfg.durationScale)`. The factor stays
+    /// Scale a duration by a factor, never below 0, for an app's "animation
+    /// speed" setting: `scaled(.move, by: cfg.durationScale)`. The factor stays
     /// APP-SIDE (a pure stateless atom owns no mutable speed setting); this is
-    /// just the clamp + multiply every app would otherwise inline.
+    /// just the clamp + multiply.
     static func scaled(_ duration: TimeInterval, by factor: Double) -> TimeInterval {
         max(0, duration * factor)
     }
