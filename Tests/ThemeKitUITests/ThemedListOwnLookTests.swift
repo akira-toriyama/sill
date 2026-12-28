@@ -522,6 +522,26 @@ final class ThemedListOwnLookTests: XCTestCase {
         assertHue(color(window.picture, 8, 13), is: theme.primary, "the row is back")
     }
 
+    /// The header stays pinned, so its row does not leave with the scroll.
+    func testALiftedRowOfItsOwnOpacityKeepsItsDragWhileTheListScrolls() {
+        var drops: [DropTarget<String>] = []
+        let items = [ListItem(id: "h", primary: "Section", kind: .sectionHeader())]
+            + (0 ..< 40).map { ListItem(id: "\($0)", primary: "Row") }
+        let s = style { $0.draggable = true; $0.dragMode = .reorderBetween; $0.liftedRowOpacity = 0.5; $0.showsScrollIndicators = false }
+        var tops: [String: CGFloat] = [:]
+        let window = OffscreenWindow(ThemedListView(items: items, style: s, palette: theme, onDrop: { drops.append($1) },
+                                                    onRowRects: { tops = $0.mapValues(\.minY) })
+            .dragChunk { [$0] }, width: width, height: 200)
+        defer { window.close() }
+        let before = tops["3"]
+        window.press(CGPoint(x: 200, y: 13))
+        for y in [100, 150, 196, 197, 198, 120] as [CGFloat] { window.drag(to: CGPoint(x: 200, y: y)); window.settle() }
+        XCTAssertNotEqual(tops["3"], before, "the list did not scroll, so this proves nothing")
+        window.release(CGPoint(x: 200, y: 120))
+        window.settle()
+        XCTAssertEqual(drops.count, 1)
+    }
+
     /// A row held in a live drag that moved to the left. No row takes the drop, so that no
     /// insertion line in the colour of the ghost is above it.
     private func held(tilts: Bool) -> Raster {
