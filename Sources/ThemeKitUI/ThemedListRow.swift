@@ -269,6 +269,9 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                     Color.clear.frame(width: metrics.gapImageToText)
                 }
                 headerContent(subtitle: subtitle)
+                    // A title that would start between two pixels starts on the upper one,
+                    // where AppKit draws a label. SwiftUI takes the lower one.
+                    .offset(y: -0.01)
                 Spacer(minLength: 0)
                 if showsGrip { reorderGrip }
             }

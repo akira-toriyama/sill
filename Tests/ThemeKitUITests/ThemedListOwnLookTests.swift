@@ -133,10 +133,30 @@ final class ThemedListOwnLookTests: XCTestCase {
         let area = CGRect(x: 0, y: 0, width: 290, height: 21)
         let text = ink(r, in: area), kit = ink(shot(header, style()), in: area)
         XCTAssertEqual(text.minX, kit.minX + 3, accuracy: 0.6, "the inset")
-        XCTAssertEqual(text.midY, 11, accuracy: 0.6, "in the middle of 22 pt")
+        XCTAssertEqual(text.midY, 11, accuracy: 1, "in the middle of 22 pt")
         let want = NSAttributedString(string: "SECTION", attributes: [.font: theme.uiFont(10, .semibold)]).size()
         XCTAssertEqual(text.width, want.width, accuracy: 2, "10 pt, no letter spacing")
         XCTAssertGreaterThan(kit.width, text.width + 4)
+    }
+
+    /// 13 pt of text in 22 pt start at 4.5 pt, which a 1x screen cannot show: the title is
+    /// where it is in 21 pt, not where it is in 23.
+    func testAHeaderTitleBetweenTwoPixelsStandsOnTheUpperOne() {
+        func top(_ height: CGFloat) -> CGFloat {
+            let s = style { $0.sizes = [\.header1: height]; $0.types = [.sectionHeader: TypeToken(10, .semibold)] }
+            let list = ThemedListView(items: [ListItem(id: "h", primary: "HHH", kind: .sectionHeader())], style: s,
+                                      palette: theme.with(font: .system), preview: ListPreview())
+            let host = NSHostingView(rootView: list.frame(width: width, height: 60).environment(\.displayScale, 1))
+            host.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+            host.layoutSubtreeIfNeeded()
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(width), pixelsHigh: 60,
+                                       bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                       colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            host.cacheDisplay(in: host.bounds, to: rep)
+            return ink(drawn(Raster(rep.cgImage)), in: CGRect(x: 0, y: 0, width: 200, height: height - 1)).minY
+        }
+        XCTAssertEqual(top(22), top(21))
+        XCTAssertEqual(top(22), top(23) - 1)
     }
 
     func testATypeOfItsOwnIsNotScaled() {
