@@ -22,7 +22,7 @@ import Effects
 public struct InkSplatterView: View {
     /// Birth time — only ever READ, so the one-shot and loop branches are
     /// birth-anchored (mirrors ParticleBurstView).
-    @State private var start = Date()
+    @ViewState private var start = Date()
     public var colors: [UInt32]
     /// Where the splat stamps, from the view's bounds. Default = centre.
     public var center: (CGRect) -> CGPoint
@@ -86,7 +86,7 @@ public struct InkSplatterView: View {
                 drawSplat(shape, now: frozenNow, into: &ctx)
             }
         } else {
-            // Live mode — the stamp is a PURE derivation of the clock's date (no @State
+            // Live mode — the stamp is a PURE derivation of the clock's date (no @ViewState
             // write during render — that's forbidden in SwiftUI). Each cadence rolls a
             // deterministic, replayable splat from a per-cadence seed; the index changes
             // per cadence so the shape varies, but it never re-rolls (and never flickers)

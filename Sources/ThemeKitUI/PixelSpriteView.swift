@@ -6,11 +6,11 @@
 // scales up without any blurring. Intrinsic size: the sprite's `pixelSize(cell:)`,
 // expressed via `.frame(width:height:)` on the Image.
 //
-// Three render branches (NO @State write during render — that's forbidden):
+// Three render branches (NO @ViewState write during render — that's forbidden):
 //   1. Single frame (`frames.count == 1`): static Image — no TimelineView.
 //   2. Frozen (`frozen != nil`): static Image at the frozen clock value.
 //   3. Live animation: `TimelineView(.animation)`; clock is birth-relative
-//      (`now = context.date.timeIntervalSince(start)` where `start` is a `@State`
+//      (`now = context.date.timeIntervalSince(start)` where `start` is a `@ViewState`
 //      default set exactly once at init — reading it during render is fine).
 
 import SwiftUI
@@ -46,9 +46,9 @@ public struct PixelSpriteView: View {
     }
 
     // Birth timestamp — set once at view identity creation; NEVER written during
-    // render. `@State` default `Date()` is captured at the first render and stays
+    // render. `@ViewState` default `Date()` is captured at the first render and stays
     // stable for the lifetime of this view identity.
-    @State private var start = Date()
+    @ViewState private var start = Date()
 
 
     /// Reduce Motion rests the effect on a still frame instead of running the

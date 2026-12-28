@@ -14,7 +14,7 @@
 // AppKit button's `roundedCorners` / `drawnBorderEdges` / `groupedShadow`.
 // It lives HERE, not in the group, because the outlined border has to sharpen
 // from `restingStroke` to the full role on THIS member's own hover / press /
-// focus, and those are `@State` / `@FocusState` private to this view: a
+// focus, and those are `@ViewState` / `@FocusState` private to this view: a
 // container drawing the seam from outside cannot see them. `nil` = standalone,
 // which is byte-identical to a plain rounded rect.
 
@@ -97,10 +97,10 @@ public struct ThemedButtonView: View {
 
     private var g: Grouping { grouping ?? .standalone }
 
-    @State private var hovered = false
-    @State private var pressed = false
-    @State private var flashing = false      // a keyboard-flash activation is in flight
-    @State private var hitSize: CGSize = .zero
+    @ViewState private var hovered = false
+    @ViewState private var pressed = false
+    @ViewState private var flashing = false      // a keyboard-flash activation is in flight
+    @ViewState private var hitSize: CGSize = .zero
     @FocusState private var keyFocused: Bool
 
     public init(palette: ResolvedPalette? = nil, variant: ThemedButton.Variant = .text,

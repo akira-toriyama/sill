@@ -14,7 +14,7 @@ import GridCore
 /// Frozen chrome state for a deterministic static screenshot (prism's per-cell
 /// capture) — the grid twin of the list's `ListPreview` (t-avbj: the grid had
 /// no seam at all, so hover / cursor / focus were bench-invisible). When
-/// non-nil the grid renders THIS instead of its live `@State`/`@FocusState`.
+/// non-nil the grid renders THIS instead of its live `@ViewState`/`@FocusState`.
 public struct GridPreview<ID: Hashable> {
     public var hovered: ID?
     public var cursor: ID?
@@ -64,10 +64,10 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     private let selectionBinding: Binding<Set<ID>>?
     private let allowsMultiSelect: Bool
 
-    @State private var internalSelection: Set<ID> = []
-    @State private var cursor: ID?
-    @State private var hovered: ID?
-    @State private var resolvedColumns: Int = 1
+    @ViewState private var internalSelection: Set<ID> = []
+    @ViewState private var cursor: ID?
+    @ViewState private var hovered: ID?
+    @ViewState private var resolvedColumns: Int = 1
     @FocusState private var isFocused: Bool
 
     // Drag/reorder (t-n3be) — the live lift + the per-cell frames the pure
@@ -75,18 +75,18 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
     // a Space-lifted drag (t-mej6 G3): its target comes from the aim list, not
     // the pointer, and `location` is not used.
     private struct DragInfo { var source: ID; var target: GridDropTarget<ID>?; var location: CGPoint; var tilt: CGFloat = 0; var isKeyboard: Bool = false }
-    @State private var dragState: DragInfo?
-    @State private var dragInputs = GridDragInputs<Data, ID>()   // what the pointer drag reads (see `current`)
-    @State private var cellFrames: [AnyHashable: CGRect] = [:]
+    @ViewState private var dragState: DragInfo?
+    @ViewState private var dragInputs = GridDragInputs<Data, ID>()   // what the pointer drag reads (see `current`)
+    @ViewState private var cellFrames: [AnyHashable: CGRect] = [:]
     // Keyboard-drag aim (t-mej6 G3): the validated candidate list a lift walks,
     // and the current aim (the list's dragAim/dragAimIndex twin — the grid
     // steps it geometrically, see `aimKeyboard`).
-    @State private var dragAim: [GridDropTarget<ID>] = []
-    @State private var dragAimIndex: Int = 0
+    @ViewState private var dragAim: [GridDropTarget<ID>] = []
+    @ViewState private var dragAimIndex: Int = 0
     // Fit-to-viewport (t-mej6 G1): the pre-computed cell size when `fitsViewport`
     // is on (SwiftUI's grid only sizes off the cross axis, so fitting both axes
     // needs the explicit size).
-    @State private var fittedSize: CGSize?
+    @ViewState private var fittedSize: CGSize?
 
     /// Frozen chrome for a static capture. Set via `.preview(_:)`, NOT an init
     /// parameter — the API differ reads any init-label change as a removal

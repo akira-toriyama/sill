@@ -119,7 +119,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// A right-click on a row or section header. `nil` ⇒ no monitor at all.
     /// Set via `onSecondaryClick(_:)`.
     var secondaryClickAction: ((ID, CGPoint) -> Void)?
-    /// Tests only: a helper to use instead of the `@State` one. Set via
+    /// Tests only: a helper to use instead of the `@ViewState` one. Set via
     /// `secondaryClickProbe(_:)`.
     var injectedSecondaryClick: ListSecondaryClick<ID>?
 
@@ -246,16 +246,16 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return copy
     }
 
-    @State private var selectionAnchor: ID?          // sticky anchor for shift-range
-    @State private var hoveredID: ID?                // pointer veil + highlightFollowsHover
-    @State private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
-    @State private var secondaryClickState = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
-    /// The seam's helper: the view's own `@State` instance, or the one a test
-    /// injected (an uninstalled view's `@State` hands out a FRESH instance on
+    @ViewState private var selectionAnchor: ID?          // sticky anchor for shift-range
+    @ViewState private var hoveredID: ID?                // pointer veil + highlightFollowsHover
+    @ViewState private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
+    @ViewState private var secondaryClickState = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
+    /// The seam's helper: the view's own `@ViewState` instance, or the one a test
+    /// injected (an uninstalled view's `@ViewState` hands out a FRESH instance on
     /// every read, so a test could never see the hover it fed).
     private var secondaryClick: ListSecondaryClick<ID> { injectedSecondaryClick ?? secondaryClickState }
-    @State private var scrollPos = ScrollPosition(edge: .top)   // frozen-preview + keyboard scroll
-    @State private var openedOnHighlight = false     // the first scroll to the highlight is done
+    @ViewState private var scrollPos = ScrollPosition(edge: .top)   // frozen-preview + keyboard scroll
+    @ViewState private var openedOnHighlight = false     // the first scroll to the highlight is done
     @FocusState private var focused: Bool            // standalone keyboard focus (.onKeyPress)
 
     // Drag/reorder (M2c) — the live lift + the per-row geometry the pure resolvers consume.
@@ -266,26 +266,26 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         /// edge of the list and the top of the first lifted row. nil for a keyboard lift.
         var grab: CGPoint? = nil
     }
-    @State private var dragState: DragInfo?
+    @ViewState private var dragState: DragInfo?
     /// The row whose drag gesture is running. SwiftUI resets it when the gesture
     /// ends, also when it reports no end: macOS 27 stops the gesture of a row that
     /// it rebuilds or removes, without `onEnded`.
     @GestureState private var heldRow: ID?
-    @State private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
-    @State private var geomMap: [AnyHashable: RowGeom] = [:]
+    @ViewState private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
+    @ViewState private var geomMap: [AnyHashable: RowGeom] = [:]
     /// Content-space width — the sideways drag-abort boundary (see `pointerDragMoved`).
-    @State private var contentWidth: CGFloat = 0
-    @State private var dragAim: [ListCore.DropTarget<ID>] = []   // ordered keyboard-drag targets
-    @State private var dragAimIndex = 0
+    @ViewState private var contentWidth: CGFloat = 0
+    @ViewState private var dragAim: [ListCore.DropTarget<ID>] = []   // ordered keyboard-drag targets
+    @ViewState private var dragAimIndex = 0
 
     // Themed scroll indicator (t-8649) — the live scroll geometry the knob is
     // computed from, and the show-then-fade activity state.
     private struct ScrollGeom: Equatable {
         var offset: CGPoint; var content: CGSize; var container: CGSize
     }
-    @State private var scrollGeom: ScrollGeom?
-    @State private var indicatorShown = false
-    @State private var indicatorFade: Task<Void, Never>?
+    @ViewState private var scrollGeom: ScrollGeom?
+    @ViewState private var indicatorShown = false
+    @ViewState private var indicatorFade: Task<Void, Never>?
 
     private var metrics: ListMetrics { style.metrics }
     private var visible: [ListItem<ID>] { ListItem.visibleRows(items, collapsed: collapsed) }
@@ -461,7 +461,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// header), and whether the seam's monitor is installed — `package` so the
     /// seam is testable without synthesizing a mouse event. A test injects the
     /// helper with `secondaryClickProbe(_:)` first: outside a view hierarchy the
-    /// `@State` one does not persist between reads.
+    /// `@ViewState` one does not persist between reads.
     func secondaryClickProbe(_ probe: ListSecondaryClick<ID>) -> Self {
         var copy = self
         copy.injectedSecondaryClick = probe

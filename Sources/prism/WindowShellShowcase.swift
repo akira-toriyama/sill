@@ -46,7 +46,7 @@ private struct ShellDemoContent: View {
     let title: String
     let note: String
     var editable = false
-    @State private var text = ""
+    @ViewState private var text = ""
 
     private var surface: Color { Color(nsColor: p.background ?? .windowBackgroundColor) }
 

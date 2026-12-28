@@ -59,6 +59,8 @@ jobs:
       - run: scripts/theme-env.sh
       # A file that drives an animation must honour Reduce Motion.
       - run: scripts/reduce-motion.sh
+      # `@State` is a macro that only Xcode can expand on the macOS 27 SDK.
+      - run: scripts/view-state.sh
       # The embedded icon table must equal the files it is generated from.
       - run: scripts/icon-assets.sh --check
 

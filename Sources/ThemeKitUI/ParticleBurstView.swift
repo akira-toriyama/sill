@@ -3,10 +3,10 @@
 // Replaces the #17a AppKit-backed bridge with a pure SwiftUI `Canvas` so the
 // module contains zero AppKit-backed particle wrappers. The rendering
 // model is `f(now)` — the `Canvas` closure is a PURE derivation of the current
-// wall-clock; no @State is written during render.
+// wall-clock; no @ViewState is written during render.
 //
 // CLOCK DESIGN
-// `@State private var start` is initialised once when the view appears and is
+// `@ViewState private var start` keeps the time of the view's first `init` and is
 // READ (never written) inside the Canvas/TimelineView closure. `now` counts the
 // seconds from it. The dates come from a `BurstClock`: nothing is drawn once the
 // burst is gone, or between two bursts of a loop.
@@ -76,7 +76,7 @@ public struct ParticleBurstView: View {
         self.frozen = frozen
     }
 
-    @State private var start = Date()
+    @ViewState private var start = Date()
 
     /// Reduce Motion rests the effect on a still frame instead of running the
     /// clock — the same substitution `AnimatedBorderView` makes for its rim.
@@ -109,7 +109,7 @@ public struct ParticleBurstView: View {
                 drawBurst(burst, now: frozenNow, scale: scale, into: &ctx)
             }
         } else {
-            // A PURE derivation of the clock's date: no @State is written while drawing.
+            // A PURE derivation of the clock's date: no @ViewState is written while drawing.
             let clock = BurstClock(start: start, duration: duration, loopPeriod: loopPeriod)
             TimelineView(clock) { timeline in
                 Canvas { ctx, canvasSize in

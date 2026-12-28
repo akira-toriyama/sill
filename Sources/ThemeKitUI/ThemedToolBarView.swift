@@ -86,7 +86,7 @@ public struct ThemedToolBarView: View {
 
     /// Live mouse hover, used ONLY in `.nonActivatingPanel`, where the bar is
     /// the sole hover driver.
-    @State private var hoveredItem: Int?
+    @ViewState private var hoveredItem: Int?
 
     public init(palette: ResolvedPalette? = nil, items: [Item],
                 surface: ThemedToolBar.Surface = .surface,

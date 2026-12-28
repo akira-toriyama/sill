@@ -55,39 +55,39 @@ struct Gallery: View {
     /// `List(selection:)` binds a `Binding<SidebarItem?>`. Seeded from the config
     /// (widget deep-link → family → the first widget), then driven by the List
     /// (click or ↑/↓ when the List has focus).
-    @State private var selection: SidebarItem?
+    @ViewState private var selection: SidebarItem?
 
     /// Live theme selection for the top-bar Picker: `"all"` (every theme) or one
     /// canonical theme name. Seeded from the config; the detail pages
     /// read it to render a widget in the chosen palette.
-    @State private var selectedTheme: String
+    @ViewState private var selectedTheme: String
 
     /// The sidebar search query — a plain SwiftUI `TextField` in the sidebar
     /// header filters `sidebarSections` by it (see `filteredSections`).
-    @State private var searchText = ""
+    @ViewState private var searchText = ""
 
     /// Whether the sidebar column is shown. The top-bar toggle flips it with an
     /// animation; the body simply drops the sidebar + its divider when false.
-    @State private var sidebarVisible = true
+    @ViewState private var sidebarVisible = true
 
     /// Whether the top-bar theme control's colour-chip popover is open.
-    @State private var showThemePicker = false
+    @ViewState private var showThemePicker = false
 
     /// The live effect 演出 master toggle (派手 ON / 静か OFF). Seeded from the
     /// config's `show-effects`, then driven by the top-bar toggle at runtime — it
     /// flips the animated widget accents, the cycling card rim, and the effect
     /// strips together (the live mirror of the library's `effectsEnabled`).
-    @State private var showEffects: Bool
+    @ViewState private var showEffects: Bool
 
     init(config: PrismConfig) {
         self.config = config
         let t = config.theme
-        _selectedTheme = State(initialValue:
+        _selectedTheme = ViewState(initialValue:
             (t == "all" || Gallery.switchable.contains(t)) ? t : "all")
-        _showEffects = State(initialValue: config.showEffects)
+        _showEffects = ViewState(initialValue: config.showEffects)
         // Open on the config's widget deep-link if it names one, else its family
         // (a Foundation or an app tab), else the first widget row.
-        _selection = State(initialValue:
+        _selection = ViewState(initialValue:
             sidebarItem(forWidget: config.widget)
             ?? sidebarItem(forFamily: config.family)
             ?? .widget(Gallery.firstWidgetName))
@@ -469,7 +469,7 @@ struct FlowLayout: Layout {
 struct CopyRefButton: View {
     let component: KitComponent
     let p: ResolvedPalette
-    @State private var copied = false
+    @ViewState private var copied = false
 
     var body: some View {
         Button {

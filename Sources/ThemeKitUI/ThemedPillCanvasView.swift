@@ -79,7 +79,7 @@ public struct ThemedPillCanvasView: View {
     public var previewFrozen: Bool
     public var previewPhase: CGFloat
 
-    @State private var start = Date()
+    @ViewState private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(palette: ResolvedPalette? = nil,
@@ -219,7 +219,7 @@ public struct ThemedPillCanvasView: View {
             .concatenating(CGAffineTransform(translationX: frame.midX, y: frame.midY))
     }
 
-    // MARK: - Drawing (a pure f(now) — no @State write here)
+    // MARK: - Drawing (a pure f(now) — no @ViewState write here)
 
     private func paint(into ctx: GraphicsContext, now: Double) {
         let look = PillLook(palette: palette, style: style, accent: accent, surfaceAlpha: surfaceAlpha)

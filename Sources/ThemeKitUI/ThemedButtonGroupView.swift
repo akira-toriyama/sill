@@ -57,7 +57,7 @@ public struct ThemedButtonGroupView: View {
     /// widget wrote its own `selectedIndex` the same way); a change to the
     /// `selectedIndex` argument re-drives it — the controlled-component idiom
     /// `ThemedCheckboxView` uses.
-    @State private var selectedState: Int?
+    @ViewState private var selectedState: Int?
     @FocusState private var focusedMember: Int?
 
     public init(palette: ResolvedPalette? = nil, titles: [String],
@@ -87,7 +87,7 @@ public struct ThemedButtonGroupView: View {
         self.previewFocusedIndex = previewFocusedIndex
         self.onTap = onTap
         self.onSelect = onSelect
-        self._selectedState = State(initialValue: selectedIndex)
+        self._selectedState = ViewState(initialValue: selectedIndex)
     }
 
     // MARK: - Derived state

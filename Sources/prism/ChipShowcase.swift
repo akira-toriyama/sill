@@ -14,9 +14,9 @@ import ThemeKitUI
 
 struct MockChip: View, ShowcaseBench {
     let p: ResolvedPalette
-    @State private var toggled = true
-    @State private var taps = 0
-    @State private var tags = ["design", "swift", "appkit", "mui"]
+    @ViewState private var toggled = true
+    @ViewState private var taps = 0
+    @ViewState private var tags = ["design", "swift", "appkit", "mui"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -29,7 +29,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 
 **Contents**
 
-1. [Modules and layers](#1-modules-and-layers) — module, product, pure module, AppKit module, Core, layer, dependency rule, front, draw layer, atom, mechanism-only, glob, CG coordinates, AppKit coordinates, primary screen
+1. [Modules and layers](#1-modules-and-layers) — module, product, pure module, AppKit module, Core, layer, dependency rule, front, draw layer, view state, atom, mechanism-only, glob, CG coordinates, AppKit coordinates, primary screen
 2. [The theming contract](#2-the-theming-contract) — spec, resolved palette, resolve, derive recipe, role, canonical role field, sentinel, background mode, vibrancy, systemDynamic, process default, ambient theming, prop-drilling, precedence
 3. [Derived vocabulary](#3-derived-vocabulary-not-themable) — derived accessor, ink tier, surface tier, state layer, state base, contrast ink, role tint, resting stroke, disabled ink, secondary ink, on-primary, control role
 4. [Tokens](#4-tokens) — token, scale, ramp, elevation, type role, transition duration
@@ -88,6 +88,13 @@ all); some widgets are an `NSViewRepresentable` hosting the real `ThemeKit`
 widget. A module name is deliberately **not** its primary public type — module
 `ThemeKit` ships type `ThemedTextField` — because `ThemeKit.ThemeKit` would be a
 `Module.Module` collision. `Sources/ThemeKitUI/`, *ThemedButtonView*.
+
+**view state** (`@ViewState`) — how a view here declares what SwiftUI calls
+`@State`. It is an alias of the same property wrapper. Never write `@State`: in the
+macOS 27 SDK that attribute is a macro whose plugin comes with Xcode only, and a
+Homebrew formula builds sill on a Mac that may have CommandLineTools alone. An app
+that links `ThemeKitUI` uses the alias for its own views. `scripts/view-state.sh` is
+the gate. `Sources/ThemeKitUI/ViewState.swift`, *ViewState*.
 
 **atom** — a pure module small enough to have no internal layering, shipped under
 the one sill tag alongside the rest: `Palette`, `CLIKit`, `LogKit`,

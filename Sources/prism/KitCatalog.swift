@@ -795,7 +795,7 @@ ThemedMenuTriggerView(palette: resolve(themeSpec), title: "Actions", items: item
         consumes: "A SwiftUI View: `ThemedThumbnailGridView(items:[ThumbnailItem], selection:, layout:, axis:, aspectRatio:, palette:, onActivate:)` — multi-select via `Binding<Set<String>>?` or the single-select convenience over `Binding<String?>` (bridged to a 0/1 set internally); embed directly, it owns its own scrolling + responsive columns. For a custom cell, drop to the generic `ThemedGridView<Data,ID,Cell>(_:id:selection:layout:axis:aspectRatio:palette:onActivate:allowsMultiSelect:cell:)` and supply your own `@ViewBuilder` cell — it still owns all chrome/selection/keyboard nav.",
         keyAPI: [
                  "items: [ThumbnailItem] — id: String, image: NSImage?, label: String?; nil image renders a SwiftUI shimmer placeholder (no AppKit)",
-                 "selection: Binding<Set<String>>? (multi-select init) or Binding<String?> (single-select convenience) — nil ⇒ uncontrolled (internal @State)",
+                 "selection: Binding<Set<String>>? (multi-select init) or Binding<String?> (single-select convenience) — nil ⇒ uncontrolled (internal state)",
                  "layout: GridLayout — .fixed(columns:) fixed column count / .adaptive(minCellWidth:) as many columns as fit (default, 160pt); GridLayout.gap / .padding are the spacing between and around the cells",
                  "axis: Axis — .vertical (LazyVGrid, default) / .horizontal (LazyHGrid)",
                  "aspectRatio: CGFloat? — fixes each cell's w/h ratio; nil = natural cell sizing",

@@ -5,9 +5,9 @@ import SwiftUI
 ///
 /// Live = `TimelineView(.animation)`, at most `maxFramesPerSecond`, with a
 /// birth-relative clock (`timeline.date.timeIntervalSince(start)`; `start` is
-/// `@State` that is only ever read). Still = a static `Canvas` at the clock value of one `FrozenFrame`.
+/// `@ViewState` that is only ever read). Still = a static `Canvas` at the clock value of one `FrozenFrame`.
 /// `paint` must stay a PURE function of `now` — nothing in it may write
-/// `@State` — so the same frame can be drawn any number of times.
+/// `@ViewState` — so the same frame can be drawn any number of times.
 ///
 /// Which still: the caller's `frozen:` when it gave one, else
 /// `ReduceMotionStill.loop` under Reduce Motion. An explicit frame wins;
@@ -28,7 +28,7 @@ struct StillableCanvas: View {
     let run: (CGSize) -> TimeInterval
     let paint: (inout GraphicsContext, CGSize, _ now: Double) -> Void
 
-    @State private var start = Date()
+    @ViewState private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isOverlaySeen) private var isOverlaySeen
 

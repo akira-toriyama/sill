@@ -14,7 +14,7 @@ import ThemeKitUI
 
 struct MockButton: View, ShowcaseBench {
     let p: ResolvedPalette
-    @State private var taps = 0
+    @ViewState private var taps = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

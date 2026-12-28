@@ -23,8 +23,8 @@
 // theme. Re-themes by reassigning `palette`.
 //
 // CLOCK: live = `TimelineView(.animation)` with a birth-relative reference-date
-// `@State var start`, like `ParticleBurstView`. The `Canvas` closure is a PURE
-// derivation of `now` — NO `@State` is written during render. The clock runs only
+// `@ViewState var start`, like `ParticleBurstView`. The `Canvas` closure is a PURE
+// derivation of `now` — NO `@ViewState` is written during render. The clock runs only
 // while the rim moves: an effect that neither cycles its colour nor breathes
 // (halo's default ring) gets ticks for the length of a flash and none between
 // flashes. Static (no effect / master off), `previewFrozen`, and reduce-motion
@@ -133,26 +133,26 @@ public struct AnimatedBorderView<S: Shape>: View {
         // (config and flash applied together), so the view can be BORN with
         // a non-zero token (t-e2bn). Pre-roll that entrance burst as the state's
         // INITIAL value at epoch 0 — an `onChange(initial:)` roll at attach is
-        // dropped (measured: the `@State` write lands before storage installs).
+        // dropped (measured: the `@ViewState` write lands before storage installs).
         // Epoch 0 is the CLOCK ORIGIN, which `onAppear` re-anchors to attach:
         // anchoring it at struct init expires the ~167 ms burst invisibly when
         // a cold summon spends longer than that between init and the first
         // composited frame (t-5hx8 — the old BorderFX was frame-counted and
         // immune). 0 is the "never flashed" rest state: no entrance blink.
         if flashToken != 0, let fx = effect, effectsEnabled, !fx.flash.isEmpty {
-            _flash = State(initialValue: rollFlash(fx.flash, now: 0))
-            _flashIsPlaying = State(initialValue: true)
+            _flash = ViewState(initialValue: rollFlash(fx.flash, now: 0))
+            _flashIsPlaying = ViewState(initialValue: true)
         }
     }
 
     /// Birth time — READ only inside the render closure so the live clock is
     /// birth-relative (the reference-date epoch the flash roll also stamps in).
-    @State private var start = Date()
+    @ViewState private var start = Date()
     /// The pre-rolled focus/WS-switch blink, rolled on `flashToken` change.
-    @State private var flash: FlashState?
+    @ViewState private var flash: FlashState?
     /// Whether the clock has to run for `flash`. Apart from `flash` itself, which
     /// outlives its burst: a re-attach replays the entrance burst from it.
-    @State private var flashIsPlaying = false
+    @ViewState private var flashIsPlaying = false
     /// reduce-motion rests the rim on its steady hue (no running clock).
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -190,7 +190,7 @@ public struct AnimatedBorderView<S: Shape>: View {
                 // pre-roll (t-5hx8). The cycle is phase-offset invariant, so
                 // shifting `start` only moves the flash window. The hop is
                 // load-bearing: `onAppear` fires synchronously INSIDE the
-                // attach, where a direct `@State` write is dropped exactly like
+                // attach, where a direct `@ViewState` write is dropped exactly like
                 // the `onChange(initial:)` roll (measured in the CLT dry-run of
                 // AnimatedBorderEntranceFlashTests) — the re-anchor must land
                 // on the next main-actor turn, right where the first frame can
@@ -261,7 +261,7 @@ public struct AnimatedBorderView<S: Shape>: View {
         flashIsPlaying = true
     }
 
-    // MARK: - Render (a pure f(now) — no @State write here)
+    // MARK: - Render (a pure f(now) — no @ViewState write here)
 
     private func paint(into ctx: inout GraphicsContext, size: CGSize, now: Double,
                        flash: FlashState?) {

@@ -20,7 +20,7 @@ struct MockToolBar: View, ShowcaseBench {
     var cellSpacing: CGFloat { 4 }
     var cellCaptionSize: CGFloat { 7.5 }
     let p: ResolvedPalette
-    @State private var taps = 0
+    @ViewState private var taps = 0
 
     private let liveItems: [ThemedToolBarView.Item] = [
         .button(title: nil, symbol: "list"),

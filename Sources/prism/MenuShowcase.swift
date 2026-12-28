@@ -134,8 +134,8 @@ private let mockMenuContentHeight: CGFloat = 196
 /// Right-click a row and the pop-up menu opens at the pointer.
 private struct PopUpMenuDemo: View {
     let p: ResolvedPalette
-    @State private var menu: ThemedMenu?
-    @State private var last = "—"
+    @ViewState private var menu: ThemedMenu?
+    @ViewState private var last = "—"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

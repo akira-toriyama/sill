@@ -36,7 +36,7 @@
 //
 // CLOCK: `StillableCanvas` owns it — live, `frozen:` and Reduce Motion. Every
 // drawn pixel is a PURE function of `now` (the sprites come from the pure
-// Effects selectors; no randomness) — so NO `@State` is written during render.
+// Effects selectors; no randomness) — so NO `@ViewState` is written during render.
 
 import SwiftUI
 import Effects

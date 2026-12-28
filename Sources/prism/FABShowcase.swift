@@ -13,7 +13,7 @@ import ThemeKitUI
 
 struct MockFAB: View {
     let p: ResolvedPalette
-    @State private var taps = 0
+    @ViewState private var taps = 0
 
     /// Circular diameter per size — to pin an explicit square frame so the
     /// representable can't stretch the circle into a pill.
