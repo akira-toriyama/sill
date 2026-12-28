@@ -2,14 +2,13 @@
 //
 //   * `lerp` — the linear blend `a + (b-a)·t`. Scalar `Double` is pure; the
 //     `CGFloat`/`CGPoint`/`CGSize`/`CGRect` overloads (behind
-//     `#if canImport(CoreGraphics)`) cover the geometry tweens the apps
-//     re-implement field-by-field (facet's `frame(atEased:)`, commit-zoom and
-//     grid FLIP rect lerps, wand's cursor-point lerp).
+//     `#if canImport(CoreGraphics)`) cover geometry tweens (facet's
+//     `frame(atEased:)`).
 //   * `spring` — facet's underdamped step response, lifted verbatim (it was
 //     already the family's best spring). The single source for "bouncy".
-//   * `dampedSine` — perch's and wand's shake/vibrate decay, generalized: a
-//     sine that fades to nothing over the run. Compose two (different
-//     frequencies) for a 2-D Lissajous buzz.
+//   * `dampedSine` — a sine that fades to nothing over the run. Compose two
+//     (different frequencies) for a 2-D Lissajous buzz: Effects' `Jitter`,
+//     which shakes perch's pills and wand's cards, is one per axis.
 //
 // All pure functions of their inputs — no clock, no state.
 
@@ -40,9 +39,8 @@ public extension ThemedTransition {
     /// A decaying sinusoid for shake / vibrate: `sin(2π·frequency·p)` enveloped
     /// by `(1 - p)^decay`, so it oscillates `frequency` times over the run and
     /// fades to 0 at `p = 1`. Returns roughly `[-1, 1]` — the app multiplies by
-    /// a pixel amplitude. `p ∈ [0,1]` is clamped. The shared form of perch's
-    /// `amplitude · sin(2π·3·p) · (1-p)` and wand's panic-jitter; for a 2-D
-    /// buzz call it twice with co-prime frequencies (e.g. 6 and 7) on x / y.
+    /// a pixel amplitude. `p ∈ [0,1]` is clamped. For a 2-D buzz call it twice
+    /// with co-prime frequencies on x / y (perch's `vibrate` has 6 and 7).
     static func dampedSine(_ p: Double, frequency: Double, decay: Double = 1) -> Double {
         dampedSine(p, frequency: frequency, phase: 0, decay: decay)
     }

@@ -60,7 +60,7 @@ public struct AnimatedBorderView<S: Shape>: View {
     /// Resting / minimum stroke width.
     public var lineWidth: CGFloat
     /// Maximum breathing width. `nil` ⇒ `lineWidth × 2.5` (breathes); pass a value
-    /// `== lineWidth` for a fixed-width stroke (no breathing, e.g. wand / perch).
+    /// `== lineWidth` for a fixed-width stroke (no breathing, as wand's).
     public var breathTo: CGFloat?
     /// Seconds for one full colour cycle (wand uses 4).
     public var cycleSeconds: Double

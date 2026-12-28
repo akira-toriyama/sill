@@ -4,9 +4,8 @@
 // `t ∈ [0,1]`. Unlike a CSS easing (4 control points the browser solves),
 // each curve here is DIRECTLY EVALUABLE so the app — which owns the clock —
 // samples it per frame. Two flavours, both backed by the same type:
-//   * POWER curves (`easeOutCubic`, …) — the workhorses the apps already
-//     hand-roll (`1 - pow(1-t, 3)` appears in perch, facet AND wand). Lifted
-//     once, named once.
+//   * POWER curves (`easeOutCubic`, …) — the workhorses. perch, facet and wand
+//     all move things on `easeOutCubic`.
 //   * BEZIER curves (`standard`, `decelerate`, …) — the EXACT Material
 //     cubic-beziers, solved with the WebKit unit-bezier algorithm, so a
 //     consumer that wants the genuine MUI easing gets it to the bit.
@@ -45,13 +44,12 @@ public extension ThemedTransition.Easing {
 
     // --- Power "out" family (decelerating; the app workhorses) ---
 
-    /// Ease-out quadratic `1 - (1-t)²` — a gentle deceleration (facet's grid
-    /// FLIP reorder).
+    /// Ease-out quadratic `1 - (1-t)²` — a gentle deceleration.
     static let easeOutQuad = Self { let i = 1 - $0; return 1 - i * i }
 
     /// Ease-out cubic `1 - (1-t)³` — THE family default for moving things:
-    /// snappy start, soft landing. The single most duplicated curve (perch
-    /// match/translate, facet rail/commit-zoom, wand badge/HUD).
+    /// snappy start, soft landing (perch's pills coming and going, facet's
+    /// window moves and rail, wand's badge and banner).
     static let easeOutCubic = Self { let i = 1 - $0; return 1 - i * i * i }
 
     /// Ease-out quintic `1 - (1-t)⁵` — a sharper, snappier "キレ" landing than

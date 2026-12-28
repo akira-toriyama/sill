@@ -2,12 +2,11 @@
 // <kbd>), themed by assigning a PaletteKit `ResolvedPalette`. AppKit / @MainActor.
 // sill v1.10.0, docs/ROADMAP.md #3.
 //
-// ONE part for three things the family would otherwise hand-draw: a TAG
-// (clickable to filter, deletable), a STATUS pill, and a KEYCAP (the
-// `⌘⇧N` shortcut glyphs perch builds as bare strings today). The first two are
-// MUI <Chip>; the keycap is <kbd> — a mono, key-shaped variant. perch's hint
-// OVERLAY is deliberately OUT of scope: it draws N pills in a tight CG loop with
-// bespoke appear/winning/miss animation, which an NSView-per-chip cannot serve.
+// ONE part for three things: a TAG (clickable to filter, deletable), a STATUS
+// pill, and a KEYCAP (`⌘⇧N`). The first two are MUI <Chip>; the keycap is <kbd> —
+// a mono, key-shaped variant. No app uses this class or its SwiftUI twin,
+// `ThemedChipView`. An overlay of hundreds of pills (perch's hints) is OUT of
+// scope: a view per pill is too slow there, so `ThemedPillCanvasView` draws it.
 //
 //   variant  .filled (default) · .outlined · .keycap
 //   size     .small (24h) · .medium (32h)            — MUI Chip has no `large`

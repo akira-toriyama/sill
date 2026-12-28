@@ -181,8 +181,8 @@ does). The panel takes key only in keyboard navigation: the host switches
 ## Other overlays in the family (2026-12-15)
 
 Each was a hand-built click-through window on that date, and each fits
-`.overlay(level:collectionBehavior:)` with no new knob. By 2026-12-24 each was an
-`OverlayShell` with SwiftUI content, except perch's search.
+`.overlay(level:collectionBehavior:)` with no new knob. By 2026-12-27 each was an
+`OverlayShell` with SwiftUI content.
 
 | app | overlay | level | Spaces | shadow |
 |---|---|---|---|---|

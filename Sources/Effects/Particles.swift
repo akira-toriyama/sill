@@ -15,12 +15,12 @@
 //      `alpha = 1 − t/(duration·life)`). NO Euler integration, NO mutable sim
 //      state, NO per-frame `dt`: re-sampling the same `now` always yields the same
 //      frame (replayable, unit-testable), and a dropped frame can't drift
-//      the trajectory. (perch's driver integrated `dt` each tick — correct,
-//      but frame-rate-dependent and stateful; the closed form is exact.)
+//      the trajectory.
 //   3. DRAW per frame — the app paints the resolved particles. A ready-made
 //      AppKit `drawParticles` helper (behind `#if canImport(AppKit)`, the
 //      `drawLinePets` precedent) renders glowing sparks + tumbling paper, or
-//      the app draws its own from the pure `ResolvedParticle` list.
+//      the app draws its own from the pure `ResolvedParticle` list (perch, in a
+//      SwiftUI `Canvas`).
 //
 // PHILOSOPHY — identical to the rest of Effects/Motion: the pure tier is
 // `Sendable`, AppKit-free, `UInt32`/`Double` only; the app owns the redraw
@@ -28,7 +28,7 @@
 // (the shared subtle…wild knob, from `Palette`) scales the count + reach.
 //
 // COORDINATES — the sim's +y points DOWN (gravity is positive-y), the
-// screen-natural sense, matching perch's flipped overlay canvas. Host the
+// screen-natural sense and that of a SwiftUI `Canvas`. In AppKit, host the
 // draw in an `isFlipped` (top-left-origin) view so gravity falls on-screen;
 // in a y-up context, negate `gravity` at roll time.
 

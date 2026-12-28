@@ -1,29 +1,26 @@
-// prism — perch mock chrome. perch paints a universal "hint pill" overlay over
-// arbitrary on-screen UI (HintPainter, 796 lines): a Vimium-style cluster of
-// keyed pills at each actionable element, with a typed-prefix highlight, a
-// matched glow, ghosting exits, and a miss flash. This mock rebuilds that scene
-// out of the REAL ThemedPillView (#17g) over a faux desktop, so it re-themes
-// across every catalog theme exactly as perch will — prism imports no app View
-// (mirrors the layout by eye only). The neon/effect-border row (deferred from the
-// t-yc68 mock) is now FILLED by #17k: the bottom row carries the animated effect
-// border on every pill shape via ThemedPillView's `borderEffect` knob (built on
-// #17d's AnimatedBorderView).
+// prism — perch mock chrome. perch puts a keyed pill on each actionable element of
+// the screen, with a typed-prefix highlight, a matched glow, pills that leave, and
+// a miss flash. It draws them all with one `ThemedPillCanvasView`. This mock builds
+// the scene out of `ThemedPillView`, which has the same look, over a faux desktop,
+// so it re-themes with the catalog. The sizes are the kit's; `PillShowcase.swift`
+// has perch's. prism imports no app View (mirrors the layout by eye only). The
+// bottom row carries the animated effect border on every pill shape via
+// ThemedPillView's `borderEffect` knob (built on #17d's AnimatedBorderView).
 
 import SwiftUI
 import AppKit
 import PaletteKit   // ResolvedPalette
-import ThemeKitUI   // ThemedPillView (the merged perch hint-pill widget)
+import ThemeKitUI   // ThemedPillView
 import Effects       // borderEffectFor, EffectSpec — the #17k effect-border row
 // NOTE: SpecimenBox, elevate, sysFont, uiScale are prism-LOCAL (Specimens.swift /
 // Gallery.swift).
 
 /// A miniature of perch's overlay: real `ThemedPillView` hints scattered at
-/// element-anchor positions over a faux desktop. Stages the full range #17g
-/// covers — idle + matched(glow) + ghosting + miss + corner badge + the
-/// underline/tag/circle shapes + the two-color typed prefix — so the live card
-/// proves perch's chrome rebuilds from sill parts on every theme. Pills are
-/// frosted (`surfaceAlpha 0.3`) for perch's floating look; on an animatable theme
-/// the card's 30 Hz `TimelineView` drives `p`, so the matched glow breathes live.
+/// element-anchor positions over a faux desktop: idle + matched(glow) + ghosting +
+/// miss + corner badge + the underline/tag/circle shapes + the two-color typed
+/// prefix. Pills are frosted at `surfaceAlpha 0.3`, perch's value on a dark theme;
+/// on an animatable theme the card's 30 Hz `TimelineView` drives `p`, so the
+/// matched glow breathes live.
 struct MockPerchOverlay: View {
     let p: ResolvedPalette
     let themeName: String
@@ -66,10 +63,9 @@ struct MockPerchOverlay: View {
         }
     }
 
-    /// The #17k payoff — the row deferred from the t-yc68 mock. Every pill shape
-    /// (pill / square / circle / tag / neon-underline) carries the animated
-    /// `borderEffect`, so the rim cycles + blooms live on an animatable theme and
-    /// rests to the static border when the master effects toggle is off.
+    /// Every pill shape (pill / square / circle / tag / neon-underline) with the
+    /// animated `borderEffect`: the rim cycles + blooms live on an animatable theme
+    /// and rests to the static border when the master effects toggle is off.
     private var effectBorderRow: some View {
         let fx = rowEffect
         return VStack(alignment: .leading, spacing: 6) {
@@ -98,8 +94,8 @@ struct MockPerchOverlay: View {
     }
 
     /// A frosted idle/matched hint with a two-color typed prefix. `scale`/`opacity`
-    /// feed `ThemedPillView`'s transform/opacity passthrough — the exact channel
-    /// perch's ghost/appear/match drivers push, so the mock exercises the real rail.
+    /// feed `ThemedPillView`'s transform/opacity passthrough; perch moves its pills
+    /// through the same two fields of `ThemedPillCanvasView.Pill`.
     private func hint(_ label: String,
                       state: ThemedPillView.State = .idle,
                       badge: String? = nil,

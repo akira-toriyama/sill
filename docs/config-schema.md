@@ -252,9 +252,6 @@ Per app:
 - **chord** — its whole `SchemaDescriptor` declaration can be said in `Spec`. On
   2026-12-22 that declaration, run through a scratch adapter, emitted the schema
   chord commits, apart from the changes in the `EmitOptions` row.
-- **perch** — the three tables with free names (`overlay.themes`, `behavior`,
-  `search.synonyms`) decode through `.tables` and `.map`. A test that looks a
-  default up through `Section.fields` keeps working for plain sections.
 - **wand** — `[[cast.cursor.rule]]`, `[[cast.focused.rule]]` and
   `[[tome.cursor.item]]` decode through `.rows`.
 - **facet** — `[[exclude]]`, `[[rule]]` and `[desktop.N]` with its `section` rows

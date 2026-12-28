@@ -6,8 +6,7 @@ and what is it doing. It also signs an installed app and restarts its daemon
 ([Signing the installed app](#signing-the-installed-app)). Its one type is
 `DaemonLink`. The mechanism and every guarantee are written once, in the header of
 [`Sources/DaemonKit/DaemonLink.swift`](../Sources/DaemonKit/DaemonLink.swift);
-this page is the guide: how to declare the link, what each half calls, and how
-each app moves onto it.
+this page is the guide: how to declare the link, and what each half calls.
 
 ## Why it exists
 
@@ -173,31 +172,6 @@ static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
   not change that; stderr says it. Exit 1 means that the app was not signed: no
   app, no identity, or codesign failed. Exit 3 keeps its one meaning, "no daemon
   is running", and this verb needs no daemon, so do not declare `needsDaemon`.
-
-## Moving an app onto it
-
-Delete, per app, and call the link instead:
-
-| app | delete | becomes |
-|---|---|---|
-| perch | `enum DaemonLink` in PerchCLI.swift (`post`, `isServerRunning`), `noDaemon`, the hand-written `showStatus`, `writeStatus`'s `try? text.write(toFile: statusPath …)`, `installControlObserver`'s DNC block, `controlNotificationName` / `statusPath` as standalone constants | `link.send`, `link.showStatus()`, `link.writeStatus`, `link.observe`, `link.doctorCheck()` in Doctor.swift |
-| wand | `isServerRunning` and `runClient` (Commands+Tome.swift), `runShow` (Commands+Diagnostics.swift), the daemon line of `doctor`, `installCLIControl`'s DNC block and its userInfo unpacking | the same calls; `tome --open` posts its userInfo through `send`, and the daemon reads `message.strings` / `message.numbers` |
-| chord | `Control.postAndWait`'s use as a liveness check, the doctor's socket-as-liveness line | `requireRunning` + `post`, `doctorCheck()`. See below |
-
-Each app also claims the lock at the top of its daemon path, and the formula's
-`brew services` and stop.sh need nothing new: stop.sh waits for the process to
-exit, and the exit drops the lock.
-
-### chord
-
-chord's wire differs from the other three: it posts the COMMAND as the
-notification name (`chord.reload`) with `com.chord.app.control` as the object.
-`post` and `observe` use one name and the command as the object, so adopting
-them changes chord's wire. A CLI from the new release talking to a daemon from
-the old one (an upgrade before the daemon restarts) is then a silent no-op; the
-release notes should say "restart the daemon". `postAndWait`'s ack goes with
-it: liveness, its real job, is now exact. chord's query socket stays — it is a
-reply channel, which DaemonKit does not offer.
 
 ## Decisions
 
