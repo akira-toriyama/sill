@@ -385,18 +385,32 @@ final class ThemedListOwnLookTests: XCTestCase {
     func testTheGhostHasAWidthAScaleAndAnOpacityOfItsOwn() {
         let one = [ListItem(id: "a", primary: "Title")]
         let lift = ListPreview<String>(dragSource: "a")
-        func ghost(_ opacity: CGFloat = 1, _ configure: @escaping (inout ThemedListStyle) -> Void) -> CGRect {
-            fillBox(shot(one, style { $0.highlightsDragGhost = true; configure(&$0) }, lift), opacity)
+        // In a window: without one, a faded picture with a shadow is not drawn in the
+        // colours that the screen has.
+        func picture(_ configure: (inout ThemedListStyle) -> Void) -> Raster {
+            let window = OffscreenWindow(ThemedListView(items: one, style: style(configure), palette: theme, preview: lift),
+                                         width: width, height: 200)
+            defer { window.close() }
+            return drawn(window.picture)
+        }
+        func ghost(_ opacity: CGFloat = 1, _ configure: (inout ThemedListStyle) -> Void) -> CGRect {
+            fillBox(picture { $0.highlightsDragGhost = true; configure(&$0) }, opacity)
         }
         // 3 pt of the row are outside its fill, on both sides.
         assertBox(ghost { _ in }, CGRect(x: 15, y: 22, width: 270, height: 26), "the kit's")
         assertBox(ghost { $0.dragGhostInset = 0 }, CGRect(x: 3, y: 22, width: 294, height: 26), "as wide as the row")
         assertBox(ghost { $0.dragGhostInset = 0; $0.dragGhostScale = 0.5 },
                   CGRect(x: 76.5, y: 28.5, width: 147, height: 13), "half")
-        assertBox(ghost(0.6) { $0.dragGhostOpacity = 0.6 }, CGRect(x: 15, y: 22, width: 270, height: 26), "see-through")
-        // The kit's own card, whose accent is the border.
-        let card = shot(one, style { $0.dragGhostOpacity = 0.6 }, lift)
-        assertHue(color(card, 150, 22), is: fill(0.6), "the border", tolerance: 0.06)
+        let faded = picture { $0.highlightsDragGhost = true; $0.dragGhostOpacity = 0.6 }
+        assertBox(fillBox(faded, 0.6), CGRect(x: 15, y: 22, width: 270, height: 26), "see-through")
+        assertHue(color(faded, 200, 35), is: fill(0.6), "the fill", tolerance: 0.02)
+        // The kit's own card, whose accent is the border. On a 1x screen the border covers
+        // its pixels in part, so it is compared with the border of the opaque card.
+        let border = color(picture { _ in }, 150, 22)
+        assertHue(color(picture { $0.dragGhostOpacity = 0.6 }, 150, 22),
+                  is: blend(NSColor(srgbRed: border.r, green: border.g, blue: border.b, alpha: 0.6), on: theme.background!),
+                  "the border", tolerance: 0.02)
+        XCTAssertGreaterThan(border.b - sRGB(theme.background!).b, 0.3, "the border is in the picture")
     }
 
     /// The list with a row held at `grab`, which is where the drag begins, and moved to `p`.
