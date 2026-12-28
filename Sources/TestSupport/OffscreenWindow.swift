@@ -19,6 +19,7 @@ public final class OffscreenWindow {
     private let window: Window
     private let height: CGFloat
     private var clicks = 0
+    private var isPressed = false
 
     public init<V: View>(_ view: V, width: CGFloat, height: CGFloat) {
         self.height = height
@@ -29,7 +30,12 @@ public final class OffscreenWindow {
         window.orderBack(nil)
         settle()
     }
-    public func close() { window.orderOut(nil) }
+    /// Also lets go of the mouse, far from the window: on macOS 27 no gesture begins in
+    /// the next window while a press in this one has not ended.
+    public func close() {
+        if isPressed { release(CGPoint(x: -10_000, y: -10_000)) }
+        window.orderOut(nil)
+    }
     /// The pixels the view shows now.
     public var picture: Raster { rasterize(window.contentView!) }
 
@@ -43,6 +49,7 @@ public final class OffscreenWindow {
 
     private func mouse(_ type: NSEvent.EventType, _ p: CGPoint) {
         if type == .leftMouseDown { clicks += 1 }
+        isPressed = type != .leftMouseUp
         window.sendEvent(NSEvent.mouseEvent(
             with: type, location: NSPoint(x: p.x, y: height - p.y), modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,

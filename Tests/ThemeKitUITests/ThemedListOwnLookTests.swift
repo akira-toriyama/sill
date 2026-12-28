@@ -362,11 +362,6 @@ final class ThemedListOwnLookTests: XCTestCase {
         let upright = held(tilts: false), leaning = held(tilts: true)
         XCTAssertEqual(ghostTop(upright, 100), ghostTop(upright, 250), accuracy: 0.6)
         XCTAssertEqual(ghostTop(upright, 100), 90 - 13, accuracy: 0.6, "centred on the pointer")
-        XCTAssertNotEqual(upright.px, leaning.px)
-        // On macOS 27 (CI) the picture has no leaning ghost where the upright one is, so
-        // the angle is measured on older systems only.
-        if #unavailable(macOS 27) {
-            XCTAssertGreaterThan(abs(ghostTop(leaning, 100) - ghostTop(leaning, 250)), 4)
-        }
+        XCTAssertGreaterThan(abs(ghostTop(leaning, 100) - ghostTop(leaning, 250)), 4)
     }
 }
