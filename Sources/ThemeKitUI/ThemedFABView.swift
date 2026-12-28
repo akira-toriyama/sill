@@ -40,10 +40,10 @@ public struct ThemedFABView: View {
     var previewFocused: Bool
     var onTap: (() -> Void)?
 
-    @State private var hovered = false
-    @State private var pressed = false
-    @State private var flashing = false      // a keyboard-flash activation is in flight
-    @State private var hitSize: CGSize = .zero
+    @ViewState private var hovered = false
+    @ViewState private var pressed = false
+    @ViewState private var flashing = false      // a keyboard-flash activation is in flight
+    @ViewState private var hitSize: CGSize = .zero
     @FocusState private var keyFocused: Bool
 
     public init(palette: ResolvedPalette? = nil, variant: ThemedFAB.Variant = .circular,

@@ -65,15 +65,15 @@ public struct ThemedChipView: View {
     /// What a press armed, so the release routes to the right action.
     private enum PressTarget { case none, body, delete }
 
-    @State private var hovered = false
-    @State private var deleteHovered = false
-    @State private var pressTarget: PressTarget = .none
+    @ViewState private var hovered = false
+    @ViewState private var deleteHovered = false
+    @ViewState private var pressTarget: PressTarget = .none
     /// Whether the pointer is still over the armed target (gates the press
     /// visual; a drag off cancels it, a drag back re-arms).
-    @State private var pressArmed = false
-    @State private var chipSize: CGSize = .zero
+    @ViewState private var pressArmed = false
+    @ViewState private var chipSize: CGSize = .zero
     /// The × icon's own frame in chip space (`.null` ⇒ no ×).
-    @State private var deleteFrame: CGRect = .null
+    @ViewState private var deleteFrame: CGRect = .null
     @FocusState private var keyFocused: Bool
 
     /// The chip's own coordinate space — hover, press and the × frame are all

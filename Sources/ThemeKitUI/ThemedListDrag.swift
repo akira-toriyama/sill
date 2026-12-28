@@ -143,7 +143,7 @@ struct OptionalHelp: ViewModifier {
 /// A `ThemedListView`'s inputs as of its last render, for the pointer drag
 /// (`ThemedListView.current`). A reference, because the closures that read it
 /// belong to rows SwiftUI may already have removed. It holds the inputs and not
-/// the view: the view's `@State` storage owns this object, so that would be a
+/// the view: the view's `@ViewState` storage owns this object, so that would be a
 /// retain cycle.
 @MainActor
 final class ListDragInputs<ID: Hashable & Sendable> {

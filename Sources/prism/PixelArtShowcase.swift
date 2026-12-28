@@ -83,7 +83,7 @@ struct MockPixelArt: View {
     let p: ResolvedPalette
     /// Bumped by the `↺ replay` button — re-identifies the live cards so they
     /// rebuild and restart their animation clocks from t=0.
-    @State private var replay = 0
+    @ViewState private var replay = 0
 
     /// One black arcade panel wrapping a live view (the sprites read on near-black
     /// regardless of the card's theme).

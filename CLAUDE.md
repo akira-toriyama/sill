@@ -95,6 +95,8 @@ resolved は、ここで最も混同しやすい対である。残りの用語�
 **`ThemeKitUI`** がそれを包み、公開の **SwiftUI** の front、つまり widget の既定の front になる。AppKit を残すのは、
 避けられない床 3 個だけ — IME の field editor、nonactivating の panel/popup の殻、選択可能なリッチテキスト/markdown の
 描画コア（**AppKit 使用可ポリシー** を見る）。
+view の状態は、SwiftUI の `@State` ではなく `@ViewState` で宣言する。macOS 27 の SDK の `@State` は、Xcode の無い Mac
+では build できない（理由は `Sources/ThemeKitUI/ViewState.swift`、検査は `scripts/view-state.sh`）。
 widget が sill に入るのは、そうしなければ 2 つ以上のアプリが手で描くことになるとき（rule of three）。どの widget も、
 `prism` の showcase を**必ず**足す。showcase は 2 つの view からなる。1 つは `ThemeKitUI` の中の SwiftUI の view
 `Themed<Widget>View` で（2026-08-02 から SwiftUI ネイティブ。AppKit は登録済みの床を通してだけ）、prism が import する。

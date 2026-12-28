@@ -54,7 +54,7 @@ struct IconEffectPlayer: ViewModifier {
     /// Hold this frame of the play instead (a preview's still).
     let frozen: FrozenFrame?
 
-    @State private var plays = 0
+    @ViewState private var plays = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {

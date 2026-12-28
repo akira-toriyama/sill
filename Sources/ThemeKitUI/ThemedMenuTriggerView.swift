@@ -24,14 +24,14 @@ public struct ThemedMenuTriggerView: View {
     private var filters = false
 
     /// The retained controller + its anchor, shared between the proxy (which
-    /// creates both) and the button's tap (which presents). A class in `@State`
+    /// creates both) and the button's tap (which presents). A class in `@ViewState`
     /// so the SwiftUI value struct can be recreated freely while the menu — a
     /// stateful controller owning a panel + monitors — survives.
     @MainActor private final class MenuHolder {
         var menu: ThemedMenu?
         weak var anchor: NSView?
     }
-    @State private var holder = MenuHolder()
+    @ViewState private var holder = MenuHolder()
 
     public init(palette: ResolvedPalette? = nil, title: String = "Actions",
                 trailingSymbol: String? = "caret-down",

@@ -272,9 +272,9 @@ struct MockList: View, ShowcaseBench {
     var cellSpacing: CGFloat { 6 }
     let p: ResolvedPalette
     // Live collapse state for the tree cell — clicking a header animates via this binding.
-    @State private var treeCollapsed: Set<String> = ["build", "archive"]
+    @ViewState private var treeCollapsed: Set<String> = ["build", "archive"]
     // Live multi-selection (⌘/⇧-click to change) — starts with a 3-row range selected.
-    @State private var multiSelection: Set<String> = ["m2", "m3", "m4"]
+    @ViewState private var multiSelection: Set<String> = ["m2", "m3", "m4"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -746,7 +746,7 @@ struct MockList: View, ShowcaseBench {
     // these as a COMPACT Overview while the full grid lives in Specimens (the whole
     // `mock` — i.e. `body`). Per-cell CONTENT is byte-identical to `body`; the ONLY
     // difference is the two LIVE-interactive cells (tree collapse · multi-select): a
-    // `static func` has no `@State`, so here they use a STATIC representation — a
+    // `static func` has no `@ViewState`, so here they use a STATIC representation — a
     // `.constant` collapse set (matching body's initial state) and a `preview`
     // selection. That's harmless: only `prefix(2)` (the two static facet/wand
     // specimens) is ever rendered through this, so the interactive cells keep their
@@ -806,7 +806,7 @@ struct MockList: View, ShowcaseBench {
                     300, 188, p)),
 
             // LIVE in `body` (collapsed: $treeCollapsed). Static here: a `.constant`
-            // collapse set matching body's initial @State ["build","archive"].
+            // collapse set matching body's initial @ViewState ["build","archive"].
             ("tree · indent + collapsible sections (click a header → animates ▾ / ▸)",
              chrome(ThemedListView(items: treeItems(),
                                    collapsed: .constant(["build", "archive"]),
@@ -843,7 +843,7 @@ struct MockList: View, ShowcaseBench {
                     260, 150, p)),
 
             // LIVE in `body` (selection: $multiSelection). Static here: a `preview`
-            // selection matching body's initial @State ["m2","m3","m4"].
+            // selection matching body's initial @ViewState ["m2","m3","m4"].
             ("multi-select · ⌘ toggle · ⇧ range · ⌘A all (click to try)",
              chrome(ThemedListView(items: multiItems(),
                                    style: makeStyle { $0.selectionMode = .multiple; $0.showsDividers = true },
@@ -871,7 +871,7 @@ struct MockList: View, ShowcaseBench {
 /// right-click on empty list space reports nothing (no row under the pointer).
 private struct SecondaryClickListDemo: View {
     let p: ResolvedPalette
-    @State private var last = "—"
+    @ViewState private var last = "—"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

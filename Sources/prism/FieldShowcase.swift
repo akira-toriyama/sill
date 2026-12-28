@@ -72,9 +72,9 @@ struct MockField: View, ShowcaseBench {
 /// through the `Binding<String>` (the facet-3 live-filter wiring).
 private struct ControlledFieldDemo: View {
     let p: ResolvedPalette
-    @State private var query = "ker"
-    @State private var focused = false
-    @State private var lastKey = "—"
+    @ViewState private var query = "ker"
+    @ViewState private var focused = false
+    @ViewState private var lastKey = "—"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -102,9 +102,9 @@ private struct ControlledFieldDemo: View {
 /// refuses, and the status line says so — the marked text is the IME's.
 private struct HandleFieldDemo: View {
     let p: ResolvedPalette
-    @State private var text = "office"
-    @State private var handle = ThemedTextFieldHandle()
-    @State private var status = "—"
+    @ViewState private var text = "office"
+    @ViewState private var handle = ThemedTextFieldHandle()
+    @ViewState private var status = "—"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

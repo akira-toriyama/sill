@@ -14,13 +14,13 @@ struct MockThumbnailGrid: View {
     // Live interaction state so the maintainer can verify the #17e interaction fixes
     // right here in prism: ⌘-click multi-select (the set grows) and double-click /
     // Return activation (the status line below updates).
-    @State private var selection: Set<String> = ["c0"]
-    @State private var lastActivated: String = "—"
+    @ViewState private var selection: Set<String> = ["c0"]
+    @ViewState private var lastActivated: String = "—"
 
     // Live DnD state (t-n3be): drag a cell onto another and the two swap — the
     // real pointer path (resolve → ring → ghost → commit), not a mock.
-    @State private var dndOrder: [Int] = Array(0..<6)
-    @State private var lastDrop: String = "—"
+    @ViewState private var dndOrder: [Int] = Array(0..<6)
+    @ViewState private var lastDrop: String = "—"
 
     private func swatch(_ nsColor: NSColor, _ size: CGFloat = 120) -> NSImage {
         let img = NSImage(size: NSSize(width: size, height: size))

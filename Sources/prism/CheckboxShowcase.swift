@@ -11,7 +11,7 @@ import ThemeKitUI
 
 struct MockCheckbox: View, ShowcaseBench {
     let p: ResolvedPalette
-    @State private var on = true
+    @ViewState private var on = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

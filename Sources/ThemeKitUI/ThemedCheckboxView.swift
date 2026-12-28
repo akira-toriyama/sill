@@ -43,13 +43,13 @@ public struct ThemedCheckboxView: View {
     // widget toggled its own `isChecked` the same way); a change to the
     // `isChecked` / `isIndeterminate` arguments re-drives it (controlled
     // component — the host may override from inside `onChange`).
-    @State private var checkedState: Bool
-    @State private var indeterminateState: Bool
+    @ViewState private var checkedState: Bool
+    @ViewState private var indeterminateState: Bool
 
-    @State private var hovered = false
-    @State private var pressed = false
-    @State private var flashing = false      // a keyboard-flash activation is in flight
-    @State private var hitSize: CGSize = .zero
+    @ViewState private var hovered = false
+    @ViewState private var pressed = false
+    @ViewState private var flashing = false      // a keyboard-flash activation is in flight
+    @ViewState private var hitSize: CGSize = .zero
     @FocusState private var keyFocused: Bool
 
     public init(palette: ResolvedPalette? = nil, size: ThemedCheckbox.Size = .medium,
@@ -70,8 +70,8 @@ public struct ThemedCheckboxView: View {
         self.previewChecked = previewChecked
         self.previewIndeterminate = previewIndeterminate
         self.onChange = onChange
-        self._checkedState = State(initialValue: isChecked)
-        self._indeterminateState = State(initialValue: isIndeterminate)
+        self._checkedState = ViewState(initialValue: isChecked)
+        self._indeterminateState = ViewState(initialValue: isIndeterminate)
     }
 
     // MARK: - Metrics (mirror ThemedCheckbox — a divergence here shows up in

@@ -32,7 +32,7 @@ public struct ThemedSkeletonView: View {
     /// The one-time first-appearance moment — the MUI 0.5 s initial delay
     /// counts from here and never again (a later layout / theme pass must not
     /// re-introduce a dead pause).
-    @State private var appeared: Date?
+    @ViewState private var appeared: Date?
 
     public init(palette: ResolvedPalette? = nil, variant: ThemedSkeleton.Variant = .text,
                 animation: ThemedSkeleton.Animation = .pulse, width: CGFloat? = nil,

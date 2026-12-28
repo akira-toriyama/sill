@@ -74,7 +74,7 @@ struct ShimmerPlaceholder: View {
     let palette: ResolvedPalette
     /// A frozen sweep position (0…1 across the travel); nil = animate live.
     var frozenPhase: CGFloat? = nil
-    @State private var travel: CGFloat = -1
+    @ViewState private var travel: CGFloat = -1
     /// A band sweeping across the cell FOREVER is the strongest motion in this
     /// module, so Reduce Motion drops the sweep entirely and leaves the muted
     /// fill — the same resting state `ThemedSkeleton` falls back to, so the two
