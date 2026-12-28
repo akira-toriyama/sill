@@ -791,12 +791,41 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// each drag: the rows move under the place where it began.
     private func heldRow(of value: DragGesture.Value) -> ID? {
         if let held = dragInputs.held, held.start == value.startLocation { return held.row }
-        let rows = visible
-        let i = rowIndex(atDocY: value.startLocation.y,
-                         geom: rows.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) })
-        let row = i.map { rows[$0] }.flatMap { isDragSource($0) ? $0.id : nil }
+        let row = row(atContentY: value.startLocation.y).flatMap { isDragSource($0) ? $0.id : nil }
         dragInputs.held = (value.startLocation, row)
         return row
+    }
+
+    /// The visible rows and the place of each in the content, from the heights of the
+    /// rows before it. Not the measured places (`geomMap`): `LazyVStack` lays out only
+    /// the rows near the viewport, and the pointer of a lift also aims at the others.
+    private var rowPlaces: (rows: [ListItem<ID>], geom: [RowGeom]) {
+        let rows = visible
+        var y: CGFloat = 0
+        return (rows, rows.map { item in
+            let height = item.laidOutHeight(metrics)
+            defer { y += height }
+            return RowGeom(yOffset: y, height: height)
+        })
+    }
+
+    /// `y` of the content, as `places` has it. A section header that is pinned to the top
+    /// of the viewport is drawn away from its place, over other rows: a point on it is
+    /// that point of the header in its place.
+    private func placedY(_ y: CGFloat, in places: (rows: [ListItem<ID>], geom: [RowGeom])) -> CGFloat {
+        for (item, place) in zip(places.rows, places.geom) {
+            guard case .sectionHeader = item.kind, let drawn = geom(item.id),
+                  abs(drawn.yOffset - place.yOffset) > 0.5,
+                  y >= drawn.yOffset, y < drawn.yOffset + drawn.height else { continue }
+            return place.yOffset + y - drawn.yOffset
+        }
+        return y
+    }
+
+    /// The row at `y` of the content.
+    private func row(atContentY y: CGFloat) -> ListItem<ID>? {
+        let places = rowPlaces
+        return rowIndex(atDocY: placedY(y, in: places), geom: places.geom).map { places.rows[$0] }
     }
 
     private func pointerDragMoved(_ id: ID, to location: CGPoint) {
@@ -827,9 +856,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         if location.x < -dropEscapeMargin || location.x > contentWidth + dropEscapeMargin {
             ds.target = nil
         } else {
-            let geomArr = visible.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) }
-            ds.target = pointerDropTarget(atDocY: location.y, source: ds.source,
-                                          chunkIDs: ds.chunkIDs, geom: geomArr)
+            let places = rowPlaces
+            ds.target = pointerDropTarget(atDocY: placedY(location.y, in: places), source: ds.source,
+                                          chunkIDs: ds.chunkIDs, geom: places.geom)
         }
         dragState = ds
     }
@@ -1125,9 +1154,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     private var pointedRow: ID? {
         if let preview { return preview.hovered }
         guard let ds = dragState, !ds.isKeyboard else { return nil }
-        let rows = visible
-        return rowIndex(atDocY: ds.location.y, geom: rows.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) })
-            .map { rows[$0].id }
+        return row(atContentY: ds.location.y)?.id
     }
 
     package func rowDrop(_ id: ID, band: DropBand? = nil, lineBelow: ID? = nil) -> RowDrop? {
