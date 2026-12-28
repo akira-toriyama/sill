@@ -230,6 +230,9 @@ private func ownLookStyle() -> ThemedListStyle {
         $0.accentSecondaryStrength = 0.85
         $0.draggable = true; $0.showsReorderGrip = false
         $0.highlightsDragGhost = true; $0.tiltsDragGhost = false; $0.insertionLineInset = 7
+        $0.insertionLineStaysInPointedRow = true; $0.liftedRowOpacity = 0.5
+        $0.dragGhostInset = 0; $0.dragGhostScale = 5 / 6; $0.dragGhostOpacity = 0.9
+        $0.holdsDragGhostWhereGrabbed = true; $0.dragMode = .reorderBetween
     }
 }
 
@@ -633,9 +636,10 @@ struct MockList: View, ShowcaseBench {
                 let items = ownLookItems(p)
                 ForEach([("sizes · types · accentInk · disabledInk — a look the density table does not hold",
                           ListPreview(highlight: "caption")),
-                         ("highlightsDragGhost · insertionLineInset — a drag in that look",
-                          ListPreview(dragSource: "caption",
-                                      dropTarget: DropTarget(placement: .between(beforeID: "none"))))],
+                         ("dragGhost… · liftedRowOpacity · insertionLine… — a drag in that look",
+                          ListPreview(highlight: "caption", dragSource: "caption",
+                                      dropTarget: DropTarget(placement: .between(beforeID: "none"))).hovering("plain")),
+                         ("holdsDragGhostWhereGrabbed — live: drag a row", nil)] as [(String, ListPreview<String>?)],
                         id: \.0) { caption, preview in
                     cell(caption) {
                         ThemedListView(items: items, style: ownLookStyle(), palette: p, preview: preview)

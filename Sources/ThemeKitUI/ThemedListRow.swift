@@ -150,10 +150,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             .background(rowBackground)
             .overlay(alignment: .bottom) { bottomRule }
             .overlay(outlineRing)
-            // One veil, two voices: the transient drag lift and the host's
-            // standing `isDimmed` (parked rows) share the fade — same weight,
-            // so the two never disagree about what "faded" looks like.
-            .opacity((dimmed || item.isDimmed) ? 0.4 : 1)
+            .modifier(RowVeil(isDimmed: dimmed || item.isDimmed, lifted: dimmed ? style.liftedRowOpacity : nil))
             .overlay { dropOverlay }       // drop affordance at full opacity, above the dim
             .modifier(RowAX(vends: style.vendsRowAXElements && item.asRow.isSelectable,
                             flattens: style.flattensRowAXChildren,
@@ -269,6 +266,9 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                     Color.clear.frame(width: metrics.gapImageToText)
                 }
                 headerContent(subtitle: subtitle)
+                    // A title that would start between two pixels starts on the upper one,
+                    // where AppKit draws a label. SwiftUI takes the lower one.
+                    .offset(y: -0.01)
                 Spacer(minLength: 0)
                 if showsGrip { reorderGrip }
             }
@@ -703,6 +703,25 @@ private struct Inked: ViewModifier {
 extension View {
     fileprivate func inked(_ ink: RowInk, _ vibrancy: Vibrancy?) -> some View {
         modifier(Inked(ink: ink, vibrancy: vibrancy))
+    }
+}
+
+/// One veil, two voices: the transient drag lift and the host's standing `isDimmed`
+/// (parked rows) share the fade — same weight, so the two never disagree about what
+/// "faded" looks like. `lifted` is `ThemedListStyle.liftedRowOpacity` on a lifted row.
+private struct RowVeil: ViewModifier {
+    let isDimmed: Bool
+    let lifted: CGFloat?
+    /// INVARIANT — `content` stays where it is in the view tree. In a branch over `lifted`
+    /// the row became another view when its own drag began, and macOS 27 ended that drag at
+    /// the next scroll: on 27.0.1 at the first drop target, which asks for one. So the
+    /// picture is a second copy of the row, over the first. `compositingGroup()` is on the
+    /// copy alone, because it stops `usesVibrantInks`.
+    func body(content: Content) -> some View {
+        content.opacity(lifted != nil ? 0 : isDimmed ? 0.4 : 1)
+            .overlay {
+                if let lifted { content.compositingGroup().opacity(lifted).allowsHitTesting(false) }
+            }
     }
 }
 

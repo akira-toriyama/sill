@@ -27,3 +27,7 @@ API breakage: constructor NSColor.init(_:) has been removed
 # prism's filter samples. `previewContent(_:filter:palette:_:)` took its place,
 # with a closure that sets the menu up. The differ reports `package` names too.
 API breakage: func ThemedMenu.previewFiltering(_:filter:palette:) has been removed
+
+# why: `package` access, so no consumer could call it. The function gained
+# `lineBelow:`, which has a default, so the calls in sill's own tests still compile.
+API breakage: func ThemedListView.rowDrop(_:band:) has been renamed to func rowDrop(_:band:lineBelow:)

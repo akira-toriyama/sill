@@ -144,9 +144,30 @@ public struct ThemedListStyle {
     public var highlightsDragGhost: Bool = false
     /// Lean the lifted rows into the sideways motion of the pointer.
     public var tiltsDragGhost: Bool = true
+    /// How far the lifted rows under the pointer stay from both edges of the list, before
+    /// `dragGhostScale`. With 0 they are as wide as in the list. They are never narrower
+    /// than 120 pt.
+    public var dragGhostInset: CGFloat = 12
+    /// The size of the lifted rows under the pointer, as a multiple of their size in the list.
+    public var dragGhostScale: CGFloat = 1
+    /// The opacity of the lifted rows under the pointer, as one picture.
+    public var dragGhostOpacity: CGFloat = 1
+    /// Hold the lifted rows at the point of them that the pointer was on when the drag
+    /// began, in the place of their middle. They then follow the pointer past the edges of
+    /// the list too, which cuts them off there.
+    public var holdsDragGhostWhereGrabbed: Bool = false
+    /// The opacity of a lifted row in its place in the list, where the row is one picture:
+    /// its text and its fill let the same share of the list through. `usesVibrantInks`
+    /// does not add the greys of such a row to the blur. nil (default): each part of the
+    /// row is drawn at 0.4 on its own.
+    public var liftedRowOpacity: CGFloat? = nil
     /// How far the insertion line stays from both edges of the list. nil (default): the
     /// line runs from the text of the row, where it starts with a dot, to the edge.
     public var insertionLineInset: CGFloat? = nil
+    /// Draw the insertion line in the row that the pointer is on: a pointer in its lower
+    /// half has the line along the lower edge of that row. false (default): the line is
+    /// along the upper edge of the row below the gap, wherever the pointer is.
+    public var insertionLineStaysInPointedRow: Bool = false
 
     public init() {}
 
