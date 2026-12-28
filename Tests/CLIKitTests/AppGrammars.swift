@@ -15,9 +15,8 @@
 // is `facet query --status`. The spelling that facet chose is in its
 // `FacetApp+Grammar.swift`; what this table proves is that the shape fits.
 //
-// glance, the last table, is the one grammar without domains: its flags are the
-// ones of glance 75d4e1a (2026-12-23). It is not in `apps`, whose tests walk
-// domains.
+// glance is the one app whose grammar has no domains: its flags are the ones of
+// glance 75d4e1a (2026-12-23). It is not in `apps`, whose tests walk domains.
 //
 // `noCommand` and `flagless`, below glance, are no app's: they are the two
 // grammars whose whole command line is `--help` and `--version`.
