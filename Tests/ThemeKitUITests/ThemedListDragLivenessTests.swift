@@ -14,6 +14,10 @@
 // Either way the release used to commit a source, or a target, that the user
 // was not looking at.
 //
+// Since projects t-jjss the list has one gesture, on the stack of its rows, and
+// no row has its own. It outlives every row, on macOS 27 too, so the lift has to
+// follow the rows by itself in each of these cases.
+//
 // These cases drive the REAL gesture: mouse and key events are sent to an
 // offscreen window, and the drops the host receives are the assertion.
 //
@@ -213,8 +217,7 @@ final class ThemedListDragLivenessTests: XCTestCase {
         b.model.items = b1InSectionA                      // SwiftUI rebuilds B1 in its new section
         b.settle()
         try b.drag(to: "N"); try b.release(over: "N")
-        let expected = if #available(macOS 27, *) { [Drop]() } else { [drop("B1", onto: "N")] }
-        XCTAssertEqual(b.model.drops, expected,
+        XCTAssertEqual(b.model.drops, [drop("B1", onto: "N")],
                        "N is under the pointer, but the lifted row still resolved against the old rows")
     }
 
