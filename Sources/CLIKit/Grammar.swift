@@ -20,15 +20,17 @@ public extension CLIKit {
         /// The first line of help, after `<tool> — `.
         public let summary: String
         /// What bare `<tool>` does, for help's USAGE block (`run the daemon`).
-        /// With domains, `dispatch` returns nil for a bare argv and the app runs
-        /// that mode; without them, this names what `run` does.
+        /// In a grammar without domains it names what `run` does. In every other
+        /// grammar, `dispatch` returns nil for a bare argv and the app runs that
+        /// mode.
         public let bare: String
-        /// In help order. Empty in a grammar without domains.
+        /// In help order. Empty in a grammar without domains, and in one with no
+        /// command.
         public let domains: [Domain]
-        /// Every flag of a grammar without domains, in help order. Empty in one
-        /// with domains, whose modifiers belong to each `Domain`.
+        /// Every flag of a grammar without domains, in help order. Empty in every
+        /// other grammar: there, modifiers belong to each `Domain`.
         public let modifiers: [Modifier]
-        /// The one action of a grammar without domains. Nil in one with domains.
+        /// The one action of a grammar without domains. Nil in every other.
         public let run: Handler?
         /// The app's own exit codes, and notes on the floor's. A code help
         /// already lists (0, 2, and 3 when a verb needs the daemon) keeps the
@@ -38,7 +40,9 @@ public extension CLIKit {
         /// Prose help prints after EXIT CODES (CONFIG, DOCS, environment …).
         public let footer: String
 
-        /// A grammar with domains: `<tool> <domain> --<verb> …`.
+        /// A grammar with domains: `<tool> <domain> --<verb> …`. `domains: []` is
+        /// a grammar with no command, for an app that so far only runs: it answers
+        /// `--help` and `--version`, and refuses every other argument.
         ///
         /// Crashes with every problem listed when the table is inconsistent
         /// (a modifier no verb lists, a name declared twice, a malformed flag
@@ -54,7 +58,8 @@ public extension CLIKit {
         /// A grammar without domains, for a tool with one action:
         /// `<tool> [--<modifier> …]`. `run` gets every flag given, and an
         /// `Invocation` whose `domain` and `verb` are empty. It runs for a bare
-        /// argv too, so `dispatch` never returns nil.
+        /// argv too, so `dispatch` never returns nil. `modifiers: []` is an action
+        /// that takes no flag.
         ///
         /// Crashes on an inconsistent table, as the other `init` does.
         public init(tool: String, version: String, summary: String, bare: String,
@@ -86,8 +91,8 @@ public extension CLIKit {
         }
 
         /// The flags of a grammar without domains, as a domain whose name is
-        /// empty, so that the rules of flags are written once. Nil in a grammar
-        /// with domains, where no name may be empty.
+        /// empty, so that the rules of flags are written once. Nil in every other
+        /// grammar, where no name may be empty.
         var unnamedDomain: Domain? {
             run == nil ? nil : Domain("", summary, verbs: [], modifiers: modifiers)
         }
@@ -212,10 +217,14 @@ extension CLIKit.Grammar {
 
     /// Every way the table contradicts itself or the rules, as sentences.
     /// Empty means `init` accepts it.
+    ///
+    /// An empty list of domains, or of modifiers below, is not a problem: it
+    /// contradicts nothing, and neither parameter of `init` has a default, so a
+    /// table that forgot its commands does not compile and `[]` says there are
+    /// none. A domain with no verb is one: rule 1 makes it impossible to use.
     static func problems(tool: String, domains: [CLIKit.Domain], exitCodes: [Int32: String]) -> [String] {
         var out: [String] = []
         if !isWord(tool) { out.append("tool name '\(tool)' must be one word") }
-        if domains.isEmpty { out.append("no domains") }
 
         var seenDomains = Set<String>()
         for d in domains {
@@ -262,7 +271,6 @@ extension CLIKit.Grammar {
     static func problems(tool: String, modifiers: [CLIKit.Modifier], exitCodes: [Int32: String]) -> [String] {
         var out: [String] = []
         if !isWord(tool) { out.append("tool name '\(tool)' must be one word") }
-        if modifiers.isEmpty { out.append("no modifiers") }
         out += flagProblems(modifiers.map { ($0.flag, $0.arity) }, in: "",
                             reserved: ["--help": "help", "--version": "the version"])
         for m in modifiers where m.standalone != nil || m.needsDaemon {

@@ -19,6 +19,9 @@
 // ones of glance 75d4e1a (2026-12-23). It is not in `apps`, whose tests walk
 // domains.
 //
+// `noCommand` and `flagless`, below glance, are no app's: they are the two
+// grammars whose whole command line is `--help` and `--version`.
+//
 // Every handler is `Fixture.echo`, which prints what it received, so a
 // dispatch test can see which verb ran and with what.
 
@@ -300,4 +303,14 @@ enum Fixture {
           printf 'Hello world' | glance --title 'Greeting'
         """,
         run: echo)
+
+    // MARK: nothing but --help and --version
+
+    /// An app that so far only runs.
+    static let noCommand = CLIKit.Grammar(
+        tool: "myapp", version: "0.1.0", summary: "an empty app", bare: "run the app", domains: [])
+
+    /// One action that takes no flag.
+    static let flagless = CLIKit.Grammar(
+        tool: "once", version: "0.1.0", summary: "one action", bare: "do it", modifiers: [], run: echo)
 }

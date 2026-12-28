@@ -109,6 +109,29 @@ final class DispatchTests: XCTestCase {
               "glance: unexpected argument 'notes.md': no flag before it takes a value. See `glance --help`.")
     }
 
+    // MARK: no command, no flag
+
+    func testNoCommandAnswersHelpAndVersionOnly() {
+        let g = Fixture.noCommand
+        XCTAssertNil(dispatch([], g))
+        XCTAssertEqual(dispatch(["--help"], g), .ok(CLIKit.help(g)))
+        XCTAssertEqual(dispatch(["--version"], g), .ok("myapp 0.1.0"))
+        usage(["--foo"], g, "myapp: unknown flag '--foo'. See `myapp --help`.")
+        usage(["--versoin"], g,
+              "myapp: unknown flag '--versoin' (did you mean `myapp --version`?). See `myapp --help`.")
+        usage(["config"], g, "myapp: unexpected argument 'config'. See `myapp --help`.")
+        usage(["--version", "x"], g, "myapp: unexpected argument 'x'. See `myapp --help`.")
+    }
+
+    func testAFlaglessActionRunsForABareArgvOnly() {
+        let g = Fixture.flagless
+        XCTAssertEqual(dispatch([], g), .ok(""))
+        XCTAssertEqual(dispatch(["--help"], g), .ok(CLIKit.help(g)))
+        XCTAssertEqual(dispatch(["--version"], g), .ok("once 0.1.0"))
+        usage(["--foo"], g, "once: unknown flag '--foo'. See `once --help`.")
+        usage(["foo"], g, "once: unexpected argument 'foo': no flag before it takes a value. See `once --help`.")
+    }
+
     // MARK: usage errors — one line on stderr, exit 2, pointing at the help that answers it
 
     func testUsageErrorLines() {

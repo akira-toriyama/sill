@@ -29,6 +29,9 @@ modifies it:
 <tool> --version | -V                     the version
 ```
 
+Either shape may be empty, and then `--help` and `--version` are the whole command
+line ([A grammar with no command](#a-grammar-with-no-command)).
+
 ## Declaring a grammar
 
 ```swift
@@ -140,6 +143,34 @@ enum GlanceCLI {
   pointing at help, like CLIKit's own usage errors.
 - A modifier here cannot be `standalone` or declare `needsDaemon`: there is no verb
   to stand in for, and no daemon.
+
+## A grammar with no command
+
+An app that so far only runs declares `domains: []`:
+
+```swift
+CLIKit.Grammar(tool: "myapp", version: version, summary: "an empty app",
+               bare: "run the app", domains: [])
+```
+
+- **A bare argv is nil from `dispatch`**, as in every app that runs a daemon, and
+  `main` is the same.
+- **`--help` and `--version` answer; every other argument is a usage error**, exit 2:
+
+  ```
+  myapp: unknown flag '--foo'. See `myapp --help`.
+  myapp: unexpected argument 'config'. See `myapp --help`.
+  ```
+
+- **Help lists only what exists**: no `<domain>` line in USAGE and no block for a
+  domain (`HelpTests.testHelpOfAGrammarWithNoCommandOrNoFlag`).
+
+A tool whose one action takes no flag declares `modifiers: []` with its `run`.
+There, a bare argv runs the handler, and help has no FLAGS block.
+
+`Grammar.init` accepts both, because `domains` and `modifiers` have no default: a
+table that forgot its commands does not compile, and `[]` says there are none. A
+domain with no verb is still a grammar error, since no argv could use it.
 
 ## What argv resolves to
 

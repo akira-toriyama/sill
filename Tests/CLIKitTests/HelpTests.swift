@@ -137,6 +137,34 @@ final class HelpTests: XCTestCase {
         """)
     }
 
+    /// Nothing declared, nothing listed: no `<domain>` line, no FLAGS heading.
+    func testHelpOfAGrammarWithNoCommandOrNoFlag() {
+        XCTAssertEqual(CLIKit.help(Fixture.noCommand), """
+        myapp — an empty app
+
+        USAGE
+          myapp                run the app
+          myapp --help, -h     this help
+          myapp --version, -V  print the version
+
+        EXIT CODES
+          0   success
+          2   usage error (stderr says why)
+        """)
+        XCTAssertEqual(CLIKit.help(Fixture.flagless), """
+        once — one action
+
+        USAGE
+          once                do it
+          once --help, -h     this help
+          once --version, -V  print the version
+
+        EXIT CODES
+          0   success
+          2   usage error (stderr says why)
+        """)
+    }
+
     /// The whole help and each domain's, for every app.
     private func helps(_ g: CLIKit.Grammar) -> [String] {
         [CLIKit.help(g)] + g.domains.map { CLIKit.help(g, domain: $0.name) }

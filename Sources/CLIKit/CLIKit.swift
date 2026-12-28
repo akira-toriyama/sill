@@ -12,6 +12,9 @@
 //
 //     <tool> [--<modifier> [VALUE …] …]         run the action
 //
+// An app that so far only runs has no command: bare `<tool>`, `--help` and
+// `--version` are its whole command line.
+//
 // An app declares that shape once, as data — a `Grammar` of `Domain`s, each
 // holding `Verb`s (with their handlers) and `Modifier`s, or, without domains,
 // the `Modifier`s and one handler — and CLIKit derives everything else from the
@@ -59,6 +62,11 @@
 //      unknown flag is `unknownFlag` with the nearest flag as a hint. `--help` /
 //      `-h` and `--version` / `-V` answer wherever a flag belongs, as `--help`
 //      does after a domain. No argument at all runs the handler, with no flags.
+//      The action may take no flag at all (`modifiers: []`).
+//  10. A grammar with NO COMMAND (`domains: []`) has only the top level: no
+//      argument is the bare mode, rules 5 and 8 hold unchanged, any other flag is
+//      `unknownFlag`, and a word is `unexpectedArgument`, not `unknownDomain`,
+//      because there is no domain it could name.
 //
 // The resolution order, so a test can predict which error wins: the top-level
 // token first (rules 5–6), then the domain's tokens left to right (unknown flag,
