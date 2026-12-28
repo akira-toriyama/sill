@@ -390,7 +390,6 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             .modifier(StandaloneRowInteraction(active: !style.hosted,
                                                onTap: { handleTap(item) },
                                                onHover: { handleHover(item, $0) }))
-            .gesture(SecondaryPress(action: secondaryPress(on: item)))
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
@@ -447,14 +446,18 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return mods
     }
 
-    /// What the recognizer of `item`'s row does with a right mouse-down, or nil
-    /// where a right-click reports nothing: no seam, a hosted list, a disabled row,
-    /// a separator. The same rows as the hover report.
-    private func secondaryPress(on item: ListItem<ID>) -> ((SecondaryPress.Press) -> Void)? {
-        guard secondaryClickAction != nil, !style.hosted, !item.isDisabled else { return nil }
-        if case .separator = item.kind { return nil }
+    /// What the list's recognizer does with a right mouse-down at `location` of the
+    /// content, or nil where a right-click reports nothing: no seam, a hosted list.
+    /// It reports the row there, and nothing on a disabled row or a separator: the
+    /// same rows as the hover report.
+    private var secondaryPress: ((SecondaryPress.Press, CGPoint) -> Void)? {
+        guard secondaryClickAction != nil, !style.hosted else { return nil }
         let seam = secondaryClick
-        return { seam.press(item.id, $0) }
+        return { press, location in
+            guard let item = current.row(atContentY: location.y), !item.isDisabled else { return }
+            if case .separator = item.kind { return }
+            seam.press(item.id, press)
+        }
     }
 
     /// The row a right-click would report right now (the hovered enabled row or
@@ -575,6 +578,11 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             .frame(maxWidth: style.horizontalContentScroll ? nil : .infinity, alignment: .leading)
             .scrollTargetLayout()
             .gesture(dragGesture, isEnabled: style.draggable)
+            // Outermost, so the rows' tap and the drag are asked first. On macOS 26, a
+            // recognizer that is on and inside the drag keeps the rows from being dragged:
+            // wand's on 26.5 (capsule's `wand` profile, 2026-12-28), and on 26.7.3 those of
+            // `testADraggableRowWithTheSeamStillDrags`, with a recognizer on each row.
+            .gesture(SecondaryPress(action: secondaryPress))
             .coordinateSpace(.named(themedListContentSpace))
             .background(GeometryReader { geo in
                 Color.clear.onChange(of: geo.size.width, initial: true) { _, w in

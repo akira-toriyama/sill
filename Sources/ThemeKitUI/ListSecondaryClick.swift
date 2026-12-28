@@ -12,10 +12,10 @@
 //     ends every hover in a hosting view when typing hides the cursor, and
 //     starts none until the cursor shows again: a right-click after a typed
 //     filter finds no hovered row.
-//   * An `NSGestureRecognizer` on each row, attached through SwiftUI's
-//     `NSGestureRecognizerRepresentable` and hit-tested as the row's tap is.
-//     It needs no hover. macOS 26 sends it no right mouse-down in a window
-//     that is not key: wand's tome, facet's tree before it takes key.
+//   * An `NSGestureRecognizer` on the stack of rows, attached through SwiftUI's
+//     `NSGestureRecognizerRepresentable`. Its target is the row at the place of
+//     the press, so it needs no hover. macOS 26 sends it no right mouse-down in
+//     a window that is not key: wand's tome, facet's tree before it takes key.
 //
 // One press is reported once. The monitor runs first, as every local monitor
 // does, and the recognizer reports only a press that the monitor did not.
@@ -42,7 +42,7 @@ final class ListSecondaryClick<ID: Hashable & Sendable> {
     // monitor (the ThemedMenu pattern); dead in the owner by then.
     nonisolated(unsafe) private var monitor: Any?
     /// The `timestamp` of the right mouse-down that the monitor reported last,
-    /// so that a row's recognizer does not report the same press again.
+    /// so that the recognizer does not report the same press again.
     private var reportedPress: TimeInterval?
 
     /// A monitor is installed — true exactly while an action is bound.
@@ -75,7 +75,7 @@ final class ListSecondaryClick<ID: Hashable & Sendable> {
         return true
     }
 
-    /// Report the right mouse-down that the recognizer of row `id` took, unless
+    /// Report the right mouse-down that the recognizer took on row `id`, unless
     /// the monitor has reported that press from the hover.
     func press(_ id: ID, _ press: SecondaryPress.Press) {
         guard press.timestamp != reportedPress, let action else { return }
@@ -86,22 +86,32 @@ final class ListSecondaryClick<ID: Hashable & Sendable> {
 }
 
 /// Recognizes a right mouse-down, and nothing else: the left button stays with
-/// the row's tap and drag.
+/// the rows' tap and the list's drag.
 final class SecondaryPressRecognizer: NSGestureRecognizer {
     private(set) var press = SecondaryPress.Press(screenPoint: .zero, timestamp: 0)
+
+    private var pressInWindow = CGPoint.zero
 
     override func rightMouseDown(with event: NSEvent) {
         let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
             ?? NSEvent.mouseLocation
         press = SecondaryPress.Press(screenPoint: point, timestamp: event.timestamp)
+        pressInWindow = event.locationInWindow
         state = .recognized
+    }
+
+    /// Where the press landed: what SwiftUI's converter asks for. The base class
+    /// answers with the origin of the view (measured on macOS 27.3).
+    override func location(in view: NSView?) -> NSPoint {
+        view?.convert(pressInWindow, from: nil) ?? pressInWindow
     }
 }
 
-/// A right mouse-down on the view it is attached to: `action(press)`.
+/// A right mouse-down on the view it is attached to: `action(press, location)`,
+/// with `location` in that view's own coordinates.
 ///
-/// `action` nil turns the recognizer off, and the gesture stays attached. A row
-/// has one modifier chain with and without the seam, so a host that attaches
+/// `action` nil turns the recognizer off, and the gesture stays attached. The
+/// list has one modifier chain with and without the seam, so a host that attaches
 /// the seam later does not make SwiftUI rebuild its rows (the reason
 /// `RowPointer` gives for its own branch-free body).
 struct SecondaryPress: NSGestureRecognizerRepresentable {
@@ -112,7 +122,7 @@ struct SecondaryPress: NSGestureRecognizerRepresentable {
         var timestamp: TimeInterval
     }
 
-    let action: ((Press) -> Void)?
+    let action: ((Press, CGPoint) -> Void)?
 
     func makeNSGestureRecognizer(context: Context) -> SecondaryPressRecognizer {
         let recognizer = SecondaryPressRecognizer()
@@ -126,6 +136,6 @@ struct SecondaryPress: NSGestureRecognizerRepresentable {
 
     func handleNSGestureRecognizerAction(_ recognizer: SecondaryPressRecognizer, context: Context) {
         guard recognizer.state == .ended else { return }
-        action?(recognizer.press)
+        action?(recognizer.press, context.converter.localLocation)
     }
 }
