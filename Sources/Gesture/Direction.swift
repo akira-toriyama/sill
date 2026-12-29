@@ -1,6 +1,6 @@
 /// `L U R D` is single-letter on purpose: grep-friendly in logs and easy to
 /// type in TOML. 4-way only — diagonal / scroll-axis directions are not
-/// recognised yet (wand parity; 8-way is a later extension).
+/// recognised (wand, the one user, binds only these; 8-way is a later extension).
 public enum Direction: Character, Sendable, Hashable, CaseIterable {
     case left  = "L"
     case up    = "U"

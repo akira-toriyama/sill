@@ -66,7 +66,7 @@ AppKit** — that is what lets perch's pure `PerchCore` use the spec.
 |---|---|---|
 | facet | Palette (Core) + PaletteKit + Effects + ThemeKit + ThemeKitUI (the views) | View (`palette.foreground`…) |
 | perch | Palette (Core) + PaletteKit + Effects + Motion + ThemeKitUI (the adapter) | the overlays |
-| wand | Palette + PaletteKit + Effects | adapter |
+| wand | Palette (Core) + PaletteKit + Effects + Motion + ThemeKit + ThemeKitUI (the adapter) | the cast overlay, the tome |
 | halo | Palette (Core) + PaletteKit + Effects + ThemeKitUI (the app) | the ring |
 | glance | Palette + PaletteKit + ThemeKit (window shell) + MarkdownKitUI | panel |
 | chord | — | headless, zero need |
@@ -107,7 +107,7 @@ public struct ThemeSpec: Sendable, Hashable {
 
 13 stored fields. Colors are a pure `HexColor { rgb: UInt32; alpha: Double }`
 value type (no CoreGraphics → portable + Sendable). `FontKind` adds `.menu`
-(wand's native menu typeface). `backgroundMode` defaults from `background`
+(the typeface of macOS menus). `backgroundMode` defaults from `background`
 (nil → `.vibrancy`, else `.fixed`); **`.systemDynamic`** is a concrete fill
 with live OS inks, which the old `background == nil` gate could not express.
 No theme uses it (§7).
@@ -623,7 +623,7 @@ semver.
 
 ---
 
-## 6. Per-app migration (not done yet, except where a row says so)
+## 6. Per-app migration (done)
 
 - **facet**: done. The tree is a `ThemedListView` and the grid a `ThemedGridView`;
   the rail draws its own cells. The tree panel, the grid, the rail, the editors
@@ -634,19 +634,20 @@ semver.
   `ThemedBackdropView`, and `Effects` says how they move; the search modes draw
   their own SwiftUI. Every window is an `OverlayShell`. Its config, log, command
   line, file watching and daemon link are sill's too.
-- **wand**: `CastThemePalette` / `TomeThemePalette` (String) → `ThemeSpec`
-  (deriving hex from the shared spec via `parseColorToken`); splatoon stays
-  wand-local **motion** (no `ThemeMotion` — removed Phase A); `.menu` font +
-  the `tertiary` field cover the native launcher tiers.
+- **wand**: done. The cast overlay is SwiftUI in one `OverlayShell` per display, with
+  a `ThemedBackdropView` under each card. The fire effects are a `ParticleBurstView`
+  and an `InkSplatterView`. Each level of the tome is a `ThemedListView` in a window
+  shell, with an `AnimatedBorderView` and a `LinePetsView` around it, and its context
+  menu is a `ThemedMenu`. The two toolbar layouts are wand's own SwiftUI:
+  `ThemedToolBarView` takes no image and does not report the hovered button. The
+  themes `neon` and `splatoon` are wand's own. Its config, log, command line, file
+  watching, daemon link and gesture recognition are sill's too.
 - **halo**: done. Its ring is an `OverlayShell` that holds an
   `AnimatedBorderView` and a `LinePetsView`; its config, log, command line and
   file watching are sill's too.
 - **glance**: done. Its panel, its text and its command line are sill's
   (`ThemeKit`, `MarkdownKitUI`, `CLIKit`). It pins one preset,
   `Theme.catppuccinMocha`, and has no `--theme` or `--code-theme`.
-
-Each step keeps all apps green; any step can stop. Convention cleanup
-(rule-of-three / "extract to sill after AHA") lands last.
 
 ---
 

@@ -3,14 +3,14 @@
 // re-implements when it has to lay marks along, or round the corners of, a
 // polyline. Two pure functions plus a tiny AppKit path builder:
 //
-//   * `resampleAlongPolyline` — the arc-length WALKER (wand's `walkPath`):
+//   * `resampleAlongPolyline` — the arc-length WALKER:
 //     march a polyline emitting a point + unit-tangent every `interval` points,
-//     carrying the leftover across segment joins. The single most reusable
-//     piece of wand's trail — it drives every "marks along a path" style
-//     (pixel / ascii / arrow-chain / paws). Pure, `Double`/`(x:y:)` tuples,
+//     carrying the leftover across segment joins. It drives every
+//     "marks along a path" style of wand's trail (pixel / ascii / arrow-chain /
+//     paws). Pure, `Double`/`(x:y:)` tuples,
 //     no AppKit.
-//   * `roundedCornerPath` — soften a polyline's interior corners (wand's
-//     `buildHybridPath` straight part): each corner is cut back by `radius`
+//   * `roundedCornerPath` — soften a polyline's interior corners: each
+//     corner is cut back by `radius`
 //     (capped to half each adjacent segment so tight corners never overshoot)
 //     and bridged by a quadratic. Returns a pure `[PathStep]` description.
 //   * `nsBezierPath(_:)` — (AppKit-gated) turn a `[PathStep]` into an
@@ -23,7 +23,7 @@
 
 import Foundation
 
-// MARK: - Arc-length resampler (wand's walkPath, as a pure function)
+// MARK: - Arc-length resampler (a pure function)
 
 /// One resampled mark: a point on the polyline and the UNIT tangent (travel
 /// direction) there — enough to place + orient a glyph (a chevron, a paw).
@@ -58,8 +58,7 @@ private func leadingUnitTangent(_ points: [(x: Double, y: Double)]) -> (x: Doubl
 /// (oriented along the first non-zero segment, or `(1,0)` if none), and so is
 /// the last.
 ///
-/// Faithful port of wand's `walkPath`: leftover distance `carry`s across
-/// segment joins so the spacing stays uniform through corners. Returns `[]`
+/// Leftover distance `carry`s across segment joins so the spacing stays uniform through corners. Returns `[]`
 /// for `interval <= 0` or no points.
 public func resampleAlongPolyline(
     _ points: [(x: Double, y: Double)],
@@ -89,7 +88,7 @@ public func resampleAlongPolyline(
     // Cap with the final point (the trail head), once: when `interval` divides
     // the length, the walk has already marked it, but only to within the
     // rounding of its sums — so not `==`, and the mark moves onto the point.
-    // (wand double-emitted the head; a duplicate glyph is two stacked marks.)
+    // (A duplicate glyph is two stacked marks.)
     if let head = points.last {
         let end = marks[marks.count - 1]
         if hypot(head.x - end.point.x, head.y - end.point.y) <= interval * 1e-6 {
@@ -101,11 +100,11 @@ public func resampleAlongPolyline(
     return marks
 }
 
-// MARK: - Rounded-corner path (wand's buildHybridPath, as a pure description)
+// MARK: - Rounded-corner path (a pure description)
 
 /// One step of a pure path description — the cross-platform analog of the few
 /// `NSBezierPath` calls the trail builds. `quadCurve` is a quadratic (one
-/// control point), matching wand's `curve(to:controlPoint1:B controlPoint2:B)`.
+/// control point).
 public enum PathStep: Sendable, Equatable {
     case move(x: Double, y: Double)
     case line(x: Double, y: Double)
@@ -116,8 +115,7 @@ public enum PathStep: Sendable, Equatable {
 /// back to `P` (entering) and `Q` (leaving) by `radius` — capped to half each
 /// adjacent segment so a tight corner can't overshoot — and bridged by a
 /// quadratic through `B`. Returns a pure `[PathStep]` (move → line/quadCurve…).
-/// Faithful port of wand's `buildHybridPath` straight part (pass `lineWidth*4`
-/// as `radius` for wand's look). `< 2` points → just the move (or empty).
+/// wand passes `lineWidth * 4` as `radius`. `< 2` points → just the move (or empty).
 public func roundedCornerPath(
     _ points: [(x: Double, y: Double)],
     radius: Double
@@ -169,8 +167,7 @@ import AppKit
 
 /// Build an `NSBezierPath` from a pure `[PathStep]` (round caps/joins, ready to
 /// stroke or fill) — the AppKit materialization of `roundedCornerPath`'s
-/// output. `quadCurve` becomes a cubic with both control points at the corner,
-/// reproducing wand's `curve(to:controlPoint1:cp controlPoint2:cp)` quadratic.
+/// output. `quadCurve` becomes a cubic with both control points at the corner.
 @MainActor
 public func nsBezierPath(_ steps: [PathStep], lineWidth: CGFloat = 1) -> NSBezierPath {
     let path = NSBezierPath()

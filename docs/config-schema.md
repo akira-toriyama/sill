@@ -252,8 +252,6 @@ Per app:
 - **chord** — its whole `SchemaDescriptor` declaration can be said in `Spec`. On
   2026-12-22 that declaration, run through a scratch adapter, emitted the schema
   chord commits, apart from the changes in the `EmitOptions` row.
-- **wand** — `[[cast.cursor.rule]]`, `[[cast.focused.rule]]` and
-  `[[tome.cursor.item]]` decode through `.rows`.
 - **facet** — `[[exclude]]`, `[[rule]]` and `[desktop.N]` with its `section` rows
   decode through `.rows` and `.tables`. `ConfigSchemaDriftTests` reads a row's
   fields through `Section.fields`, which is empty for rows.

@@ -1,5 +1,5 @@
 // ThemeKitUI — ThemedMenu: an MUI <Menu> (basic) for the family. A themed pop-up
-// menu of action rows — the floating list wand's launcher cascade reinvents today.
+// menu of action rows (facet's menus, the context menu of wand's tome).
 // Themed by assigning a PaletteKit `ResolvedPalette`. AppKit popup shell +
 // SwiftUI-native rows / @MainActor.
 //
@@ -102,8 +102,7 @@ public final class ThemedMenu: NSObject {
         /// Deferred children. When set (and `submenu` is empty), opening this row
         /// presents the child with a disabled `Loading…` row, then fills it with the
         /// closure's result. Re-invoked on every open (cache-free). `@MainActor`,
-        /// non-throwing. Static `submenu` wins if both are present. Consumer: wand's
-        /// real launcher (an async PanelTree walk).
+        /// non-throwing. Static `submenu` wins if both are present.
         public var submenuProvider: (@MainActor () async -> [MenuItem])?
         public var kind: Kind
 
