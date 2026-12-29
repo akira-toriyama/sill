@@ -209,6 +209,10 @@ static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
   Homebrew's to change: `homebrew.mxcl.<app>` became `sh.brew.<app>`, and a
   `launchctl kickstart` of the old name could only fail. `brew services info
   <app> --json` answers for both.
+- **`resign` signals only a pid that holds the lock now.** It reads the lock
+  again right before the SIGTERM, and before it names the pid in a message: once
+  the daemon has exited, its pid can be another process's. The pid in a file that
+  another account owns is not read, because that account can write any pid there.
 - **One user.** The /tmp files are shared by every account on the Mac. A second
   user's daemon cannot open the first user's lock file and exits 1 with the
   reason; the family's log and status files had the same limit already.

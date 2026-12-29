@@ -228,6 +228,37 @@ final class ResignTests: XCTestCase {
         XCTAssertEqual(terminated, [812])
     }
 
+    func testADaemonThatExitsAfterTheLastReadIsNotSignalled() throws {
+        try install("Applications/Chord.app")
+        startDaemon(812)
+        var reads = 0
+        onPause = {
+            reads += 1
+            if reads == 100 { self.stopDaemon() }
+        }
+        onStart = { self.startDaemon(900) }
+        XCTAssertEqual(chord().run().stderr, "")
+        XCTAssertEqual(terminated, [], "812 may be another process by now")
+    }
+
+    func testADaemonWhoseLockCannotBeReadAnyMoreIsNotSignalled() throws {
+        let app = try install("Applications/Chord.app")
+        startDaemon(812)
+        onQuit = {
+            unlink(self.link.lockPath)
+            mkdir(self.link.lockPath, 0o755)
+        }
+        XCTAssertEqual(chord().run().stderr,
+                       "chord: signed, but the old daemon is still running — stop it, then run `open -g -n \(app)`\n")
+        XCTAssertEqual(terminated, [])
+    }
+
+    func testThePidInAnotherAccountsFileIsNotRead() throws {
+        startDaemon(812)
+        XCTAssertEqual(LockFile.readPid(daemon!), 812)
+        XCTAssertNil(LockFile.readPid(daemon!, owner: getuid() + 1))
+    }
+
     func testAnOldDaemonThatStaysIsNotCalledRestarted() throws {
         let app = try install("Applications/Chord.app")
         startDaemon(812)

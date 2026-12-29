@@ -44,8 +44,8 @@ extension Resign {
         let start = agent ?? Command("/usr/bin/open", ["-g", "-n", installed], .discarded)
 
         say("\(app): restarting the daemon")
-        if case let .running(pid) = old, !stop(old, pid) {
-            let byHand = pid.map { "stop it with `kill -9 \($0)`" } ?? "stop it"
+        if case .running = old, !stop(old) {
+            let byHand = pid(of: old).map { "stop it with `kill -9 \($0)`" } ?? "stop it"
             return signedBut("the old daemon is still running — \(byHand), then run `\(start.typed)`")
         }
         let started = execute(start)
@@ -92,12 +92,18 @@ extension Resign {
     /// Stop the daemon that holds the lock. `quit` comes first, because facet
     /// puts its parked windows back only then. SIGTERM follows, because a daemon
     /// that is still waiting for the Accessibility grant does not hear `quit`.
-    private func stop(_ old: DaemonLink.Liveness, _ pid: Int32?) -> Bool {
+    private func stop(_ old: DaemonLink.Liveness) -> Bool {
         quit()
         if hasStopped(old) { return true }
-        guard let pid else { return false }
-        terminate(pid)
+        if let pid = pid(of: old) { terminate(pid) }
         return hasStopped(old)
+    }
+
+    /// The pid of `old`, read from the lock again just before it is used. Once
+    /// `old` has lost the lock, its pid may be another process's: then this is nil.
+    private func pid(of old: DaemonLink.Liveness) -> Int32? {
+        guard let now = try? link.probe(), now == old, case let .running(pid) = now else { return nil }
+        return pid
     }
 
     /// Wait until `old` no longer holds the lock. launchd may have started the
