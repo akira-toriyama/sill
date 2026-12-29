@@ -1,7 +1,7 @@
 // PaletteKit — the AppKit resolver. Turns a pure `ThemeSpec` into a
 // `ResolvedPalette` of `NSColor`s, applying the DERIVE RECIPE for any field
 // the spec left nil. Also provides the `@MainActor` module-level `pal` var, the
-// `uiFont` factory (incl. `.menu`), the derive
+// `ResolvedPalette.uiFont` factory (incl. `.menu`), the derive
 // accessors (`tertiary` field, `ink`, `onPrimary`), and `blendThrough`.
 //
 // Layer rule: a consumer that wants only the pure spec depends on
@@ -590,14 +590,6 @@ public func setPalette(named name: String, bgOverride: HexColor? = nil) -> Bool 
     guard let spec = paletteFor(name) else { return false }
     pal = resolve(spec, bgOverride: bgOverride)
     return true
-}
-
-/// Theme-aware font factory honoring the module-level `pal.font`. A thin
-/// shim over `ResolvedPalette.uiFont(_:_:)` kept for `pal`-based callers;
-/// widgets resolve against their own `palette` via that extension.
-@MainActor
-public func uiFont(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {
-    pal.uiFont(size, weight)
 }
 
 public extension TypeWeight {

@@ -42,7 +42,8 @@ sill (1 repo · 1 version)
 │    (AppKit parts behind #if canImport)
 │
 └─ PaletteKit   AppKit · @MainActor   depends on Palette + Effects
-     NSColor(hex:) · resolve(ThemeSpec)->ResolvedPalette · pal · uiFont
+     NSColor(hex:) · resolve(ThemeSpec)->ResolvedPalette · pal
+     ResolvedPalette.uiFont(_:)
      ResolvedPalette.animated(forTheme:at:)  ← grafts an Effects AnimatedFrame
        (the live accent) onto a resolved palette; the one PaletteKit→Effects edge
 ```
