@@ -1,5 +1,5 @@
-// ThemeKit / ThemedToolBar tests — DETERMINISTIC in headless CI (no Xcode locally
-// → these first compile + run in CI). They drive the bar's chrome + flex-section
+// ThemeKit / ThemedToolBar tests — DETERMINISTIC in headless CI.
+// They drive the bar's chrome + flex-section
 // geometry + composed-item state via the DEBUG `toolBarProbe` + the `simulate…`
 // seams — no synthetic events / screenshots. The live surface / hover / press 演出
 // is proven in prism, not here.

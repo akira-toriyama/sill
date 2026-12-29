@@ -1,5 +1,5 @@
-// ThemeKit / ThemedDivider tests — DETERMINISTIC in headless CI (no Xcode
-// locally → these first run in CI). A divider is static (no focus / hover /
+// ThemeKit / ThemedDivider tests — DETERMINISTIC in headless CI.
+// A divider is static (no focus / hover /
 // animation), so every assertion reads the rendered rule off the DEBUG
 // `dividerProbe` after a synchronous `layoutSubtreeIfNeeded()` — no window,
 // no synthetic events, no timing. Colours are compared by sRGB components

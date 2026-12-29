@@ -1,5 +1,5 @@
-// ThemeKit / ThemedChip tests — DETERMINISTIC in headless CI (no Xcode locally →
-// these first run in CI). Real hover / press / keyboard focus need a key window +
+// ThemeKit / ThemedChip tests — DETERMINISTIC in headless CI.
+// Real hover / press / keyboard focus need a key window +
 // synthetic events (flaky headless), so these drive each state through the
 // `preview…` overrides and read the rendered result via the DEBUG `chipProbe`,
 // which IS deterministic. The live 演出 is proven in prism, not here.

@@ -1,5 +1,5 @@
-// ThemeKit / ThemedComboBox tests — DETERMINISTIC in headless CI (no Xcode
-// locally → these first compile + run in CI). The popup is driven via
+// ThemeKit / ThemedComboBox tests — DETERMINISTIC in headless CI.
+// The popup is driven via
 // `previewOpen` / `previewHighlight` + the public field seams the combo wires
 // (`onChange` / `onMoveDown` / `onReturn` / `onEscape` / `onFocusChange`), and
 // read through the DEBUG `comboProbe`; no synthetic mouse events. The live

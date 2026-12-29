@@ -1,6 +1,6 @@
 // ThemeKit / ThemedControl base-contract tests — the #14b value-preserving
-// extraction's safety net. DETERMINISTIC in headless CI (no Xcode locally → these
-// first run in CI). Each test drives a REAL subclass (Button/FAB/Checkbox/Chip)
+// extraction's safety net. DETERMINISTIC in headless CI.
+// Each test drives a REAL subclass (Button/FAB/Checkbox/Chip)
 // through the shared base machinery via the `preview…` overrides + `isEnabled` +
 // keyDown, and reads the result through that widget's DEBUG probe or the base's
 // `@testable` focusRingLayer. Proves the base owns ONE copy of: the fx-merge
