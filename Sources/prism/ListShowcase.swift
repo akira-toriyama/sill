@@ -666,6 +666,13 @@ struct MockList: View, ShowcaseBench {
                             .themedBackdrop(glass, in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
+                cell("a pinned header over a blur · hides the rows under it") {
+                    ThemedListView(items: facetItems(),
+                                   style: makeStyle { $0.selectionMode = .none; $0.usesVibrantInks = true },
+                                   palette: glass, preview: ListPreview(scrollY: 30))
+                        .frame(width: 246, height: 130)
+                        .themedBackdrop(glass, in: RoundedRectangle(cornerRadius: 8))
+                }
                 cell("insertionLineInk · the ink of the row below") {
                     ThemedListView(items: accentItems(),
                                    style: makeStyle { $0.selectionMode = .none; $0.draggable = true },

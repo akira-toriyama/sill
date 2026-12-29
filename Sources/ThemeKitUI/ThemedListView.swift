@@ -322,6 +322,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// The effective surface — nil ⇒ vibrancy (host material shows through).
     private var effectiveSurface: NSColor? { style.surfaceColor ?? palette.background }
     private var surfaceIsOpaque: Bool { (effectiveSurface?.alphaComponent ?? 0) >= 1 }
+    /// Whether a section header has the window's backdrop behind it (`headerBackdrop`).
+    private var headersHaveBackdrop: Bool { !surfaceIsOpaque && palette.vibrancyMaterial != nil }
+    /// Whether a pinned section header hides what is under it.
+    private var headersHideRows: Bool { surfaceIsOpaque || headersHaveBackdrop }
 
     /// Zebra parity per row id — the pure `ListCore.zebraParity` rule over the
     /// visible rows (ordinal among `.row`s, resetting at each header).
@@ -381,6 +385,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                       dimmed: dimmedIDs.contains(item.id),
                       drop: rowDrop(item.id, band: band),
                       frozenIconEffect: preview?.hovered == item.id ? preview?.iconEffect : nil)
+            .background { headerBackdrop(item) }
             .reportRowGeom(item.id)
             .reportRowRect(item.id)
             .contentShape(Rectangle())
@@ -389,6 +394,20 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                                                onTap: { handleTap(item) },
                                                onHover: { handleHover(item, $0) }))
             .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    /// What a section header of a see-through list over a blur has behind it, so that a
+    /// PINNED one hides the rows that scroll under it: the backdrop that the window has
+    /// there. Its material takes the place of the window's own pixels under it, the rows
+    /// among them, and what shows is the window's ground. On an opaque surface the row
+    /// paints that surface. A see-through surface without a material has nothing that
+    /// hides a row and looks like the ground: there the rows show through.
+    ///
+    /// Behind the row and not in it: a lifted header fades, and its ground does not.
+    @ViewBuilder private func headerBackdrop(_ item: ListItem<ID>) -> some View {
+        if case .sectionHeader = item.kind, headersHaveBackdrop {
+            ThemedBackdropView(palette: palette, in: Rectangle()).allowsHitTesting(false)
+        }
     }
 
     // MARK: interaction (inert under a frozen `preview` / constant bindings)
@@ -1241,7 +1260,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             ListInsertionMark(isBar: line.isBar, inset: style.insertionLineInset, textX: at.textX,
                               ink: Color(nsColor: insertionInk ?? palette.primary),
                               y: at.y, span: style.horizontalContentScroll ? rowSpan(line.row) : nil,
-                              hiddenAbove: surfaceIsOpaque ? at.hiddenAbove : nil)
+                              hiddenAbove: headersHideRows ? at.hiddenAbove : nil)
         }
     }
 

@@ -545,8 +545,9 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 }
             }
         case .sectionHeader:
-            // Opaque "punch" so a PINNED header occludes the rows scrolling under it;
-            // skipped on a nil/vibrancy surface (rows show through, by design).
+            // Opaque "punch" so a PINNED header occludes the rows scrolling under it.
+            // Over a see-through surface the list puts what hides them behind the row
+            // (`ThemedListView.headerBackdrop`).
             if surfaceOpaque, let surface = rowSurface {
                 Color(nsColor: surface)
             }
