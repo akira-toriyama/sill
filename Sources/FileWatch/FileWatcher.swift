@@ -1,15 +1,15 @@
 // FileWatch — the family's config-file watcher, lifted from four copies that
 // had drifted apart (t-yv76):
-//   • perch  ConfigWatcher.swift — 150 ms trailing debounce, mask has .attrib,
-//            gives up when the file is missing at start
+//   • perch  ConfigWatcher.swift — 150 ms trailing debounce, mask had .attrib,
+//            gave up when the file was missing at start
 //   • facet  ConfigWatcher.swift — 200 ms latch from the FIRST event, no .attrib
-//   • wand   ConfigWatcher.swift — 200 ms trailing, polls a missing file every
-//            2 s and gives up after 30 tries
-//   • chord  Controller.swift (inline) — watches the parent directory while the
-//            file is missing, no debounce
-// All four re-open the file after an editor's atomic rename. When the file is
-// missing for longer than the re-open delay, perch and facet stop watching for
-// good, wand polls for a minute and then stops, and only chord recovers.
+//   • wand   ConfigWatcher.swift — 200 ms trailing, polled a missing file every
+//            2 s and gave up after 30 tries
+//   • chord  Controller.swift (inline) — watched the parent directory while the
+//            file was missing, no debounce
+// All four re-opened the file after an editor's atomic rename. When the file was
+// missing for longer than the re-open delay, perch and facet stopped watching for
+// good, wand polled for a minute and then stopped, and only chord recovered.
 //
 // Mechanism only. The app names the path and decides what a change means
 // (reload, re-validate, log). FileWatch owns no config vocabulary and no

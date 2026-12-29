@@ -205,8 +205,8 @@ public extension ResolvedPalette {
     /// well / code block). Built on the `ink` tiers of `foreground`, NOT a
     /// new themable role: `.raised` is a gentle lift (`faint` 0.06), `.inset`
     /// a deeper recess (`subtle` 0.16). Centralizes facet's grid-cell/ghost
-    /// fills, glance's code-block/table-header `ink(.subtle)`, and wand's
-    /// frosted card body — each previously hand-tinted. A FILL ONLY: text
+    /// fills and glance's code-block/table-header `ink(.subtle)`, each
+    /// previously hand-tinted. A FILL ONLY: text
     /// drawn on it is governed by its own text role's contrast, so it is not
     /// part of the WCAG sweep.
     func surface(_ tier: SurfaceTier) -> NSColor {

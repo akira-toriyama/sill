@@ -80,10 +80,10 @@ final class PopupPanel: NSPanel {
 /// An `.accessory` (LSUIElement) host is the opposite case, and `true` there is
 /// not "slightly wrong" — it is fatal. Such an app NEVER becomes active, so
 /// AppKit orders the panel out the instant it is shown: the popup simply never
-/// appears, with no error and no warning. wand (a menu-bar-less daemon whose
-/// whole UI is a non-activating panel) hit exactly this when it became the
-/// family's first `ThemedMenu` adopter — its own "presented the menu" log line
-/// fired while the screen stayed empty.
+/// appears, with no error and no warning. wand (a daemon without a
+/// Dock icon, whose windows never activate it) hit exactly this with the context
+/// menu of its tome: its own "presented the menu" log line fired while the screen
+/// stayed empty.
 ///
 /// This is the same trap as the `.activeInActiveApp` NSTrackingArea default,
 /// which resolves to "never" under an accessory host: any AppKit default keyed

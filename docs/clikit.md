@@ -311,12 +311,11 @@ error.
    | app | commands |
    |---|---|
    | chord | `daemon --reload`, `--show`, `--quit`, `--pause`, `--resume`, `--toggle`; every `query` verb |
-   | wand | `daemon --reload`, `--show`, `--quit`; `tome --open` |
    | facet | every verb of `view`, `workspace`, `section`, `window`, `scratchpad` and `query`; `daemon --theme`, `--reload`, `--quit` |
    | halo | none; delete the `exitCodes` text that says halo never exits 3 |
 
-   wand and facet give 3 a text of their own, so the assertion in `dispatch` does not
-   find a missing declaration there: check their `--help` for `daemon precondition`.
+   facet gives 3 a text of its own, so the assertion in `dispatch` does not find a
+   missing declaration there: check its `--help` for `daemon precondition`.
 2. Update each test that expects `needs a domain before it` for a flag no domain
    knows. The line is `unknown flag '--foo'`, and the error is
    `UsageError.unknownFlag`, whose `domain` is optional and nil there.
@@ -363,9 +362,6 @@ Per app, from the survey (projects t-eyts):
 - **chord** — closest already: its verb table, `dispatchDomain` and
   `SubcommandOutcome` are what CLIKit lifted. `config --doctor` moves to
   `DoctorReport`, which changes its output.
-- **wand** — `tome --open` requires `--items` and `--at`; `tome --validate`
-  requires `--items` and no longer takes `--at`, `--selection` or `--title`
-  (they were silently ignored). Six `CLIKit.die` calls become outcomes.
 - **facet** — the `ArgCursor` parsers go; every flag fits `.flag` or `.takes`.
   The top-level verbs (`--view`, `--theme`, `--quit`, …) need a domain, and bare
   `facet query` needs a verb. `Tests/CLIKitTests/AppGrammars.swift` shows one

@@ -5,8 +5,8 @@
 // (`/tmp/<app>.log`) and the switch (`<APP>_DEBUG` in the environment,
 // presence is the signal — every copy tested `!= nil`, and `=0` staying
 // on is a known family quirk, kept so no launch script changes meaning).
-// What to log, and any extra channel (wand's `--validate` mirror, chord's
-// per-event watch file), stays in the app.
+// What to log, and any extra channel (chord's per-event watch file), stays
+// in the app.
 //
 // Contract every copy relied on and this one keeps:
 //   * `line` always reaches the file; `debug` only when the switch is on

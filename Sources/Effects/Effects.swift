@@ -474,8 +474,7 @@ public func animatedPalette(theme name: String, at phase: CGFloat) -> AnimatedFr
 ///
 /// `chaseGap` is the trailing distance between consecutive pets, in
 /// points (already scaled — pass `28 * scale` etc.). `nil` keeps the
-/// default `24 * scale` (~2× ghost width); wand's tome card runs a
-/// slightly looser 28-pt chase, which this preserves through the dedup.
+/// default `24 * scale` (~2× ghost width).
 @MainActor
 public func drawLinePets(_ pets: [LinePet], on rect: CGRect,
                          now: CFTimeInterval, scale: CGFloat = 1,

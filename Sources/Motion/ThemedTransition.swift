@@ -114,8 +114,8 @@ public extension ThemedTransition {
     /// height, a width, a travel distance); returns SECONDS. `extent <= 0`
     /// returns `0`.
     ///
-    /// Use for an auto-sized expand/collapse (a list section open, wand's
-    /// panel grow) where a fixed token would feel too fast for a tall
+    /// Use for an auto-sized expand/collapse (a list section that opens,
+    /// a panel that grows) where a fixed token would feel too fast for a tall
     /// surface and too slow for a short one. The literal
     /// constants are MUI's published formula
     /// (`(4 + 15·c^0.25 + c/5)·10` ms, `c = extent/36`).

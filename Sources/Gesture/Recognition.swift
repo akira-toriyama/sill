@@ -6,7 +6,7 @@
 // input plumbing (CGEventTap / Dispatch). `Gesture` owns NO vocabulary and NO
 // timing — only the geometry of "which way did the cursor go".
 //
-// 4-WAY ONLY (`L U R D`) — wand parity; diagonal / scroll-axis (8-way) is a
+// 4-WAY ONLY (`L U R D`), which is what wand binds; diagonal / scroll-axis (8-way) is a
 // later extension. Pure, Sendable, AppKit-free — a pure atom alongside
 // Palette / CLIKit / Motion, shipped under the one sill tag. Coordinates are
 // plain `Double` so the core links ZERO CoreGraphics; a
