@@ -38,6 +38,9 @@ public final class OffscreenWindow {
     }
     /// The pixels the view shows now.
     public var picture: Raster { rasterize(window.contentView!) }
+    /// The hosting view, for what no picture shows: the layers that draw a thing, and
+    /// the AppKit views that are in it.
+    public var view: NSView { window.contentView! }
 
     /// Let SwiftUI lay out and deliver what the last change caused.
     public func settle() {
