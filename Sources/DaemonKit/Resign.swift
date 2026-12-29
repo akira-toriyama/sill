@@ -1,6 +1,6 @@
 // `<app> daemon --resign`: sign the installed app with the user's own identity
-// and restart its daemon. Why an app needs the verb, and what to pass:
-// docs/daemon-link.md, "Signing the installed app".
+// and restart its daemon (Restart.swift). Why an app needs the verb, and what to
+// pass: docs/daemon-link.md, "Signing the installed app".
 //
 // THE IDENTITY IS MATCHED BY ITS FULL NAME, before codesign sees it.
 // `codesign --sign <name>` takes an identity whose name only contains <name>
@@ -28,27 +28,31 @@ public extension DaemonLink {
     ///   - identity: The full name of the signing identity in the login
     ///     keychain: `SIGNING_CN` in the app's `app.vars`.
     ///   - otherAgents: The labels of LaunchAgents that may run the daemon
-    ///     besides Homebrew's own `homebrew.mxcl.<app>`.
+    ///     besides the one of `brew services`.
+    ///
+    /// The restart stops the running daemon, also one that was started by hand,
+    /// and starts it again the way it is set up: through the LaunchAgent that is
+    /// loaded, or else by opening the app. With no daemon running and no agent
+    /// loaded, nothing is started, and nothing is ever registered to start at
+    /// login. "restarted it" means that a new daemon holds the lock.
     ///
     /// Prints a line before each step. Exits 0 once the app is signed, also when
-    /// the daemon could not be restarted (stderr says so), and 1 when the app
-    /// was not signed: no app, no identity, or codesign failed. Never 3, which
-    /// means that no daemon runs: this verb needs none, so do not declare
-    /// `needsDaemon` for it.
+    /// the daemon could not be restarted (stderr says so, and what to do), and 1
+    /// when the app was not signed: no app, no identity, or codesign failed.
+    /// Never 3, which means that no daemon runs: this verb needs none, so do not
+    /// declare `needsDaemon` for it.
     func resign(bundle: String, identity: String, otherAgents: [String] = []) -> CLIKit.Outcome {
-        Resign(app: app, bundle: bundle, identity: identity,
-               agents: ["homebrew.mxcl.\(app)"] + otherAgents).run()
+        Resign(link: self, bundle: bundle, identity: identity, otherAgents: otherAgents).run()
     }
 }
 
 /// One run of `daemon --resign`. A type of its own so that a test can stand in
-/// for the disk and for the commands.
+/// for the disk, for the commands and for the daemon.
 struct Resign {
-    let app: String
+    let link: DaemonLink
     let bundle: String
     let identity: String
-    /// The LaunchAgent labels to restart when `brew services` cannot.
-    let agents: [String]
+    let otherAgents: [String]
 
     var homebrew = "/opt/homebrew"
     var applications = "/Applications"
@@ -56,6 +60,21 @@ struct Resign {
     /// Flushed, so that in a pipe or a log codesign's own lines come after it.
     var say: (String) -> Void = { print($0); fflush(nil) }
     var execute: (Command) -> Command.Result = { $0.run() }
+    /// What every app's `daemon --quit` posts.
+    var quit: () -> Void
+    var terminate: (Int32) -> Void = { kill($0, SIGTERM) }
+    /// Between two reads of the lock.
+    var pause: () -> Void = { usleep(50_000) }
+
+    var app: String { link.app }
+
+    init(link: DaemonLink, bundle: String, identity: String, otherAgents: [String]) {
+        self.link = link
+        self.bundle = bundle
+        self.identity = identity
+        self.otherAgents = otherAgents
+        quit = { link.post("quit") }
+    }
 
     func run() -> CLIKit.Outcome {
         guard let installed = installedApp() else {
@@ -81,21 +100,7 @@ struct Resign {
             return .fail(Self.notSigned, "\(app): codesign failed (exit \(codesign.status))")
         }
 
-        say("\(app): restarting the daemon")
-        if execute(Command("\(homebrew)/bin/brew", ["services", "restart", app], .discarded)).status == 0 {
-            return .ok("\(app): restarted it with `brew services restart \(app)`")
-        }
-        let restarted = agents.first { agent in
-            execute(Command("/bin/launchctl", ["kickstart", "-k", "gui/\(getuid())/\(agent)"], .discarded)).status == 0
-        }
-        if let restarted {
-            return .ok("\(app): restarted it with `launchctl kickstart`, as \(restarted)")
-        }
-        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stderr: """
-            \(app): signed, but the daemon could not be restarted — \
-            quit it if it is running, then start it with `\(app)`
-
-            """)
+        return restart(installed)
     }
 
     /// The exit code of every failure of this verb. stderr says which it was.
@@ -153,6 +158,9 @@ struct Command: Equatable {
     let path: String
     let arguments: [String]
     let output: Output
+
+    /// The command as a user types it.
+    var typed: String { ([(path as NSString).lastPathComponent] + arguments).joined(separator: " ") }
 
     init(_ path: String, _ arguments: [String], _ output: Output) {
         self.path = path

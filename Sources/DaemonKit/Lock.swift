@@ -8,8 +8,8 @@ public extension DaemonLink {
     /// What `probe` found.
     enum Liveness: Sendable, Equatable {
         /// A process holds the lock. `pid` is what that daemon wrote into the
-        /// file — nil while it has not written it yet. Shown in messages; never
-        /// used to decide liveness.
+        /// file — nil while it has not written it yet. Shown in messages, and
+        /// the daemon that `resign` stops; never used to decide liveness.
         case running(pid: Int32?)
         /// Nobody holds the lock, or there is no lock file.
         case notRunning
@@ -181,9 +181,8 @@ enum LockFile {
         return pid
     }
 
-    /// Replace the file's contents with `pid`. Best effort: the pid is only
-    /// for messages, and a failed write leaves the lock — the real signal —
-    /// untouched.
+    /// Replace the file's contents with `pid`. Best effort: a failed write
+    /// leaves the lock — the real signal — untouched.
     static func writePid(_ fd: Int32, _ pid: Int32) {
         let bytes = Array("\(pid)\n".utf8)
         _ = ftruncate(fd, 0)

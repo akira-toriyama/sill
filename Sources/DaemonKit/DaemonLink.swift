@@ -22,7 +22,8 @@
 //     descriptor it keeps open until it exits. The kernel drops the lock
 //     when the process ends, however it ends (quit, crash, SIGKILL), so the
 //     lock cannot go stale. The daemon's pid is written into the file, for
-//     messages only — liveness never trusts the file's contents.
+//     messages and for `resign`, which stops that daemon — liveness never
+//     trusts the file's contents.
 //   • A client `probe`s: it opens the file read-only and asks for a SHARED
 //     lock without waiting. Refused means a daemon holds it; granted means
 //     none does, and the lock is dropped at once. No child process, nothing
