@@ -405,6 +405,51 @@ func snapLayers(_ body: () -> Void) {
     CATransaction.commit()
 }
 
+// MARK: - Surface (the rounded, bordered card behind the hosted content)
+
+/// The content view of the menu's and the combo dropdown's panel: a card in the
+/// popup's surface colour with a 1 pt edge, which clips its content to its corners.
+///
+/// A layer keeps the colour value it is given, so a colour that follows light / dark
+/// is resolved here in the view's own appearance, and again when that changes. A bare
+/// `cgColor` takes the appearance current at the call, which need not be the view's.
+@MainActor
+final class PopupSurface: NSView {
+    private var fill = NSColor.clear
+    private var edge = NSColor.clear
+
+    init(cornerRadius: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        layer?.masksToBounds = true
+        layer?.borderWidth = 1
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func paint(fill: NSColor, edge: NSColor) {
+        self.fill = fill
+        self.edge = edge
+        repaint()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        repaint()
+    }
+
+    private func repaint() {
+        snapLayers {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                layer?.backgroundColor = fill.cgColor
+                layer?.borderColor = edge.cgColor
+            }
+        }
+    }
+}
+
 // MARK: - Host glue (pin the popup to a moving / scrolling / closing host)
 
 /// Keeps a shown popup glued to its host window: re-place on move/resize/scroll,
