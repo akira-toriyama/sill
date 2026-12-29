@@ -131,7 +131,7 @@ let package = Package(
         // `<APP>_DEBUG` shape six apps carried as byte-similar copies
         // (facet / wand / perch / chord / halo / glance), lifted once. A
         // pure atom alongside CLIKit: zero AppKit, zero Palette. Mechanism
-        // only — the app names itself and decides what to log; extra
+        // only — the app names itself and decides what to log; an extra
         // channel (chord's watch file) stays app-side.
         .target(name: "LogKit"),
 

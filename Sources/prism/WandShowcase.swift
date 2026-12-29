@@ -1,5 +1,5 @@
-// prism — a launcher in the shape of wand's tome, drawn by the kit: inline
-// `ThemedListView`s (with `ThemedMenu`'s item→row mapping) for a static 2-level
+// prism — a launcher in the shape of wand's tome, drawn by the kit: a query field
+// and inline `ThemedListView`s (`ThemedMenu`'s item→row mapping) for a static 2-level
 // cascade, plus `ThemedMenuTriggerView`s that open the live N-level `ThemedMenu`
 // (floating panels can't sit in a screenshot). wand's own tome is a
 // `ThemedListView` in a window shell per level, it has no query field, and it draws
