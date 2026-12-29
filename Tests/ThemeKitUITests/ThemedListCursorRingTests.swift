@@ -9,8 +9,6 @@
 // about pixels and XCTest proves logic, not SwiftUI render. Hosted in an
 // `NSHostingView` — `ImageRenderer` draws nothing inside this widget's
 // `ScrollView`/`LazyVStack` (measured in #175).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

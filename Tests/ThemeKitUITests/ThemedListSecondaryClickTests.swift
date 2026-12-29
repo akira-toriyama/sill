@@ -7,8 +7,6 @@
 // monitor's fire path), so no NSEvent has to be synthesized. Each list gets an
 // injected helper (`secondaryClickProbe`): outside a view hierarchy a `@State`
 // value is not stored, and every read would see a fresh, empty helper.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

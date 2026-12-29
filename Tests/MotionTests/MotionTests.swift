@@ -1,7 +1,6 @@
-// Motion — unit tests. These run in CI ONLY (the maintainer's machine is
-// CommandLineTools-only; `import XCTest` needs full Xcode). Pure math, so the
-// coverage here is exhaustive — endpoints, clamping, monotonicity, the exact
-// bezier solve, the Tween lifecycle, and the MUI auto-duration formula.
+// Motion — unit tests. Pure math, so the coverage here is exhaustive —
+// endpoints, clamping, monotonicity, the exact bezier solve, the Tween
+// lifecycle, and the MUI auto-duration formula.
 
 import XCTest
 import CoreGraphics

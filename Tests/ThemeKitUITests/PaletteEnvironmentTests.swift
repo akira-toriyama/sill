@@ -11,8 +11,6 @@
 // is that XCTest proves logic and NOT SwiftUI render (#17f shipped a markdown
 // table whose parser tests were green while the rows drew blank). Hosting is
 // how a render claim gets evidence without a screenshot.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

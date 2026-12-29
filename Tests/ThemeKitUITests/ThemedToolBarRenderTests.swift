@@ -13,8 +13,6 @@
 // The fixture leans on icon-only buttons, whose width is the control height and
 // therefore font-independent. Regular density ⇒ minHeight 64, gutter 24,
 // control 36, spacing 8.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

@@ -17,8 +17,6 @@
 // half rasterises via `NSHostingView` + `cacheDisplay` (windowless), matching
 // FreezeSeamRenderTests — a logic-only proof would not catch a seam that
 // resolves correctly and draws nothing.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

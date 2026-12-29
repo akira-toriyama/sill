@@ -11,8 +11,6 @@
 //     then the only one that can name the row.
 //   * The last cases give the list a hovered row, and assert that one press is
 //     reported once.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

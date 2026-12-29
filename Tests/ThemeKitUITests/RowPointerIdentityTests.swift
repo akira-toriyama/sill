@@ -12,8 +12,6 @@
 // harness mirrors the probe that measured the failure (branch flip → child
 // re-initialised; unconditional `pointerStyle` → preserved) on macOS 26 /
 // Swift 6.3.3.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

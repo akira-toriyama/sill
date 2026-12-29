@@ -16,8 +16,6 @@
 // the surviving seam stroke is the LATER member's leading edge at x = 63.5.
 // (All of those were measured against the AppKit widget before being written
 // down — the two agree on all 12 configurations that were compared.)
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

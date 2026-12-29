@@ -12,8 +12,6 @@
 //      `tertiary` while five themed controls resolved it to `muted`. That is
 //      now one answer — `disabledInk` — and `testDisabledIsOneAnswer` is the
 //      guard that keeps it one.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import AppKit
 @testable import Palette

@@ -20,8 +20,6 @@
 //
 // These cases drive the REAL gesture: mouse and key events are sent to an
 // offscreen window, and the drops the host receives are the assertion.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

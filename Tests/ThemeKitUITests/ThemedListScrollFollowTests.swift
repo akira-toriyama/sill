@@ -15,8 +15,6 @@
 // presence in the rect map IS visibility; measured in #175). Render facts,
 // not logic: per CLAUDE.md, XCTest proves logic and not SwiftUI render, so
 // asserting on the published rects is what makes these render tests.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

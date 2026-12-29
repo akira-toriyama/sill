@@ -22,9 +22,6 @@
 // steady hue — the cycle blend reads the flash PALETTE, which differs between
 // (b)'s two specs. Width is pinned (`breathTo == lineWidth`) so the flash's
 // width bump is the only width signal.
-//
-// (CI-first on a CLT-only machine — written WITHOUT @testable so the CLT
-// dry-run derivation stays purely mechanical, as PreviewSeamFrontTests.)
 import XCTest
 import SwiftUI
 import AppKit

@@ -4,8 +4,6 @@
 // The view asks `emitters` for the emitter points once per draw, so that closure tells
 // `LiveEffect` of every draw. `AnimatedBorderRestTests` says why a `FrameClock` runs
 // beside a view that must stay still.
-//
-// (CI-only: XCTest needs a full Xcode.)
 
 import XCTest
 import TestSupport

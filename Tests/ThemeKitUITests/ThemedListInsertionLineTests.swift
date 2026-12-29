@@ -7,8 +7,6 @@
 // (27.3.1), and 60 of 156 frames of that drag in wand's tome (27.3). No picture that
 // the process draws of itself shows it, so these cases hold what makes it impossible:
 // the line has one layer, which stays the same one wherever the line goes.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

@@ -1,6 +1,5 @@
 // ThemeKitUI / ThemedPill PURE logic tests — deterministic, no window / no
-// resolved palette. These first run in CI (XCTest is unavailable on the
-// CLT-only host). The rendering itself is proven LIVE in prism, not here.
+// resolved palette. The rendering itself is proven LIVE in prism, not here.
 
 import XCTest
 @testable import ThemeKitUI

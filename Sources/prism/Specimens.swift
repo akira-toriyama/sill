@@ -282,8 +282,8 @@ struct MockTree: View {
 }
 
 /// The 2-column dot grid facet paints as its universal "drag handle"
-/// affordance (the Desktop band + every workspace header) — `drawGripDots`
-/// in FacetView, here a tiny static SwiftUI echo.
+/// affordance (the Desktop band + every workspace header) — the `GripDots`
+/// view in FacetView, here a tiny static echo.
 private struct GripDots: View {
     let color: NSColor
     var body: some View {

@@ -2,8 +2,6 @@
 // The comparisons render at 1x through ImageRenderer, where SwiftUI rounds a text
 // to whole points as the canvas does. `NSHostingView.cacheDisplay` is no use here:
 // it clips the stroke of a `Capsule` view at the view's edges.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import AppKit
 @testable import Effects
 import Palette

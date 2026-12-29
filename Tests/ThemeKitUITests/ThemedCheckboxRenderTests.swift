@@ -8,8 +8,6 @@
 // tiers. Every case renders a STILL state (the `preview…` overrides), so no
 // clock runs. Rendering over a TRANSPARENT
 // backdrop lets alphas be asserted directly.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

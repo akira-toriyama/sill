@@ -6,8 +6,6 @@
 // its path once per draw, so a shape that counts those calls counts the draws.
 // Beside it runs a `FrameClock`: where no frames come at all, a still border proves
 // nothing.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

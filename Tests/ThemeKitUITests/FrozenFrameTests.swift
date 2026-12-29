@@ -3,8 +3,6 @@
 // for byte, against a control frame that must differ, so a view that ignored its
 // `frozen:` or measured a fraction against the wrong run fails.
 // Rasterised windowless (`rasterizeHosted`).
-//
-// (CI-only: XCTest needs a full Xcode.)
 
 import XCTest
 import TestSupport

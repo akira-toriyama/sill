@@ -116,13 +116,13 @@ public final class ThemedComboBox: NSObject {
     public var noOptionsText = "No options" { didSet { if isOpen { syncList() } } }
 
     /// OPT-IN actionable empty state. When the filter matches NOTHING, this is
-    /// called with the live query; return a row label (e.g. facet's
-    /// `Create "#tag"`) to show an ACTIONABLE row in place of the inert
+    /// called with the live query; return a row label
+    /// (e.g. `Create "#tag"`) to show an ACTIONABLE row in place of the inert
     /// `noOptionsText`, or nil to keep the inert text. The row participates in
     /// arrow-highlight / Enter / click exactly like a normal row, and committing
     /// it fires `onEmptyAction(query)`. DEFAULT nil ⇒ the empty state is the inert
     /// `noOptionsText`, unchanged. sill knows nothing about the domain — the
-    /// consumer (facet) owns the label text, validity (return nil to stay inert),
+    /// consumer owns the label text, validity (return nil to stay inert),
     /// and what the action does.
     public var emptyActionRow: ((_ query: String) -> String?)? {
         didSet { refilter(); if isOpen { syncList(); reframe() } }

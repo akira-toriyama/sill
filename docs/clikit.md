@@ -8,8 +8,7 @@ prints, and how the process exits.
 
 The rules themselves, and the order in which they are checked, are written once
 in the header of [`Sources/CLIKit/CLIKit.swift`](../Sources/CLIKit/CLIKit.swift).
-This page is the guide: how to declare a grammar, what help looks like, and how
-to move an app to a new major.
+This page is the guide: how to declare a grammar, and what help looks like.
 
 ## The shape
 
@@ -299,75 +298,3 @@ depends on a value (facet: `--edge` only with `--view rail`), the wire strings a
 verb posts to the daemon, and each handler's own output. Talking to the daemon
 (liveness, posting a command, reading its status file) is `DaemonKit`'s
 ([daemon-link.md](daemon-link.md)).
-
-## Moving an app to v12
-
-v12 lists exit 3 from a declaration, and gives a flag that no domain knows its own
-error.
-
-1. Add `needsDaemon: true` to each command that exits 3 when no daemon runs.
-   Without it, the app's help does not list 3.
-
-   | app | commands |
-   |---|---|
-   | chord | `daemon --reload`, `--show`, `--quit`, `--pause`, `--resume`, `--toggle`; every `query` verb |
-   | facet | every verb of `view`, `workspace`, `section`, `window`, `scratchpad` and `query`; `daemon --theme`, `--reload`, `--quit` |
-   | halo | none; delete the `exitCodes` text that says halo never exits 3 |
-
-   facet gives 3 a text of its own, so the assertion in `dispatch` does not find a
-   missing declaration there: check its `--help` for `daemon precondition`.
-2. Update each test that expects `needs a domain before it` for a flag no domain
-   knows. The line is `unknown flag '--foo'`, and the error is
-   `UsageError.unknownFlag`, whose `domain` is optional and nil there.
-
-## Moving an app to v10
-
-v10 is a major: the v9 tokenizer API is gone, not deprecated. Move each app in
-one pull request, in this order.
-
-1. Bump the sill pin to `.upToNextMinor(from: "10.0.0")`.
-2. Write the grammar: one `Domain` per domain the app has, one `Verb` per verb
-   with the handler it dispatched to, the modifiers it accepted, and the
-   summaries from the hand-written help. Keep the help's prose that is not a
-   verb line in `footer`.
-3. Make each handler return an `Outcome` instead of exiting; replace `main`'s
-   dispatch with `CLIKit.dispatch` + `CLIKit.finish`.
-4. Delete what the grammar replaces: the hand-written help text, `parseOrDie`,
-   `requireOneVerb` / `requireExactlyOneAction` / `dispatchDomain`, every
-   `preconditionFailure("unreachable …")`, the app's own `die`, the per-domain
-   `CLIKit.Spec` tables, and (chord) `SubcommandOutcome` / `applyOutcome`.
-5. Add an app test that resolves each route (`CLIKit.resolve`) and dispatches the
-   handlers that need no daemon. chord's `CLIDispatchTests` already has this
-   shape.
-6. Say in the app's release notes what a user sees change: `<domain> --help` is
-   domain help (it was a usage error), a flag given twice is an error, a modifier
-   a verb does not take is an error instead of being ignored, a mistyped domain
-   gets a hint, and `--version` / `-V` work in every app.
-
-| v9 | v10 |
-|---|---|
-| `CLIKit.parse(_:spec:)`, `CLIKit.Spec`, `Spec.defaultAliases`, `CLIKit.Flag` | the `Grammar` table; `CLIKit.resolve` / `CLIKit.dispatch` |
-| `CLIKit.Invocation(flags:positionals:)`, `.names`, `.flag(_:)` | `CLIKit.Invocation(domain:verb:flags:)`; `has`, `value`, `values` stay |
-| `CLIKit.ParseError`, `.usageMessage` | `CLIKit.UsageError`; `dispatch` writes the message |
-| `Arity.value` · `.values(n)` · `.requiredThenOptional(n)` | `.takes("NAME")` · `.takes("X", "Y")` · `.takes("PATTERN", optional: "APP")` |
-| `Arity.optional`, `Arity.variadic` | removed — no app used them |
-| `allowsPositionals`, `positionals`, the `--` terminator | removed — no app used them; a bare word is `unexpectedArgument`, and `--` in value position is a value |
-| custom `aliases` | removed — `-h` and `-V` are the only short forms (rule D7) |
-| `CLIKit.die(tool, message, code:)`, `CLIKit.warn` | return `.fail(code, "<tool>: message")`; `CLIKit.finish` exits |
-| `CLIKit.emitShow(human:json:asJSON:)` | return `.ok(asJSON ? json : human)` |
-| `CLIKit.ExitCode` | unchanged |
-
-Per app, from the survey (projects t-eyts):
-
-- **chord** — closest already: its verb table, `dispatchDomain` and
-  `SubcommandOutcome` are what CLIKit lifted. `config --doctor` moves to
-  `DoctorReport`, which changes its output.
-- **facet** — the `ArgCursor` parsers go; every flag fits `.flag` or `.takes`.
-  The top-level verbs (`--view`, `--theme`, `--quit`, …) need a domain, and bare
-  `facet query` needs a verb. `Tests/CLIKitTests/AppGrammars.swift` shows one
-  provisional placement; the one that facet chose is its `FacetApp+Grammar.swift`.
-
-`Tests/CLIKitTests/AppGrammars.swift` holds the five apps' command lines as
-grammars (a snapshot; its header has the dates), and
-`ResolveTests.testEveryVerbOfEveryAppResolves` resolves every verb and modifier
-of each: no app needs a rule CLIKit lacks.

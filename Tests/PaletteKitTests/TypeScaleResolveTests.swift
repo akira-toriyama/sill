@@ -3,7 +3,7 @@
 // vs system and DROPPED `.rounded`/`.menu`, so the catalog's six rounded
 // themes (and the menu preset) rendered the wrong family.
 // `ResolvedPalette.uiFont` is now the single factory; these lock its
-// dispatch + the role tokens. (CI-only: XCTest needs full Xcode.)
+// dispatch + the role tokens.
 import XCTest
 import AppKit
 @testable import Palette

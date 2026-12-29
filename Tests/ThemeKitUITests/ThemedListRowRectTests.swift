@@ -14,8 +14,6 @@
 // render. `onPreferenceChange` turned out to fire inside a plain
 // `layoutSubtreeIfNeeded`, so the PaletteEnvironmentTests hosting idiom is
 // enough — no run loop needed (measured 2026-08-03).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

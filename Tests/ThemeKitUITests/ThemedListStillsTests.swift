@@ -5,8 +5,6 @@
 //
 // The pictures are the view's own (`cacheDisplay`), which has no window server in it:
 // a blur behind the window is a grey there, and a layer that is late does not show.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

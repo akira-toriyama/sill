@@ -1,6 +1,5 @@
-// LogKit — unit tests. CI only (the maintainer's machine is
-// CommandLineTools-only; `import XCTest` needs full Xcode). Every write
-// goes to a per-test temp directory, never to /tmp/<app>.log.
+// LogKit — unit tests. Every write goes to a per-test temp directory, never to
+// /tmp/<app>.log.
 
 import XCTest
 @testable import LogKit

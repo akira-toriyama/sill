@@ -13,8 +13,6 @@
 // draw OUTSIDE the control's bounds, so those cases render inside a padded
 // frame. Ink is probed on a solid `plus` leading icon, not the thin glyph
 // strokes of the title.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

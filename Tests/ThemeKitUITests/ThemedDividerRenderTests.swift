@@ -10,8 +10,6 @@
 // The tier cases sample the LABEL GAP, not the rule: a derived `border` is
 // neutral@0.10 (white on every dark theme — indistinguishable across themes),
 // while the gap fills with the theme's opaque `background`, which does differ.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

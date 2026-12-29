@@ -8,8 +8,6 @@
 //    lifted cell + parks the ghost, `over:` strokes the target ring in the
 //    primary role, and captures are deterministic. The builder is told which
 //    of its two renders of the lifted cell is the ghost (`isGhost`).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

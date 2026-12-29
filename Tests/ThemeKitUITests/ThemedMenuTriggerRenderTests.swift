@@ -10,8 +10,6 @@
 // invisible anchor proxy in `.background`) as an OPAQUE placeholder graphic,
 // which bleeds through the outlined button's clear fill (measured 2026-08-02) —
 // any proxy-bearing view must raster through a real hosting view.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

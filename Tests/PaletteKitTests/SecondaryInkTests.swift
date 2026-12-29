@@ -14,8 +14,6 @@
 // would pass while the text stayed illegible. (That mistake is not theoretical:
 // it was made again while investigating this file, and the unflattened numbers
 // looked like the hierarchy had INVERTED — the opposite of the truth.)
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import AppKit
 @testable import Palette

@@ -2,8 +2,8 @@
 // side of #13's elevation scale (the analogue of `uiFont(_ role:)`): it wraps
 // the pure `ElevationToken` Doubles to CALayer-ready `(opacity, radius,
 // offsetY)` and applies the y-up sign flip so widgets stop hand-writing the
-// minus. These lock that mapping + the negation. (CI-only: XCTest needs full
-// Xcode; the resolver is otherwise live-verified in prism's TokenSpecimen.)
+// minus. These lock that mapping + the negation; prism's TokenSpecimen shows the
+// resolver live.
 import XCTest
 import AppKit
 @testable import Palette

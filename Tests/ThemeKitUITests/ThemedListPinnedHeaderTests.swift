@@ -5,8 +5,6 @@
 // window's backdrop, whose material only the window server draws: there these cases hold
 // that the backdrop is behind the header. That it hides the rows and has no seam with the
 // window's ground was measured in pictures of the window server (projects t-jjss).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

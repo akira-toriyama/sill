@@ -1,7 +1,6 @@
 // FileWatch — tests against the real kernel (kqueue on a per-test temp
 // directory), not a mock: the point of the module is how it behaves under
-// the exact syscall sequences editors and tools produce. CI only (the
-// maintainer's machine is CommandLineTools-only; `import XCTest` needs Xcode).
+// the exact syscall sequences editors and tools produce.
 //
 // Every `onChange` below READS the file, and every expectation is an EXACT
 // count checked after a quiet period — so a duplicate delivery, or a read

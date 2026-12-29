@@ -5,8 +5,6 @@
 // focusable (shipped consumers unchanged) and the copy actually renders. The
 // ring's absence is a live-window property a headless raster can't prove —
 // that check rides the consumer's VM acceptance.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit
