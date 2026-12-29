@@ -550,6 +550,8 @@ final class ThemedPillCanvasTests: XCTestCase {
         for (name, ink) in try badgeInk("⌘⇧", style: style).both {
             XCTAssertEqual(ink.width, width, accuracy: 2, name)
         }
+        // Keep this after `badgeInk`: it needs the same bytes, and the first few pictures of
+        // a process differ from the rest.
         for (a, b) in zip(styled { _ in }.both, styled { $0.badgeFont = own }.both) {
             XCTAssertEqual(a.picture.px, b.picture.px, "\(a.name): the label keeps the theme's font")
         }
