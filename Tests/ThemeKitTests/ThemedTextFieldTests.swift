@@ -87,6 +87,62 @@ final class ThemedTextFieldTests: XCTestCase {
         XCTAssertEqual(f.focusProbe.borderWidth, 1)
     }
 
+    // MARK: - Light / dark (the colours a CALayer holds are fixed values)
+
+    /// A `.system` field with a floated label, in a window that is `appearance`
+    /// whatever the Mac is set to.
+    private func systemField(in appearance: NSAppearance.Name)
+        -> (field: ThemedTextField, window: NSWindow) {
+        let (f, win) = fieldInKeyWindow()
+        win.makeFirstResponder(nil); pump()
+        win.appearance = NSAppearance(named: appearance)
+        f.stringValue = "kernel"
+        f.palette = resolve(.system)
+        return (f, win)
+    }
+
+    /// The border, label and notch have the colours that the `system` theme has
+    /// when it is resolved in `appearance`.
+    private func assertSystemColors(_ f: ThemedTextField, in appearance: NSAppearance.Name,
+                                    border: (ResolvedPalette) -> NSColor,
+                                    label: (ResolvedPalette) -> NSColor,
+                                    _ msg: String, line: UInt = #line) {
+        NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+            let p = resolve(.system), probe = f.focusProbe
+            sameColor(probe.borderColor, border(p), accuracy: 0.002, "\(msg): border", line: line)
+            sameColor(probe.labelColor, label(p), accuracy: 0.002, "\(msg): label", line: line)
+            sameColor(probe.notchColor, .textBackgroundColor, accuracy: 0.002, "\(msg): notch", line: line)
+        }
+    }
+
+    /// Switching light / dark while the field is on screen recolours its layers,
+    /// at rest and in the error state.
+    func testLayerColorsFollowAnAppearanceSwitch() {
+        for (from, to) in [(NSAppearance.Name.aqua, NSAppearance.Name.darkAqua), (.darkAqua, .aqua)] {
+            let (f, win) = systemField(in: from)
+            assertSystemColors(f, in: from, border: \.border, label: \.muted, "\(from.rawValue) at first")
+            win.appearance = NSAppearance(named: to)
+            assertSystemColors(f, in: to, border: \.border, label: \.muted, "switched to \(to.rawValue)")
+
+            f.errorText = "No match"
+            assertSystemColors(f, in: to, border: \.error, label: \.error, "error in \(to.rawValue)")
+            win.appearance = NSAppearance(named: from)
+            assertSystemColors(f, in: from, border: \.error, label: \.error, "error, back to \(from.rawValue)")
+        }
+    }
+
+    /// A focus change outside a draw or layout pass takes the colours of the
+    /// field's own window, which need not have the appearance of the app.
+    func testFocusColorsComeFromTheFieldsOwnAppearance() {
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let (f, _) = systemField(in: name)
+            f.previewFocused = true
+            assertSystemColors(f, in: name, border: \.primary, label: \.primary, "focused in \(name.rawValue)")
+            f.previewFocused = false
+            assertSystemColors(f, in: name, border: \.border, label: \.muted, "blurred in \(name.rawValue)")
+        }
+    }
+
     /// Real focus: programmatic `focus()` engages the focused look, and
     /// resigning first responder clears it — exercising the async reconcile,
     /// pumped deterministically.

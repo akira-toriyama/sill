@@ -445,6 +445,24 @@ public extension ResolvedPalette {
     }
 }
 
+/// The translucent roles of the OS-ink themes, which follow light / dark as the
+/// opaque ones do. `withAlphaComponent` alone would not: on a system colour it
+/// returns the value of that moment. They are constants because a dynamic
+/// colour equals only itself, and two `resolve(.system)` have to be equal.
+private enum SystemWash {
+    static let border = wash(.labelColor, 0.22)
+    static let hover = wash(.secondaryLabelColor, 0.12)
+    static let selection = wash(.controlAccentColor, 0.18)
+
+    private static func wash(_ color: NSColor, _ alpha: CGFloat) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var value = color
+            appearance.performAsCurrentDrawingAppearance { value = color.withAlphaComponent(alpha) }
+            return value
+        }
+    }
+}
+
 /// Resolve a pure `ThemeSpec` into `NSColor`s, deriving any nil field.
 ///
 /// DERIVE RECIPE (the dark editor presets author only
@@ -493,9 +511,9 @@ public func resolve(
             tertiary: tertiaryNS,
             primary: .controlAccentColor,
             secondary: .systemPurple,
-            border: NSColor.labelColor.withAlphaComponent(0.22),
-            hover: NSColor.secondaryLabelColor.withAlphaComponent(0.12),
-            selection: NSColor.controlAccentColor.withAlphaComponent(0.18),
+            border: SystemWash.border,
+            hover: SystemWash.hover,
+            selection: SystemWash.selection,
             error: NSColor(spec.error),
             font: spec.font,
             backgroundAlpha: spec.backgroundAlpha.map { CGFloat($0) },

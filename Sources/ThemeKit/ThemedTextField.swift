@@ -280,6 +280,16 @@ public final class ThemedTextField: NSView {
     }
     private var surface: NSColor { surfaceColor ?? palette.background ?? .textBackgroundColor }
 
+    /// `color` as this field shows it. A layer keeps the value it is given, so
+    /// a colour that follows light / dark is resolved in the field's own
+    /// appearance here, and again in `viewDidChangeEffectiveAppearance`. A bare
+    /// `cgColor` takes the app's appearance outside a draw or layout pass.
+    private func layerColor(_ color: NSColor) -> CGColor {
+        var resolved = color.cgColor
+        effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+        return resolved
+    }
+
     public func applyTheme() {
         field.font = palette.uiFont(.body)
         field.textColor = palette.foreground
@@ -291,7 +301,7 @@ public final class ThemedTextField: NSView {
         // jumped — a visibly split transition. The float stays animated (its
         // own layerTxn(animated: true) path is untouched).
         layerTxn(animated: false) {
-            self.labelLayer.foregroundColor = self.labelColor.cgColor
+            self.labelLayer.foregroundColor = self.layerColor(self.labelColor)
             self.labelLayer.font = self.palette.uiFont(.body)   // base; scaled via transform
             self.labelLayer.fontSize = self.bodySize
         }
@@ -400,7 +410,7 @@ public final class ThemedTextField: NSView {
         layerTxn(animated: animated) {
             self.labelLayer.position = pos
             self.labelLayer.transform = CATransform3DMakeScale(scale, scale, 1)
-            self.labelLayer.foregroundColor = self.labelColor.cgColor
+            self.labelLayer.foregroundColor = self.layerColor(self.labelColor)
         }
     }
 
@@ -411,7 +421,7 @@ public final class ThemedTextField: NSView {
             self.strokeLayer.frame = self.bounds
             self.strokeLayer.path = self.strokePath()
             self.strokeLayer.fillColor = NSColor.clear.cgColor
-            self.strokeLayer.strokeColor = self.accent.cgColor
+            self.strokeLayer.strokeColor = self.layerColor(self.accent)
             self.strokeLayer.lineWidth = self.isFocused ? 2 : 1
             self.layoutNotch()
         }
@@ -447,7 +457,7 @@ public final class ThemedTextField: NSView {
             .size(withAttributes: [.font: palette.uiFont(.body)]).width) * f + 8
         let ruleY = geo.box.maxY - 1            // stroke centre line
         let h: CGFloat = 6                       // ≥ 2 pt stroke + margin both sides
-        notchLayer.backgroundColor = surface.cgColor
+        notchLayer.backgroundColor = layerColor(surface)
         notchLayer.frame = CGRect(x: geo.labelStartX - 4, y: ruleY - h / 2,
                                   width: w, height: h)
         notchLayer.opacity = 1
@@ -536,6 +546,17 @@ public final class ThemedTextField: NSView {
         let s = themeBackingScale
         labelLayer.contentsScale = s
         strokeLayer.contentsScale = s
+    }
+
+    /// Recolours the layers only: `applyTheme()` would also set the font and
+    /// placeholder of an inner field that may be holding marked text.
+    public override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        layerTxn(animated: false) {
+            self.labelLayer.foregroundColor = self.layerColor(self.labelColor)
+        }
+        updateStroke(animated: false)
+        needsDisplay = true
     }
 
     /// Fires after the field lands in (or leaves) a window — ThemeKitUI's
@@ -697,12 +718,14 @@ extension ThemedTextField {
         public let borderWidth: CGFloat
         public let borderColor: CGColor?
         public let labelColor: CGColor?
+        public let notchColor: CGColor?
     }
     var focusProbe: FocusProbe {
         FocusProbe(focused: isFocused, floated: floated,
                    borderWidth: strokeLayer.lineWidth,
                    borderColor: strokeLayer.strokeColor,
-                   labelColor: labelLayer.foregroundColor)
+                   labelColor: labelLayer.foregroundColor,
+                   notchColor: notchLayer.backgroundColor)
     }
 
     /// Test-only window into the laid-out adornment geometry, so a deterministic
