@@ -1,6 +1,7 @@
 // argv → Resolution | UsageError. Pure: no exit, no print, no handler run.
 
 import Foundation
+import EditDistance
 
 public extension CLIKit {
 
@@ -247,22 +248,5 @@ extension CLIKit {
             if d <= budget, best.map({ d < $0.distance }) ?? true { best = (candidate, d) }
         }
         return best?.name
-    }
-
-    static func levenshtein(_ a: String, _ b: String) -> Int {
-        let x = Array(a), y = Array(b)
-        if x.isEmpty { return y.count }
-        if y.isEmpty { return x.count }
-        var prev = Array(0...y.count)
-        var cur = [Int](repeating: 0, count: y.count + 1)
-        for i in 1...x.count {
-            cur[0] = i
-            for j in 1...y.count {
-                let cost = x[i - 1] == y[j - 1] ? 0 : 1
-                cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
-            }
-            swap(&prev, &cur)
-        }
-        return prev[y.count]
     }
 }

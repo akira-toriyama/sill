@@ -5,7 +5,8 @@
 // ONE repo, MANY modules, ONE version — the swift-collections layout:
 //   * each public module is BOTH a target (Sources/<Name>/) AND its
 //     own library product, all shipped under ONE git tag. The exception is
-//     ColorBridge, which Effects and PaletteKit re-export.
+//     ColorBridge, which Effects and PaletteKit re-export. EditDistance
+//     has no product either, because it has no public API.
 //   * the pure / AppKit split is enforced by the DEPENDENCY GRAPH, not
 //     a SwiftPM flag: PaletteKit depends on Palette and imports AppKit;
 //     Palette imports nothing platform-specific. A consumer that adds
@@ -116,7 +117,12 @@ let package = Package(
     ],
     targets: [
         // Pure, Sendable, AppKit-free. The shared base.
-        .target(name: "Palette"),
+        .target(name: "Palette", dependencies: ["EditDistance"]),
+
+        // The Levenshtein distance behind the did-you-mean hints of CLIKit and
+        // Palette, which do not depend on each other. `package` access and no
+        // product, so no consumer can name it. Standard library only.
+        .target(name: "EditDistance"),
 
         // Pure, Sendable, AppKit-free COMMAND-LINE GRAMMAR — the family's
         // `<tool> <domain> --<verb> [--<modifier> …]` shape as one table the
@@ -125,7 +131,7 @@ let package = Package(
         // alongside Palette: zero AppKit, zero Palette. The rules are sill's;
         // the vocabulary, value meaning and handlers stay the app's.
         // docs/clikit.md.
-        .target(name: "CLIKit"),
+        .target(name: "CLIKit", dependencies: ["EditDistance"]),
 
         // Pure, AppKit-free two-level LOGGER — the `/tmp/<app>.log` +
         // `<APP>_DEBUG` shape six apps carried as byte-similar copies
