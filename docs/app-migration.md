@@ -95,7 +95,7 @@ the app had. The doc comment of each setting has the details.
 
 | Part | By default | For another result |
 |---|---|---|
-| `AnimatedBorderView` | the line breathes up to 2.5 times `lineWidth`, and its effect loops its colours | `breathTo: lineWidth`, `cyclesColors = false` |
+| `AnimatedBorderView` | with an effect, the line breathes up to 2.5 times `lineWidth` and loops its colours | `breathTo: lineWidth`, `cyclesColors = false` |
 | | a `lineWidth` of 0 draws nothing | one pixel is `1 / displayScale` |
 | | the line and its glow are cut at the view's own frame | make the view larger than the line, and bring the line in with `shape` |
 | | a see-through colour gets denser where the glow draws the line again | an opaque colour, and `.opacity` on the view |
@@ -105,9 +105,9 @@ the app had. The doc comment of each setting has the details.
 | Text on an accent fill | black or white, whichever has more contrast. On the blue of macOS that is black, where a macOS menu has white | `ListItem.accentInk` |
 | `ThemedPillView` | one view per pill | `ThemedPillCanvasView`, for hundreds of pills |
 | A pill's `borderEffect` | replaces the border of a match too | no effect on a pill that matched |
-| `ThemedBackdropView` | draws its shape into a mask image again whenever the shape changes | a `Rectangle` cut with `clipShape`, when a large outline changes on each key press |
+| `ThemedBackdropView` with a blur | draws its shape into a mask image again whenever the shape changes | a `Rectangle` cut with `clipShape`, when a large outline changes on each key press |
 | `ParticleBurstView`, `InkSplatterView` | every one-shot effect looks the same | a new random `seed` for each trigger |
-| `ThemedMenu` | closes when its host window moves or changes size | `dismissesOnHostFrameChange = false` |
+| `ThemedMenu` opened at a point | closes when its host window moves or changes size | `dismissesOnHostFrameChange = false` |
 | `WindowShellSpec.Chrome.hud` | has a title bar | `.borderless`, with the corners in SwiftUI |
 
 halo's
@@ -122,7 +122,7 @@ can only hold an index when the indexes shift.
 
 ## What SwiftUI does
 
-The linked file has the measurement, or the test that holds the fix.
+The linked files have the code, and most of them have the measurement too.
 
 - **The first drawing of a process is late.** It compiles Metal code on the main thread, and
   a short effect can be over before it shows. Draw once at start, in a window with an
