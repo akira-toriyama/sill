@@ -29,7 +29,7 @@ enum Prism {
 
         // Window size — default 1120×820 (×uiScale); `PRISM_WINDOW_W` / `PRISM_WINDOW_H`
         // override it (a screenshot seam so a tall capture can frame every card at once,
-        // matching prism's other PRISM_* env knobs).
+        // matching prism's other PRISM_* env knobs), down to the minimum of `Gallery`.
         let env = ProcessInfo.processInfo.environment
         let winW = env["PRISM_WINDOW_W"].flatMap(Double.init).map { CGFloat($0) } ?? 1120 * uiScale
         let winH = env["PRISM_WINDOW_H"].flatMap { Double($0) }.map { CGFloat($0) }
@@ -42,12 +42,11 @@ enum Prism {
         window.center()
 
         let controller = NSHostingController(rootView: Gallery(config: config))
-        controller.sizingOptions = []          // stop NSHostingController auto-resizing the window to its fitting size
+        // The window takes its minimum from the view and keeps its own size otherwise. A
+        // `contentMinSize` set here would not last: SwiftUI writes over it.
+        controller.sizingOptions = [.minSize]
         window.contentViewController = controller
         window.setContentSize(NSSize(width: winW, height: winH))  // re-assert the explicit contentRect (winW/winH + env overrides)
-
-        let visibleH = NSScreen.main?.visibleFrame.height ?? 900
-        window.contentMinSize = NSSize(width: 920 * uiScale, height: min(600 * uiScale, visibleH - 40))
 
         if isAccessory {
             window.orderFrontRegardless()
@@ -55,6 +54,9 @@ enum Prism {
             window.makeKeyAndOrderFront(nil)
             app.activate(ignoringOtherApps: true)
         }
+        // AppKit starts a window on its first text field, the sidebar's search: a caret
+        // that blinks in every capture.
+        window.makeFirstResponder(nil)
         app.run()
     }
 }

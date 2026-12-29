@@ -62,8 +62,8 @@ struct Gallery: View {
     /// read it to render a widget in the chosen palette.
     @ViewState private var selectedTheme: String
 
-    /// The sidebar search query — a plain SwiftUI `TextField` in the sidebar
-    /// header filters `sidebarSections` by it (see `filteredSections`).
+    /// The sidebar search query — the field in the sidebar header filters
+    /// `sidebarSections` by it (see `filteredSections`).
     @ViewState private var searchText = ""
 
     /// Whether the sidebar column is shown. The top-bar toggle flips it with an
@@ -109,7 +109,10 @@ struct Gallery: View {
             }
             detailColumn
         }
-        .frame(minWidth: 920 * uiScale, minHeight: 600 * uiScale)
+        // The window's smallest size too (`sizingOptions` in Prism.swift). It must fit
+        // the 1024×768 display of capsule's VM: a window smaller than this view shows
+        // the middle of it, without the sidebar's search field.
+        .frame(minWidth: 640 * uiScale, minHeight: 400 * uiScale)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -121,6 +124,10 @@ struct Gallery: View {
             Divider()
             detailPage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // A bench wider than the column runs off its right edge. Without
+                // `minWidth: 0` it widens the column and moves the sidebar out of
+                // the window.
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -193,17 +200,16 @@ struct Gallery: View {
 
     // MARK: sidebar — a search field over the selectable widget List
     //
-    // Plain SwiftUI throughout: a `TextField` (NOT `.searchable`, NOT an AppKit
-    // ThemedTextField) filters the list; `List(selection:)` gives click + ↑/↓
-    // selection when it holds focus. No `@FocusState` gymnastics are needed now
-    // that `.searchable` is gone — the TextField doesn't grab first responder at
-    // launch, so the List is free to take arrow-key focus on first click.
+    // The kit's own field (NOT `.searchable`) filters the list; `List(selection:)`
+    // gives click + ↑/↓ selection when it holds focus. The field wears `system`,
+    // whatever theme the pages show: the shell around them is in system colours.
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            TextField("Search widgets", text: $searchText)
-                .textFieldStyle(.roundedBorder)
-                .font(sysFont(11))
+            ThemedTextFieldView(palette: resolve(specFor("system")),
+                                placeholder: "Search widgets", text: $searchText,
+                                leading: "magnifying-glass")
+                .frame(height: 40)
                 .padding(.horizontal, 10).padding(.vertical, 8)
             List(selection: $selection) {
                 ForEach(filteredSections) { section in
