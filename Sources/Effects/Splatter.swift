@@ -16,7 +16,7 @@
 //      use the stdlib RNG).
 //   2. RESOLVE per frame — `SplatterShape.alpha(now:)` is the only thing that
 //      changes with time: hold at full for the first 66 %, then linear-fade to
-//      0 (wand's post-fire hold-then-fade curve). The geometry is static.
+//      0. The geometry is static.
 //   3. DRAW per frame — the AppKit `drawInkSplatter` helper fills each unit's
 //      rim + body + droplets (smoothing the pure vertices with Catmull-Rom) at
 //      the resolved alpha, or the app draws its own from the pure vertices.
@@ -75,8 +75,8 @@ public struct SplatterShape: Sendable {
         self.duration = duration
     }
 
-    /// Fraction of the lifetime spent at FULL opacity before the fade begins —
-    /// wand's post-fire curve (hold the first ⅔, fade the last ⅓).
+    /// Fraction of the lifetime spent at FULL opacity before the fade begins:
+    /// hold the first ⅔, fade the last ⅓.
     public static let holdFraction = 0.66
 
     /// Opacity `0…1` at `now`: full through `holdFraction`, then linear to 0 at
@@ -104,7 +104,7 @@ public struct SplatterShape: Sendable {
 /// festive set, or a Splatoon team palette, so one decal can stack 2–3
 /// differently-coloured splats; an empty palette falls back to white.
 ///
-/// Faithfully ports wand's `DecalManager` geometry: a lead unit near the
+/// The geometry: a lead unit near the
 /// centre plus 1–2 smaller orbiting units, each a 22–29-vertex tendril blob
 /// (3-tier radius: body / short tendril / long spike) with a 1.08× rim and
 /// 3–6 droplet specks.
@@ -166,8 +166,8 @@ public func rollSplatter(
 
 /// A classic ink-splat silhouette: 22–29 vertices at uniform angle steps, each
 /// radius rolled into one of three tiers — body (60 %, 0.70–1.05×), short
-/// tendril (30 %, 1.20–1.55×), long spike (10 %, 1.80–2.30×). wand's
-/// `tendrilBlobPath`, vertices only (the Catmull-Rom smoothing is a draw step).
+/// tendril (30 %, 1.20–1.55×), long spike (10 %, 1.80–2.30×).
+/// Vertices only (the Catmull-Rom smoothing is a draw step).
 private func tendrilBlob(at c: (x: Double, y: Double), baseRadius r: Double,
                          rng: inout SplitMix64) -> [(x: Double, y: Double)] {
     let count = 22 + Int(rng.next() % 8)
@@ -186,8 +186,8 @@ private func tendrilBlob(at c: (x: Double, y: Double), baseRadius r: Double,
     return verts
 }
 
-/// A jittered-circle blob: `points` vertices each pushed `±jitter·r`. wand's
-/// `irregularBlobPath`, vertices only — the droplet-speck primitive.
+/// A jittered-circle blob: `points` vertices each pushed `±jitter·r`.
+/// Vertices only — the droplet-speck primitive.
 private func irregularBlob(at c: (x: Double, y: Double), baseRadius r: Double,
                            jitter: Double, points: Int,
                            rng: inout SplitMix64) -> [(x: Double, y: Double)] {
@@ -206,7 +206,7 @@ private func irregularBlob(at c: (x: Double, y: Double), baseRadius r: Double,
 
 /// A deterministic 64-bit RNG so a splatter's shape is reproducible from its
 /// seed (a fixed seed → the same splat every time; tests + screenshots rely on
-/// it). Ported verbatim from wand's `DecalManager.SplitMix64`.
+/// it).
 struct SplitMix64: RandomNumberGenerator {
     private var state: UInt64
     init(seed: UInt64) { self.state = seed }
@@ -270,8 +270,7 @@ public func drawInkSplatter(_ shape: SplatterShape, now: Double) {
 }
 
 /// Build a closed, smooth `NSBezierPath` through `verts` using the standard
-/// uniform Catmull-Rom → cubic-bézier conversion (1/6 tension) — the same
-/// smoothing wand applied to its blob vertices.
+/// uniform Catmull-Rom → cubic-bézier conversion (1/6 tension).
 private func catmullRomPath(_ verts: [(x: Double, y: Double)]) -> NSBezierPath {
     let path = NSBezierPath()
     let n = verts.count

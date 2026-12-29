@@ -1,10 +1,9 @@
-// prism — wand launcher-tome bench. wand's launcher is a bespoke cascading panel
-// tree (app-side); this mock rebuilds its DEFAULT `.list` tome from the REAL sill
-// kit: a `ThemedTextFieldView` query field + inline `ThemedListView`s (mirroring
-// `ThemedMenu`'s item→row mapping) for a static, deterministic 2-level cascade
-// still, plus a `ThemedMenuTriggerView` live trigger that opens the REAL N-level
-// `ThemedMenu` (the floating panels can't sit in a screenshot). prism never imports
-// wand's View — these are mock shapes drawn by the real kit (zero drift).
+// prism — a launcher in the shape of wand's tome, drawn by the kit: inline
+// `ThemedListView`s (with `ThemedMenu`'s item→row mapping) for a static 2-level
+// cascade, plus `ThemedMenuTriggerView`s that open the live N-level `ThemedMenu`
+// (floating panels can't sit in a screenshot). wand's own tome is a
+// `ThemedListView` in a window shell per level, it has no query field, and it draws
+// its two toolbars itself. prism imports no app View.
 
 import SwiftUI
 import AppKit
@@ -115,7 +114,7 @@ struct MockWandLauncher: View {
     var body: some View {
         SpecimenBox(title: "wand · launcher", p: p) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("wand's launcher, rebuilt from the real kit. VERTICAL tome (.list): the query field + inline ThemedLists mirror ThemedMenu's row mapping; the offset child depicts an OPEN cascade (Switch Branch → faux branches). HORIZONTAL bar (.toolbar / .labeledToolbar): ThemedMenu composes the real ThemedToolBar; a folder bar-item (▾) opens its vertical submenu BELOW it. The live triggers open the REAL N-level ThemedMenu. wand's shell-fed submenus + motion stay app-side.")
+                Text("A launcher in the shape of wand's tome, drawn by the kit. VERTICAL (.list): inline ThemedLists with ThemedMenu's row mapping; the offset child depicts an OPEN cascade (Switch Branch → faux branches). HORIZONTAL bar (.toolbar / .labeledToolbar): ThemedMenu composes ThemedToolBar; a folder bar-item (▾) opens its vertical submenu BELOW it. The live triggers open the N-level ThemedMenu. wand's tome has no query field, and draws its bars itself.")
                     .font(sysFont(9, weight: .semibold, design: .monospaced))
                     .foregroundColor(Color(nsColor: p.muted))
                     .fixedSize(horizontal: false, vertical: true)

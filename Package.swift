@@ -132,7 +132,7 @@ let package = Package(
         // (facet / wand / perch / chord / halo / glance), lifted once. A
         // pure atom alongside CLIKit: zero AppKit, zero Palette. Mechanism
         // only — the app names itself and decides what to log; extra
-        // channels (wand's validate mirror, chord's watch file) stay app-side.
+        // channel (chord's watch file) stays app-side.
         .target(name: "LogKit"),
 
         // AppKit-free CONFIG-FILE WATCHER — the `ConfigWatcher` four apps

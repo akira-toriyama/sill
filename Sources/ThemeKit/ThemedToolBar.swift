@@ -19,7 +19,7 @@
 // greedy spacer = a left group + right group; TWO equal spacers bracket a centred
 // element. `.fixedSpace` / `.divider` / `.label` round out the row.
 //
-// Two load-bearing affordances for a non-activating launcher panel (wand's tome):
+// Two load-bearing affordances for a non-activating launcher panel:
 // `trackingMode = .nonActivatingPanel` makes the bar's hover tracking `.activeAlways`
 // (a `.activeInActiveApp` area never fires under an LSUIElement / non-key panel)
 // and DRIVES each item's hover appearance itself; and `frameOnScreen(ofItem:)` +
