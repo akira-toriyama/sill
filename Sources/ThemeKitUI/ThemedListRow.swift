@@ -26,7 +26,6 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     var isCollapsed: Bool = false      // collapsible-header caret state (binding- or Kind-driven)
     var dimmed: Bool = false           // lifted drag source / chunk member (M2c)
     var drop: RowDrop? = nil           // drop affordance this row draws (M2c)
-    var insertionInk: NSColor? = nil   // the insertion line's own colour (`insertionLineInk(_:)`)
     var frozenIconEffect: FrozenFrame? = nil   // a preview's still of `item.iconEffect`
 
     private var rowSurface: NSColor? { style.surfaceColor ?? palette.background }
@@ -60,11 +59,6 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     }
     /// The colour the whole row is drawn in (`item.tintsContent`), nil for none.
     private var contentTint: NSColor? { item.tintsContent ? tint : nil }
-    /// This row's content text x (for a depth-aligned insertion line).
-    private var contentTextX: CGFloat {
-        metrics.rowTextX(style) + indentWidth
-    }
-
     // MARK: draw decisions (mirror ThemedList.highlightFillAndAccent :1261)
 
     private var fillsHighlight: Bool { isHighlighted && style.highlightStyle == .fill }
@@ -190,10 +184,6 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
                 .fill(Color(nsColor: palette.primary).opacity(0.12))
                 .overlay(RoundedRectangle(cornerRadius: metrics.roundedRadius).inset(by: 1.5)
                     .stroke(Color(nsColor: palette.primary), lineWidth: 2))
-        case .betweenAbove:  insertionLine(.top)
-        case .betweenBelow:  insertionLine(.bottom)
-        case .sectionBarAbove: sectionBar(.top)
-        case .sectionBarBelow: sectionBar(.bottom)
         case .bandTop:       dropBand(top: true, bottom: false)
         case .bandBody:      dropBand(top: false, bottom: false)
         case .bandBottom:    dropBand(top: false, bottom: true)
@@ -226,29 +216,6 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
             }
         }
         .allowsHitTesting(false)
-    }
-
-    @ViewBuilder private func insertionLine(_ edge: Alignment) -> some View {
-        let ink = Color(nsColor: insertionInk ?? palette.primary)
-        Group {
-            if let inset = style.insertionLineInset {
-                Capsule().fill(ink).frame(height: 2)
-                    .padding(.horizontal, inset)
-            } else {
-                Rectangle().fill(ink).frame(height: 2)
-                    .padding(.leading, contentTextX)
-                    .overlay(alignment: .leading) {
-                        Circle().fill(ink).frame(width: 6, height: 6)
-                            .offset(x: contentTextX - 3)
-                    }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
-    }
-
-    @ViewBuilder private func sectionBar(_ edge: Alignment) -> some View {
-        Rectangle().fill(Color(nsColor: insertionInk ?? palette.primary)).frame(height: 3)   // coarse full-bleed chunk bar
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge)
     }
 
     @ViewBuilder private var rowContent: some View {
