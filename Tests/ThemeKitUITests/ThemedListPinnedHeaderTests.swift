@@ -37,12 +37,12 @@ final class ThemedListPinnedHeaderTests: XCTestCase {
         return style
     }
 
-    /// The frames of the backdrop materials in a list of `palette` that is scrolled so
-    /// that its first header is pinned over rows: in the list's viewport, y down.
-    private func backdrops(_ palette: ResolvedPalette, surface: NSColor? = nil) -> [CGRect] {
+    /// The frames of the backdrop materials in a list of `palette`, from the top down, in the
+    /// list's viewport. At `scrollY` 60 the first header is pinned over rows.
+    private func backdrops(_ palette: ResolvedPalette, surface: NSColor? = nil, scrollY: CGFloat = 60) -> [CGRect] {
         let style = style(surface: surface)
         let window = OffscreenWindow(ThemedListView(items: items, style: style, palette: palette,
-                                                    preview: ListPreview(scrollY: 60)),
+                                                    preview: ListPreview(scrollY: scrollY)),
                                      width: width, height: height)
         defer { window.close() }
         window.settle()
@@ -56,7 +56,7 @@ final class ThemedListPinnedHeaderTests: XCTestCase {
             view.subviews.forEach(walk)
         }
         walk(window.view)
-        return found
+        return found.sorted { $0.minY < $1.minY }
     }
 
     func testAHeaderOverABlurHasTheWindowsBackdropBehindIt() {
@@ -67,6 +67,22 @@ final class ThemedListPinnedHeaderTests: XCTestCase {
         let tinted = theme.with(backgroundAlpha: .some(0.6), vibrancyMaterial: .some(.hudWindow))
         XCTAssertEqual(backdrops(tinted, surface: .clear), [pinned],
                        "a list with a clear surface of its own, over a tinted blur")
+    }
+
+    /// A material that reached past the viewport would change the blur of the whole window
+    /// near that edge (`headerBackdrop`).
+    func testTheBackdropOfAHeaderThatIsCutEndsWithTheViewport() {
+        let glass = theme.with(background: .some(nil), vibrancyMaterial: .some(.menu))
+        let metrics = style(surface: nil).metrics
+        let header = items[0].laidOutHeight(metrics), cut: CGFloat = 8
+        let second = items[..<20].reduce(0) { $0 + $1.laidOutHeight(metrics) }     // its place in the content
+        func band(_ y: CGFloat, _ height: CGFloat) -> CGRect { CGRect(x: 0, y: y, width: width, height: height) }
+        XCTAssertEqual(backdrops(glass, scrollY: second - header + cut),
+                       [band(0, header - cut), band(header - cut, header)],
+                       "the second header pushes the first one out at the top")
+        XCTAssertEqual(backdrops(glass, scrollY: second - height + header - cut),
+                       [band(0, header), band(height - header + cut, header - cut)],
+                       "the second header comes in at the bottom")
     }
 
     /// An opaque surface is its own cover, and without a material there is no backdrop

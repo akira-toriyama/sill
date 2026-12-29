@@ -404,9 +404,23 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// hides a row and looks like the ground: there the rows show through.
     ///
     /// Behind the row and not in it: a lifted header fades, and its ground does not.
+    ///
+    /// INVARIANT — only the part of the header that is in the viewport has it. A material
+    /// that reaches past the window's edge changes the window's own blur near that edge,
+    /// though the scroll view cuts it off: while a header pushed another out at the top of
+    /// wand's tome, the ground there was up to 9 of 255 levels darker (macOS 27.3).
     @ViewBuilder private func headerBackdrop(_ item: ListItem<ID>) -> some View {
         if case .sectionHeader = item.kind, headersHaveBackdrop {
-            ThemedBackdropView(palette: palette, in: Rectangle()).allowsHitTesting(false)
+            GeometryReader { geo in
+                let header = CGRect(origin: .zero, size: geo.size)
+                let seen = geo.bounds(of: .scrollView).map(header.intersection) ?? header
+                if !seen.isEmpty {
+                    ThemedBackdropView(palette: palette, in: Rectangle())
+                        .frame(width: seen.width, height: seen.height)
+                        .offset(x: seen.minX, y: seen.minY)
+                }
+            }
+            .allowsHitTesting(false)
         }
     }
 
