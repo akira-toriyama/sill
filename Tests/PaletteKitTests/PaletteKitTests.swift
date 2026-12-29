@@ -146,6 +146,29 @@ final class PaletteKitTests: XCTestCase {
         XCTAssertEqual(comps(resolve(.system).selection).a, 0.18, accuracy: 0.001)
     }
 
+    /// One `system` palette, resolved once, has in light and in dark the wash
+    /// that the system colour gives there.
+    func testSystemWashesFollowTheAppearance() {
+        let p = resolve(.system)
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                for (role, wash, expected) in [
+                    ("border", p.border, NSColor.labelColor.withAlphaComponent(0.22)),
+                    ("hover", p.hover, NSColor.secondaryLabelColor.withAlphaComponent(0.12)),
+                    ("selection", p.selection, NSColor.controlAccentColor.withAlphaComponent(0.18)),
+                ] {
+                    XCTAssertEqual(wash.usingColorSpace(.sRGB), expected.usingColorSpace(.sRGB),
+                                   "\(role) in \(name.rawValue)")
+                }
+            }
+        }
+    }
+
+    /// An equal palette is how SwiftUI knows that a view has nothing to redraw.
+    func testSystemPalettesAreEqual() {
+        XCTAssertEqual(resolve(.system), resolve(.system))
+    }
+
     /// `.systemDynamic` = a concrete bg with live OS inks — the case the
     /// old `background == nil` gate could not express.
     func testSystemDynamicKeepsConcreteBgWithOSInks() {
