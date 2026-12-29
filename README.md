@@ -24,7 +24,8 @@ helpers + the shared widget kit (`CLIKit`, `ConfigSchema`, `LogKit`,
 `FileWatch`, `DaemonKit`, `Glob`, `ScreenCoords`, `ThemeKit`) plus the
 `prism` dev bench. The full module set and target wiring is authoritative in [Package.swift](Package.swift)
 — this list is orientation, not a contract. See [docs/DESIGN.md](docs/DESIGN.md)
-for the full design, the decisions, and what each app uses.
+for the full design, the decisions, and what each app uses, and
+[docs/app-migration.md](docs/app-migration.md) for how to move an app's screens to sill.
 
 > sill exists so "facet の theme 真似て" never has to be said twice.
 

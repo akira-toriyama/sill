@@ -2,7 +2,8 @@
 
 swift のアプリ family（**facet · wand · perch · halo · glance**。chord は headless）が共有する、テーマと UI の
 土台。1 つの repo に多くの module があり、版は 1 つ — swift-collections と同じ構成。設計の全体、決定、各アプリが
-今使っているもの: [docs/DESIGN.md](docs/DESIGN.md)。
+今使っているもの: [docs/DESIGN.md](docs/DESIGN.md)。アプリの画面を sill に移すときの規則（機能を減らさない）と手順:
+[docs/app-migration.md](docs/app-migration.md)。
 
 ## ビルドとテスト（最初に読む）
 
