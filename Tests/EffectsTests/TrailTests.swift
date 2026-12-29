@@ -1,7 +1,6 @@
 // Trail-geometry tests — the pure path primitives (wand's walkPath +
 // buildHybridPath corner-rounding, lifted). Deterministic geometry asserted
 // against hand-derived values; all boundaries binary-exact (the #6 lesson).
-// swift test runs on CI only (CLT has no XCTest).
 
 import XCTest
 import AppKit

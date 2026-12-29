@@ -9,8 +9,6 @@
 // `preview` obeys the SAME gate: a bench cell pinning `dragSource` on a vetoed
 // row must draw exactly the no-drag frame — no ghost, no dimming — or prism
 // would show a state the widget cannot reach (the t-avbj mock, inverted).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

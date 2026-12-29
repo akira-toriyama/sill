@@ -15,8 +15,6 @@
 // presence in the rect map IS visibility; measured in #175). Render facts,
 // not logic: per CLAUDE.md, XCTest proves logic and not SwiftUI render, so
 // asserting on the published rects is what makes these render tests.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit
@@ -61,8 +59,7 @@ final class ThemedListScrollFollowTests: XCTestCase {
         // (never-shown) window: a windowless `NSHostingView` applies a
         // `scrollTo` only during its INITIAL layout — post-appear scrolls are
         // silently dropped, which would pass-by-vacuity the pinned-preview
-        // case and fail the two follow cases (measured via the CLT probe,
-        // 2026-08-04).
+        // case and fail the two follow cases (measured 2026-08-04).
         let win = NSWindow(contentRect: h.frame, styleMask: [.borderless],
                            backing: .buffered, defer: false)
         win.contentView = h

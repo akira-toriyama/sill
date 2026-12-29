@@ -65,7 +65,7 @@ let package = Package(
         // DOM that ALSO ships the lossy `parse` projection this package used to
         // vendor as `Sources/Toml`. The module name stays `Toml`,
         // so every consumer's `import Toml` survives untouched; ConfigSchema
-        // decodes the nested tree of `parse`. See atelier docs/swift-toml-edit.md.
+        // decodes the nested tree of `parse`. See that repo's README.
         // 2.0.0: `Toml.Value.arrayOfTables` now holds `[Toml.Row]` (row +
         // `SourceSpan`) and the `__line__` key is gone; the family unified on it
         // (chord#148). ConfigSchema's rows are these.

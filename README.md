@@ -24,18 +24,16 @@ helpers + the shared widget kit (`CLIKit`, `ConfigSchema`, `LogKit`,
 `FileWatch`, `DaemonKit`, `Glob`, `ScreenCoords`, `ThemeKit`) plus the
 `prism` dev bench. The full module set and target wiring is authoritative in [Package.swift](Package.swift)
 — this list is orientation, not a contract. See [docs/DESIGN.md](docs/DESIGN.md)
-for the full design, decisions, and per-app migration plan.
+for the full design, the decisions, and what each app uses.
 
-> Part of plan **atelier** — exists so "facet の theme 真似て" never has to
-> be said twice.
+> sill exists so "facet の theme 真似て" never has to be said twice.
 
 > **Family TOML lib**: sill's config-schema layer (`ConfigSchema`,
 > [docs/config-schema.md](docs/config-schema.md)) decodes
 > over [swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit) —
 > the swift app family's one TOML implementation (the `Toml` module · Sill-1 ·
 > a Swift `toml_edit`). sill's former in-tree `Toml` moved into that standalone
-> repo at `0.11.0`; consumers `import Toml` from there. Design notes:
-> atelier [`docs/swift-toml-edit.md`](https://github.com/akira-toriyama/atelier/blob/main/docs/swift-toml-edit.md).
+> repo at `0.11.0`; consumers `import Toml` from there.
 
 ## Build
 

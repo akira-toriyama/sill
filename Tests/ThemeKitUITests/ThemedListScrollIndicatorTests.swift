@@ -12,8 +12,6 @@
 // `NSHostingView` inside a real (never-shown) window and pumped, because the
 // scroll geometry the knob is computed from lands on a scroll-geometry pass
 // after layout (same machinery as ThemedListScrollFollowTests).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

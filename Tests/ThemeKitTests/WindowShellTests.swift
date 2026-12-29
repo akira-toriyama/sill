@@ -1,5 +1,5 @@
-// ThemeKit / WindowShell tests — DETERMINISTIC in headless CI (no Xcode locally →
-// these first compile + run in CI). They pin the PURE / POLICY surface of the public
+// ThemeKit / WindowShell tests — DETERMINISTIC in headless CI.
+// They pin the PURE / POLICY surface of the public
 // window-shell factory: the screen-union geometry (verifiable WITHOUT a second
 // display via injected frames), the spec → styleMask mapping, the spec → panel
 // property propagation, the keyMode → key-eligibility semantics, auto-size clamping,

@@ -3,8 +3,6 @@
 // at the same FRACTION of the lap whatever the view's size (a panel that grows
 // with its rows keeps its lap time); a fixed `speed` view keeps the same DISTANCE
 // instead. Rasterised windowless (`rasterizeHosted`) on a frozen clock.
-//
-// (CI-only: XCTest needs a full Xcode.)
 
 import XCTest
 import TestSupport

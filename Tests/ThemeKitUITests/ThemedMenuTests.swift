@@ -1,5 +1,5 @@
-// ThemeKitUI / ThemedMenu tests — DETERMINISTIC in headless CI (no Xcode locally →
-// these first compile + run in CI). The menu is driven via its public API + the
+// ThemeKitUI / ThemedMenu tests — DETERMINISTIC in headless CI.
+// The menu is driven via its public API + the
 // DEBUG `menuProbe` / `_controller` / `_activate` seams; the hosted SwiftUI list's
 // nav / AX are exercised through the `ListController` the menu configures. Open /
 // monitor-lifecycle uses a real (un-ordered) NSWindow + anchor. The Grow appearance

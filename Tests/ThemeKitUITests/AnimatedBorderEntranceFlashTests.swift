@@ -5,7 +5,7 @@
 // (the old AppKit BorderFX.flash was imperative and fired regardless). The fix
 // pre-rolls the burst in `init` as the flash state's INITIAL value at epoch 0
 // (an `onChange(initial:)` roll at attach is dropped — the `@State` write
-// lands before storage installs; measured in the CLT dry-run of this file).
+// lands before storage installs; measured with these cases).
 //
 // Pinned at the RENDER level with `previewFrozen` — the frozen sample clock is
 // `previewPhase × cycleSeconds`, a FIXED instant, so capture timing cannot race
@@ -22,9 +22,6 @@
 // steady hue — the cycle blend reads the flash PALETTE, which differs between
 // (b)'s two specs. Width is pinned (`breathTo == lineWidth`) so the flash's
 // width bump is the only width signal.
-//
-// (CI-first on a CLT-only machine — written WITHOUT @testable so the CLT
-// dry-run derivation stays purely mechanical, as PreviewSeamFrontTests.)
 import XCTest
 import SwiftUI
 import AppKit

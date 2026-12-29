@@ -1,5 +1,5 @@
-// ThemeKit / ThemedButton tests — DETERMINISTIC in headless CI (no Xcode
-// locally → these first run in CI). Real hover / press / keyboard focus need a
+// ThemeKit / ThemedButton tests — DETERMINISTIC in headless CI.
+// Real hover / press / keyboard focus need a
 // key window + synthetic events (flaky headless — see the Phase 0 learning), so
 // these tests drive each state through the `preview…` overrides and read the
 // rendered result via the DEBUG `buttonProbe`, which IS deterministic. The live

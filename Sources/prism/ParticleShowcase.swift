@@ -1,10 +1,10 @@
 // prism — the LIVE particle-burst bench (now a CONSUMER of ThemeKitUI).
 //
 // `Effects`' particle atom (`rollBurst` / `resolveParticles` / `drawParticles`)
-// is pure MATH + a draw helper, not a widget. #17a promoted the live host into
-// the public `ThemeKitUI.ParticleBurstView` (a thin `NSViewRepresentable` that
-// owns the redraw clock and paints the REAL `drawParticles`); prism drops its
-// in-tree bridge and just drives that public view — drift-zero, the #16 pattern.
+// is pure MATH + a draw helper, not a widget. The live host is the public
+// `ThemeKitUI.ParticleBurstView`: it owns the redraw clock and paints
+// `resolveParticles` in a SwiftUI `Canvas`. prism has no bridge of its own and
+// just drives that public view — drift-zero, the #16 pattern.
 //
 // Three stages per card — 花火 fireworks (radial glow), 紙吹雪 confetti (a
 // party-popper of tumbling paper) and an app's own `ParticleEmission` — feed the

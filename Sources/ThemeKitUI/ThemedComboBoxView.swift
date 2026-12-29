@@ -28,7 +28,7 @@ public struct ThemedComboBoxView: View {
     var placeholder: String
     var leading: String?
     var freeText: Bool
-    /// Opt-in actionable empty state (e.g. facet's "Create a new tag"): on a
+    /// Opt-in actionable empty state (e.g. "Create a new tag"): on a
     /// no-match, offer a "Create …" row that, when committed, appends + selects it.
     var createOnEmpty: Bool
 

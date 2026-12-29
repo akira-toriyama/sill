@@ -7,9 +7,8 @@ for one reason — the **north star**:
 > 「wand を作る時に『facet の theme 真似て』を二度と言いたくない
 > (halo でも同じ事を言うから)」 = 共有 lib が在る理由 = **同じ事を二度言わないため**。
 
-This is the first module of plan **atelier** (lib = `sill`, dev workbench
-= `bench`). **§4b** has the Phase T decisions (`ThemeSpec v2`), **§4c** the
-Phase V rename of the roles and the catalog, and §6 where each app stands.
+**§4b** has the Phase T decisions (`ThemeSpec v2`), **§4c** the Phase V rename
+of the roles and the catalog, and §6 where each app stands.
 
 > **Widget kit + 1.0 (2026-06):** atop the theming core, sill now ships
 > **`ThemeKit`** — a 12-widget MUI-style themed AppKit kit (TextField →
@@ -71,8 +70,8 @@ AppKit** — that is what lets perch's pure `PerchCore` use the spec.
 | glance | Palette + PaletteKit + ThemeKit (window shell) + MarkdownKitUI | panel |
 | chord | — | headless, zero need |
 
-**Why not one module / monorepo:** see plan-atelier. Pure↔AppKit must be
-separable (perch); `1 repo = 1 version` is SwiftPM's grain.
+**Why not one module / monorepo:** Pure↔AppKit must be separable (perch);
+`1 repo = 1 version` is SwiftPM's grain.
 
 ---
 

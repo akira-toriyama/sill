@@ -1,8 +1,7 @@
-// PixelArt — unit tests. These run in CI ONLY (the maintainer's machine is
-// CommandLineTools-only; `import XCTest` needs full Xcode). Pure logic, so the
-// coverage is exhaustive: the sprite flattener (palette mapping, transparent
-// sentinel, row-major order, ragged rows) and the Pac-Man circle-minus-mouth
-// wedge (circle bound, mouth removal, mouth-grows-with-phase).
+// PixelArt — unit tests. Pure logic, so the coverage is exhaustive: the sprite
+// flattener (palette mapping, transparent sentinel, row-major order, ragged
+// rows) and the Pac-Man circle-minus-mouth wedge (circle bound, mouth removal,
+// mouth-grows-with-phase).
 //
 // `cells()` / `pacManCells` return LABELLED TUPLE arrays — tuples are NOT
 // Equatable, so equality is asserted on a projected `[String]` form (never an

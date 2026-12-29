@@ -14,8 +14,6 @@
 // chip's bounds, so those cases render inside a padded frame. Low-alpha fills
 // are asserted over an opaque backdrop (`renderOn`) — unpremultiplying a 0.16
 // wash off a transparent one is dominated by 8-bit rounding.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

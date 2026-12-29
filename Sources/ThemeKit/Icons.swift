@@ -21,9 +21,9 @@
 //
 // WHY SwiftDraw (not NSImage's own SVG / an asset catalog): on macOS 13 the
 // built-in SVG path is the PRIVATE `_NSSVGImageRep` and returns nil; asset
-// catalogs need Xcode/actool, which the maintainer's CommandLineTools-only box
-// lacks. SwiftDraw is pure-Swift CoreGraphics — the one renderer that both
-// resolves AND compiles here. It is a ThemeKit-ONLY dependency.
+// catalogs need Xcode/actool, and a build with CommandLineTools alone has neither.
+// SwiftDraw is pure-Swift CoreGraphics — the one renderer that both resolves AND
+// compiles there. It is a ThemeKit-ONLY dependency.
 //
 // RENDERING CONTRACT — one tint path for every icon channel. `tintedBitmap` is
 // the lower half of the old per-widget `tintedSymbol`, factored out: it

@@ -16,8 +16,6 @@
 // PaletteEnvironmentTests idiom) and reaches for the produced
 // `PopupAnchorNSView`: it must exist, mirror the trigger's size, carry the
 // hover tracking area + AX help, and stay hit-test transparent.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

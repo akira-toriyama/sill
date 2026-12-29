@@ -10,8 +10,6 @@
 // Width is pinned (`breathTo == lineWidth`) so the phase can only ever show
 // through the COLOUR — a breathing width would make (b) pass for the wrong
 // reason and (a) fail for no colour reason at all.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

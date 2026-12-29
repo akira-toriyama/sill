@@ -2,8 +2,7 @@
 // tree (facet spec 2026-07-06-facet-swiftui-tree-seam-design §4.5 / §5 sill-B)
 // must actually resolve. `phosphorImage` returns non-nil ONLY when the SVG is
 // in the embedded table AND SwiftDraw parses it, so a non-nil result is the real
-// end-to-end proof: entry present + parseable + rasterizable. Runs in CI (no Xcode
-// locally → these first compile + run there).
+// end-to-end proof: entry present + parseable + rasterizable.
 
 import XCTest
 import AppKit

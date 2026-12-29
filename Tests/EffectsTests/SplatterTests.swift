@@ -4,7 +4,7 @@
 // shape (assert reproducibility + ranges). The alpha curve is the only
 // time-varying part; its boundaries use accuracy tolerances (0.66 hold
 // fraction is not binary-exact) — never an exact-equality float boundary
-// (the #6 CI-only lesson). swift test runs on CI only (CLT has no XCTest).
+// (the #6 lesson).
 
 import XCTest
 import AppKit

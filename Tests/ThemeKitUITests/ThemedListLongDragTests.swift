@@ -12,8 +12,6 @@
 //
 // These cases drive the REAL gesture: mouse and key events are sent to an offscreen
 // window. No pointer is over that window, so the hover edges are the test's own.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

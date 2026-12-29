@@ -1,11 +1,10 @@
-// Gesture — unit tests. These run in CI ONLY (the maintainer's machine is
-// CommandLineTools-only; `import XCTest` needs full Xcode). Pure logic, so the
-// coverage is exhaustive: the dominant-axis quantiser (threshold, anchor reset,
-// duplicate coalesce, tie-breaking, the Y-grows-up convention), the reversal /
-// pattern-validity helpers, and the value-type plumbing. Coordinates use
-// whole-number Doubles so every `>=`/`==` boundary is exact in binary (the
-// `swift test`-only float-boundary trap from #6/#9c). Empty arrays are typed to
-// dodge the literal-inference ambiguity that bit #7/#9c.
+// Gesture — unit tests. Pure logic, so the coverage is exhaustive: the
+// dominant-axis quantiser (threshold, anchor reset, duplicate coalesce,
+// tie-breaking, the Y-grows-up convention), the reversal / pattern-validity
+// helpers, and the value-type plumbing. Coordinates use whole-number Doubles
+// so every `>=`/`==` boundary is exact in binary (the `swift test`-only
+// float-boundary trap from #6/#9c). Empty arrays are typed to dodge the
+// literal-inference ambiguity that bit #7/#9c.
 
 import XCTest
 @testable import Gesture

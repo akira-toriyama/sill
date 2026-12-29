@@ -9,8 +9,6 @@
 // theming tiers land on it. Each case hosts in an `NSHostingView`, forces
 // layout, then reaches into the produced AppKit tree — the
 // `PaletteEnvironmentTests` idiom, whose combo roll-call these cases replace.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

@@ -1,8 +1,6 @@
 // `GridLayout.gap` and `GridLayout.padding` are what a host computes a cell's size
 // from before the grid is on screen (facet's overview grid does), so they have to be
 // the spacing the cells are really laid out with.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

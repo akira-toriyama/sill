@@ -16,8 +16,6 @@
 // states below, it reported 0 differing pixels between a plain list and a lifted
 // one, while the hosted path reported ~36k. The simpler widgets rasterise fine
 // because nothing about them is lazy or scrolled. (measured 2026-08-03)
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

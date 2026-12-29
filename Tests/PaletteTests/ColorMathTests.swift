@@ -12,8 +12,6 @@
 // WCAG formulae) BEFORE the Swift was written, and then re-confirmed against
 // the built code — they are not transcriptions of what the implementation
 // happened to return.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 @testable import Palette
 

@@ -11,8 +11,6 @@
 // Each case here asserts the INDEPENDENCE, not the current default: flip the
 // field that used to be the gate and assert the gated capability is unmoved.
 // Re-introducing any gate makes exactly one case fail.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

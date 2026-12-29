@@ -90,8 +90,7 @@
 // under the one sill tag. The handlers are `@MainActor` because the apps' are
 // (they reach AppKit); `resolve` and `help` are not.
 //
-// Moving an app onto this API, and what each removed name became:
-// docs/clikit.md.
+// How to declare a grammar: docs/clikit.md.
 
 import Foundation
 

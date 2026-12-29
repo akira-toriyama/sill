@@ -1,8 +1,8 @@
 # sill — エージェントと貢献者への手引き
 
 swift のアプリ family（**facet · wand · perch · halo · glance**。chord は headless）が共有する、テーマと UI の
-土台。1 つの repo に多くの module があり、版は 1 つ — swift-collections と同じ構成。設計の全体、決定、アプリごとの
-移行計画: [docs/DESIGN.md](docs/DESIGN.md)。
+土台。1 つの repo に多くの module があり、版は 1 つ — swift-collections と同じ構成。設計の全体、決定、各アプリが
+今使っているもの: [docs/DESIGN.md](docs/DESIGN.md)。
 
 ## ビルドとテスト（最初に読む）
 

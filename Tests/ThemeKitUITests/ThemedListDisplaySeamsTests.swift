@@ -13,8 +13,6 @@
 // Logic drives the internal rules directly (@testable); the render half
 // rasterises via `NSHostingView` + `cacheDisplay` like FreezeSeamRenderTests.
 // String ids on purpose (t-8xqf).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

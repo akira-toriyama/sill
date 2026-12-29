@@ -11,8 +11,6 @@
 // deterministic. The shadow and the focus ring draw OUTSIDE the control's
 // bounds, so those cases render inside a padded frame to keep the overdraw
 // in the raster.
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

@@ -1,6 +1,5 @@
 // ThemeKit / ThemedTextField tests — the behaviours the review surfaced,
-// written to be DETERMINISTIC in headless CI (no Xcode locally → these first
-// ran in CI):
+// written to be DETERMINISTIC in headless CI:
 //  • focused APPEARANCE via previewFocused — no window / first responder needed;
 //  • real focus engage+clear via the reliable focus() seam, with the async
 //    focus reconcile pumped deterministically (an expectation enqueued AFTER it

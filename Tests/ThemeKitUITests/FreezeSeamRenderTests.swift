@@ -9,8 +9,6 @@
 // Rasterised via `NSHostingView` + `cacheDisplay`, windowless — these are
 // static poses, no scroll/animation machinery involved (`ImageRenderer` draws
 // nothing inside the list's ScrollView/LazyVStack, measured in #175).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import TestSupport
 import SwiftUI

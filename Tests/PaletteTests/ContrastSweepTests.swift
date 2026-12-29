@@ -12,9 +12,6 @@
 // WCAG levels used:
 //   • SC 1.4.3 (Contrast Minimum, AA) — normal text 4.5:1   → HARD pairs
 //   • SC 1.4.11 (Non-text Contrast, AA) / large-text floor 3:1 → WARN pairs
-//
-// `swift test` (CI, full Xcode) runs this; the pure `contrastRatio` it
-// exercises compiles under the maintainer's CommandLineTools `swift build`.
 import XCTest
 import Palette
 

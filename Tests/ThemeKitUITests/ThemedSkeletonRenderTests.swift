@@ -11,8 +11,6 @@
 // runs and a frame is deterministic. The wash is translucent on purpose;
 // rendering over a TRANSPARENT backdrop lets the alpha channel be asserted
 // directly (unpremultiplied by the raster helper).
-//
-// (CI-only: XCTest needs a full Xcode.)
 import XCTest
 import SwiftUI
 import AppKit

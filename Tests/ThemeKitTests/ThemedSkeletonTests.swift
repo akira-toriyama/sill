@@ -1,5 +1,5 @@
-// ThemeKit / ThemedSkeleton tests — DETERMINISTIC in headless CI (no Xcode
-// locally → these first run in CI). The ambient pulse/wave only runs in a
+// ThemeKit / ThemedSkeleton tests — DETERMINISTIC in headless CI.
+// The ambient pulse/wave only runs in a
 // visible key window (which is flaky headless — see the Phase 0 learning), so
 // these tests assert the GATED-OFF states, which ARE deterministic: frozen,
 // animation == .none, no window, and the reduce-motion invariant — plus the

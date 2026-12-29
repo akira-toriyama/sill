@@ -25,7 +25,7 @@
 //
 // Pure and Foundation-only, depending on `Toml` alone. Vocabularies (theme and
 // effect names, app enums) are passed in, so this module stays free of `Palette`.
-// How to write a spec, and how to move an older one: docs/config-schema.md.
+// How to write a spec: docs/config-schema.md.
 
 import Foundation
 import Toml

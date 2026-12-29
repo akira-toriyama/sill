@@ -8,9 +8,6 @@
 // role lands this file stops COMPILING and whoever adds the role is forced to
 // extend `with(...)` and this sweep in the same change. That is the whole
 // reason `with(...)` had to precede any vocabulary growth.
-//
-// (CI-only: XCTest needs a full Xcode, which the CommandLineTools shell this is
-// authored on does not have.)
 import XCTest
 import AppKit
 @testable import Palette

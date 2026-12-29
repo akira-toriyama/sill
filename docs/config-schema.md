@@ -10,7 +10,7 @@ What each type and builder promises is written once, in the comments of
 [`Sources/ConfigSchema/`](../Sources/ConfigSchema): `ConfigSchema.swift` for the
 types, `FieldBuilders.swift` for the keys, `Decode.swift` for rows and maps,
 `ConfigFile.swift` for the file. This page is the guide: how to declare a file and
-load it, who reports what, and how to move an app from the v11 API.
+load it, and who reports what.
 
 ## Declaring a file
 
@@ -206,55 +206,3 @@ Palette has the text, retired themes included:
 .string("theme", \.theme, domain: canonicalThemeNames, default: "nord")
     .hint { themeNameHint($0) }     // 'drakula' is not accepted: did you mean 'dracula'?
 ```
-
-## Moving an app from v11
-
-`SchemaDescriptor` and its types are gone, not deprecated, and `decode` reads the
-nested tree. Move each app in one pull request.
-
-1. Declare a `ConfigFile`, and delete the app's own load, validate and schema
-   writer. A file with a line that is not TOML is refused as a whole, where
-   `parseFlat` (gone in swift-toml-edit 4) skipped the line.
-2. Point the key paths at the real model and delete the flat struct in between.
-3. Move each hand-written row loop into `.rows` or `.tables`: the keys become
-   builders, "drop the row without X" becomes `.required()` or a rule, and the rest
-   of the loop body becomes `finish`.
-4. Regenerate the committed schema and read its diff.
-5. Say in the app's release notes what a user sees change: a file that is not TOML
-   is refused as a whole, unknown top-level tables and keys are reported, and a value
-   of the wrong type that the app used to accept is ignored.
-
-| v11 | v13 |
-|---|---|
-| the app's `load`, `validate`, `warnSchemaViolations`, `schemaPath`, `installSchema` | `ConfigFile` |
-| a builder that logs a clamp, an unknown name or a refusal | the builder without the log; `ConfigLoad.messages` has the line |
-| `decode(Toml.parseFlat(text).tables, into:)` | `decode(try Toml.parse(text), into:)`, which returns `[ValidationError]` |
-| `Section(h, kind: .arrayOfTables, fields:)` | `.rows(h, …, row:)` |
-| `Section(h, kind: .dynamicTable, dynamicValue: DynamicValue(keyPattern:shape:))` | `.tables(h, …, keyPattern:, table:)` |
-| `Section(h, kind: .openStringMap(valueDoc:))`, `DynamicValue(leaf:)` | `.map(h, …, entry:)`; the entry's `doc:` is the value's |
-| `.dynamicTable` without a `dynamicValue` (any key allowed) | removed: every open map says what its entries are |
-| header `behavior."<bundle-id>"` | `.tables("behavior", …)` |
-| `Field(…, apply: { root, value in … })` | the closure answers whether it used the value |
-| `Field.kind`, `domain`, `min`, `max`, `doc`; `Section.kind`, `doc` | not readable; a test reads `jsonSchema()`. `key`, `def`, `header` and a plain section's `fields` stay |
-| `SchemaDescriptor(title:comment:sections:)`, `SchemaSection` | `Spec`, `Section` |
-| `ObjectShape`, `NestedTable`, `NestedObject` | `Table`, and `.rows` or `Section.init` in its `sections:` |
-| `ObjectShape.required` | `.required()` on the field, `required:` on the section |
-| `SchemaField(…, rejected: true)` | `.rejected(key, reason)` |
-| other `SchemaField(…)` | `.schemaOnly`, or the builder that also decodes it |
-| `SchemaField` shapes `.intMap`, `.stringMap` | `.map` in the row's `sections:` |
-| `ExclusionRule` | `ConfigSchema.CrossFieldRule` |
-| `SchemaDescriptor.EmitOptions` | removed: slashes are not escaped, the text ends in a newline, and constraints are under `x-constraints` |
-| `ValidationError.path: [String]` | `[Toml.PathSegment]`; `pathString` is the same text |
-| `.unknownKey` for a rejected key, `.emptyArrayOfTables` | `.rejectedKey`, `.empty` |
-
-Per app:
-
-- **chord** — its whole `SchemaDescriptor` declaration can be said in `Spec`. On
-  2026-12-22 that declaration, run through a scratch adapter, emitted the schema
-  chord commits, apart from the changes in the `EmitOptions` row.
-- **facet** — `[[exclude]]`, `[[rule]]` and `[desktop.N]` with its `section` rows
-  decode through `.rows` and `.tables`. `ConfigSchemaDriftTests` reads a row's
-  fields through `Section.fields`, which is empty for rows.
-- **halo** — no rows. `color-cycle-ms = 2500.5` is reported and ignored; v11
-  reported it and used it. `color = "not a color"` is reported; v11 ignored it
-  without a word.

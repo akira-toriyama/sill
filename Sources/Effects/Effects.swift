@@ -15,9 +15,7 @@
 // Re-exported: a file that imports only Effects sees the pure vocabulary —
 // `canonicalEffectNames` / `LinePet` / `canonicalLinePetNames` /
 // `EffectIntensity` / `parseColorToken` / `HexColor` — without adding a
-// second dependency. Also keeps source compatibility for the name lists
-// and `LinePet`, which moved from this module into `Palette` in 0.6.0
-// (a no-AppKit Core must validate config tokens without linking Effects).
+// second dependency.
 @_exported import Palette
 // Re-exported: `NSColor(_: HexColor)`, for a file that imports Effects and not
 // PaletteKit. ColorBridge.swift says why it is a module of its own.

@@ -2,8 +2,7 @@
 //
 // The sprite GRIDS are pure data, so the dimension checks (every row the
 // documented width, the documented row count) are the backstop `swift build`
-// can't provide — a ragged row compiles fine but skews `cells()`, so CI catches
-// it here (the maintainer's machine is CLT-only; `import XCTest` needs Xcode).
+// can't provide — a ragged row compiles fine but skews `cells()`.
 // The intrinsic-colour assertions lock the ThemeSpec.chomp reconciliation. The
 // draw is a smoke test only — real visual proof is the prism live capture.
 

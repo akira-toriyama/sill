@@ -191,7 +191,7 @@ public struct AnimatedBorderView<S: Shape>: View {
                 // shifting `start` only moves the flash window. The hop is
                 // load-bearing: `onAppear` fires synchronously INSIDE the
                 // attach, where a direct `@ViewState` write is dropped exactly like
-                // the `onChange(initial:)` roll (measured in the CLT dry-run of
+                // the `onChange(initial:)` roll (measured with
                 // AnimatedBorderEntranceFlashTests) — the re-anchor must land
                 // on the next main-actor turn, right where the first frame can
                 // composite. A stale POST-birth burst (`startedAt > 0`) must

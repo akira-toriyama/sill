@@ -12,10 +12,6 @@
 //   (b) `ThemedTooltip.previewBubble` — the in-window bench surface — draws
 //       deterministically (two rasters byte-identical), carries the inverted
 //       fill, and actually changes with placement (the arrow edge moves).
-//
-// (CI-first on a CLT-only machine — but written WITHOUT @testable on purpose:
-// the whole body compiles as a plain same-package executable, so the CLT
-// dry-run derivation (strip XCTest, shim the asserts) stays purely mechanical.)
 import XCTest
 import SwiftUI
 import AppKit
