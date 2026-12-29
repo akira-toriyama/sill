@@ -19,6 +19,7 @@
 // swift-collections hits with `DequeModule.Deque`.
 
 import Foundation   // for `Double`, `floor`; NO AppKit / CoreGraphics.
+import EditDistance
 
 /// An sRGB color stored as `0xRRGGBB` plus an alpha in `0...1`. Pure
 /// value type so the spec stays `Sendable` without AppKit. PaletteKit
@@ -862,25 +863,6 @@ public func paletteForCanonical(_ name: String,
             file: file, line: line)
     }
     return spec
-}
-
-/// Classic Levenshtein edit distance (pure). Theme names are short, so the
-/// two-row DP is plenty.
-func levenshtein(_ lhs: String, _ rhs: String) -> Int {
-    let a = Array(lhs), b = Array(rhs)
-    if a.isEmpty { return b.count }
-    if b.isEmpty { return a.count }
-    var prev = Array(0...b.count)
-    var cur = [Int](repeating: 0, count: b.count + 1)
-    for i in 1...a.count {
-        cur[0] = i
-        for j in 1...b.count {
-            let cost = a[i - 1] == b[j - 1] ? 0 : 1
-            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
-        }
-        swap(&prev, &cur)
-    }
-    return prev[b.count]
 }
 
 // MARK: - Contrast (shared value logic, pure)

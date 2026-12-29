@@ -50,7 +50,8 @@ layout. The words below distinguish the units that share that version.
 Names are bare nouns with **no `Sill` prefix** (`Palette`, not `SillPalette`).
 Distinguish from **product** — the `.library(name:…)` entry a consumer actually
 writes in its `Package.swift`. Each module has one of its own name, except
-`ColorBridge` and the executable `prism`; `TestSupport` is for test targets only.
+`ColorBridge`, `EditDistance` and the executable `prism`; `TestSupport` is for test
+targets only.
 They are different things to the API surface: `scripts/api-guard.sh` diffs
 the Swift symbols AND the product set separately, because deleting a product
 breaks a consumer even when every symbol in it survives. `Package.swift`,
@@ -59,7 +60,7 @@ breaks a consumer even when every symbol in it survives. `Package.swift`,
 **pure module** — a module that imports nothing platform-specific, so a consumer
 that links only it links **zero AppKit**: `Palette`, `CLIKit`, `LogKit`,
 `FileWatch`, `DaemonKit`, `ConfigSchema`, `ListCore`, `GridCore`, `Motion`, `Glob`,
-`ScreenCoords`, `Gesture`, `PixelArt`. Distinguish from
+`ScreenCoords`, `Gesture`, `PixelArt`, `EditDistance`. Distinguish from
 **AppKit module** — `PaletteKit`, `Effects`, `ColorBridge`, `ThemeKit` (and the SwiftUI fronts
 `ThemeKitUI`, `MarkdownKitUI`, which are `@MainActor` and reach AppKit on the
 floors). The split is enforced by the **dependency graph, not a flag or a
