@@ -642,8 +642,9 @@ pre-squash commits, so a squash-merge cannot lose a per-commit gitmoji type.
 Nothing is persisted, so the draft is self-healing. `.github/workflows/release.yml`.
 
 **publish** — the step that turns the draft into a release AND creates the git
-tag. No workflow does it: the tag is what actually reaches six consumers, so a
-human approves each version first. A workflow run is not a shipment.
+tag. No workflow does it: the tag is what actually reaches six consumers. A
+human approves a major version first; a minor or a patch needs no approval. A
+workflow run is not a shipment.
 [Releasing a family app](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md).
 
 **fleet** — the family of repositories that share canonical workflows from
