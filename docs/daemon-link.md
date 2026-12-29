@@ -252,10 +252,10 @@ identities were made as `setup-signing-cert.sh` makes them.
 | R7 | the login keychain is locked | `security find-identity` still lists both names |
 | R8 | two identities named `resignd Local Signing` | exit 1; codesign prints `ambiguous`, and the signature stays as it was |
 
-The restart was measured on 2026-12-30 in a VM with Homebrew 7.0.24 and macOS 27.3.
-The apps are wand 14.0.0 and chord 6.1.0 from the tap, and then the same two built
-with this module in place of the one that they pin. That wand passes
-`com.lab.wand` in `otherAgents`.
+The restart was measured on 2026-12-30 in VMs with Homebrew 7.0.24: wand on macOS
+27.3 and 26.5, with the same results, and chord on 27.3. The apps are wand 14.0.0
+and chord 6.1.0 from the tap, and then the same two built with this module in place
+of the one that they pin. That wand passes `com.lab.wand` in `otherAgents`.
 
 | # | the daemon before `daemon --resign` | what `--resign` did |
 |---|---|---|
@@ -269,7 +269,7 @@ with this module in place of the one that they pin. That wand passes
 | B8 | the same, and it ignores SIGTERM | said that the old daemon still runs; the two commands in the message replaced it |
 | B9 | chord started by hand in a shell that has the Accessibility grant, which `Chord.app` does not have | the new daemon exited; said that no daemon stayed up, and named the log, which has the reason |
 
-In B6, `launchctl kickstart -k` took 10 to 17 seconds: launchd had already put a new
+In B6 on macOS 27.3, `launchctl kickstart -k` took 10 to 17 seconds: launchd had already put a new
 daemon in the place of the stopped one, `-k` killed that one too, and launchd waited
 before the next. Without `-k`, the daemon was up within 0.2 seconds in 39 of 39 runs,
 27 of them with an agent that launchd does not keep alive, or keeps alive only after
