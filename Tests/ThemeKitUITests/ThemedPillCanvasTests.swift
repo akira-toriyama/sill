@@ -210,9 +210,9 @@ final class ThemedPillCanvasTests: XCTestCase {
 
     // MARK: Pixels
 
-    private func raster(_ view: some View, _ size: CGSize) -> Raster {
+    private func raster(_ view: some View, _ size: CGSize, scale: CGFloat = 1) -> Raster {
         render(view.frame(width: size.width, height: size.height, alignment: .topLeading)
-                   .background(Color(.sRGB, white: 0.4)), scale: 1)
+                   .background(Color(.sRGB, white: 0.4)), scale: scale)
     }
 
     /// The mean difference of a channel over `rect`, 0…255.
@@ -241,10 +241,10 @@ final class ThemedPillCanvasTests: XCTestCase {
         return box
     }
 
-    /// The same pill drawn by the view and by the canvas, its top-left at (20, 20).
+    /// The same pill drawn by the view and by the canvas, its top-left at (20, 20) points.
     private func rasters(_ label: String, shape: ThemedPillView.Shape = .pill, state: ThemedPillView.State = .idle,
                          badge: String? = nil, effect: EffectSpec? = nil, style: PillStyle,
-                         elevated: Bool = true, palette: ResolvedPalette)
+                         elevated: Bool = true, palette: ResolvedPalette, scale: CGFloat = 1)
         -> (frame: CGRect, view: Raster, canvas: Raster) {
         let origin = CGPoint(x: 20, y: 20)
         var view = ThemedPillView(palette: palette, label: label, shape: shape, state: state, typedCount: 1,
@@ -257,7 +257,25 @@ final class ThemedPillCanvasTests: XCTestCase {
                                           surfaceAlpha: 0.7, elevated: elevated, previewFrozen: true)
         let frame = ThemedPillCanvasView.frame(of: pill, shape: shape, style: style, palette: palette)
         let size = CGSize(width: frame.maxX + 20, height: frame.maxY + 20)
-        return (frame, raster(view.offset(x: origin.x, y: origin.y), size), raster(canvas, size))
+        return (frame, raster(view.offset(x: origin.x, y: origin.y), size, scale: scale),
+                raster(canvas, size, scale: scale))
+    }
+
+    /// The bounds, in points, of what `badge` adds to a pill.
+    ///
+    /// Drawn at 2x, unlike the comparisons. At 1x the sides of the 1 pt border fall on
+    /// the middle of a pixel, and SwiftUI's renderer draws the right one up to 45 levels
+    /// fainter in the first few pictures of a process (macOS 27.3), which would count as
+    /// ink here. At 2x they fall between pixels, and the first picture has the same
+    /// border as the rest.
+    private func badgeInk(_ badge: String, style: PillStyle) throws
+        -> (frame: CGRect, both: [(name: String, ink: CGRect)]) {
+        let scale: CGFloat = 2
+        let bare = rasters("GH", style: style, palette: dracula, scale: scale)
+        let badged = rasters("GH", badge: badge, style: style, palette: dracula, scale: scale)
+        let toPoints = CGAffineTransform(scaleX: 1 / scale, y: 1 / scale)
+        return (bare.frame, [("view", try XCTUnwrap(changed(bare.view, badged.view)).applying(toPoints)),
+                             ("canvas", try XCTUnwrap(changed(bare.canvas, badged.canvas)).applying(toPoints))])
     }
 
     /// Pills of every state, in and out of place, for a picture of the whole look.
@@ -350,12 +368,10 @@ final class ThemedPillCanvasTests: XCTestCase {
         for (offset, inside) in [(CGSize.zero, true), (PillStyle().badgeOffset, false)] {
             var style = perch()
             style.badgeOffset = offset
-            let bare = rasters("GH", style: style, palette: dracula)
-            let badged = rasters("GH", badge: "⌘", style: style, palette: dracula)
-            for (name, a, b) in [("view", bare.view, badged.view), ("canvas", bare.canvas, badged.canvas)] {
-                let ink = try XCTUnwrap(changed(a, b))
-                XCTAssertEqual(bare.frame.contains(ink), inside, "\(name): the badge at \(ink) in \(bare.frame)")
-                XCTAssertEqual(ink.maxX, bare.frame.maxX - 3 + offset.width, accuracy: 1.5, name)
+            let (frame, both) = try badgeInk("⌘", style: style)
+            for (name, ink) in both {
+                XCTAssertEqual(frame.contains(ink), inside, "\(name): the badge at \(ink) in \(frame)")
+                XCTAssertEqual(ink.maxX, frame.maxX - 3 + offset.width, accuracy: 1.5, name)
             }
         }
     }
@@ -529,9 +545,13 @@ final class ThemedPillCanvasTests: XCTestCase {
     func testBadgeFontIsTheBadgesOnly() throws {
         let own = Font.system(size: 10, weight: .semibold)
         let width = ("⌘⇧" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 10, weight: .semibold)]).width
-        for (bare, badged) in zip(styled { $0.badgeFont = own }.both, styled(badge: "⌘⇧") { $0.badgeFont = own }.both) {
-            XCTAssertEqual(try XCTUnwrap(changed(bare.picture, badged.picture)).width, width, accuracy: 2, bare.name)
+        var style = perch()
+        style.badgeFont = own
+        for (name, ink) in try badgeInk("⌘⇧", style: style).both {
+            XCTAssertEqual(ink.width, width, accuracy: 2, name)
         }
+        // Keep this after `badgeInk`: it needs the same bytes, and the first few pictures of
+        // a process differ from the rest.
         for (a, b) in zip(styled { _ in }.both, styled { $0.badgeFont = own }.both) {
             XCTAssertEqual(a.picture.px, b.picture.px, "\(a.name): the label keeps the theme's font")
         }
