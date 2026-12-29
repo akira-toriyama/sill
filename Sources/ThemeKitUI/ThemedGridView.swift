@@ -683,8 +683,8 @@ where Data: RandomAccessCollection, ID: Hashable, Cell: View {
                          horizontal: axis == .horizontal, gap: gap)
     }
 
-    // MARK: reorder insertion line (t-mej6 G2 — the grid twin of the list row's
-    // `insertionLine`: a 2pt primary line with 6pt end caps at the slot edge)
+    // MARK: reorder insertion line (t-mej6 G2 — the grid twin of the list's
+    // `ListInsertionMark`: a 2pt primary line with 6pt end caps at the slot edge)
 
     @ViewBuilder private var slotLineLayer: some View {
         if let slot = effDropSlot,

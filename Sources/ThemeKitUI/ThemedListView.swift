@@ -276,7 +276,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// also when it reports no end: a gesture that is turned off stops without `onEnded`.
     @GestureState private var dragRuns = false
     @ViewState private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
-    @ViewState private var geomMap: [AnyHashable: RowGeom] = [:]
+    @ViewState private var geomMap: [AnyHashable: CGRect] = [:]     // the rows that are laid out, in the content
     /// Content-space width — the sideways drag-abort boundary (see `pointerDragMoved`).
     @ViewState private var contentWidth: CGFloat = 0
     @ViewState private var dragAim: [ListCore.DropTarget<ID>] = []   // ordered keyboard-drag targets
@@ -322,6 +322,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// The effective surface — nil ⇒ vibrancy (host material shows through).
     private var effectiveSurface: NSColor? { style.surfaceColor ?? palette.background }
     private var surfaceIsOpaque: Bool { (effectiveSurface?.alphaComponent ?? 0) >= 1 }
+    /// Whether a section header has the window's backdrop behind it (`headerBackdrop`).
+    private var headersHaveBackdrop: Bool { !surfaceIsOpaque && palette.vibrancyMaterial != nil }
+    /// Whether a pinned section header hides what is under it.
+    private var headersHideRows: Bool { surfaceIsOpaque || headersHaveBackdrop }
 
     /// Zebra parity per row id — the pure `ListCore.zebraParity` rule over the
     /// visible rows (ordinal among `.row`s, resetting at each header).
@@ -369,8 +373,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     @ViewBuilder private func rowView(_ item: ListItem<ID>, parity: [ID: Bool], opaque: Bool,
-                                      dividers: [ID: CGFloat], band: DropBand? = nil,
-                                      lineInk: NSColor? = nil, lineBelow: ID? = nil) -> some View {
+                                      dividers: [ID: CGFloat], band: DropBand? = nil) -> some View {
         ThemedListRow(item: item, metrics: metrics, style: style, palette: palette,
                       isSelected: effectiveSelection.contains(item.id),
                       isHighlighted: effectiveHighlight == item.id,
@@ -380,9 +383,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                       dividerInset: dividers[item.id],
                       isCollapsed: headerIsCollapsed(item),
                       dimmed: dimmedIDs.contains(item.id),
-                      drop: rowDrop(item.id, band: band, lineBelow: lineBelow),
-                      insertionInk: lineInk,
+                      drop: rowDrop(item.id, band: band),
                       frozenIconEffect: preview?.hovered == item.id ? preview?.iconEffect : nil)
+            .background { headerBackdrop(item) }
             .reportRowGeom(item.id)
             .reportRowRect(item.id)
             .contentShape(Rectangle())
@@ -391,6 +394,34 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                                                onTap: { handleTap(item) },
                                                onHover: { handleHover(item, $0) }))
             .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    /// What a section header of a see-through list over a blur has behind it, so that a
+    /// PINNED one hides the rows that scroll under it: the backdrop that the window has
+    /// there. Its material takes the place of the window's own pixels under it, the rows
+    /// among them, and what shows is the window's ground. On an opaque surface the row
+    /// paints that surface. A see-through surface without a material has nothing that
+    /// hides a row and looks like the ground: there the rows show through.
+    ///
+    /// Behind the row and not in it: a lifted header fades, and its ground does not.
+    ///
+    /// INVARIANT — only the part of the header that is in the viewport has it. A material
+    /// that reaches past the window's edge changes the window's own blur near that edge,
+    /// though the scroll view cuts it off: while a header pushed another out at the top of
+    /// wand's tome, the ground there was up to 9 of 255 levels darker (macOS 27.3).
+    @ViewBuilder private func headerBackdrop(_ item: ListItem<ID>) -> some View {
+        if case .sectionHeader = item.kind, headersHaveBackdrop {
+            GeometryReader { geo in
+                let header = CGRect(origin: .zero, size: geo.size)
+                let seen = geo.bounds(of: .scrollView).map(header.intersection) ?? header
+                if !seen.isEmpty {
+                    ThemedBackdropView(palette: palette, in: Rectangle())
+                        .frame(width: seen.width, height: seen.height)
+                        .offset(x: seen.minX, y: seen.minY)
+                }
+            }
+            .allowsHitTesting(false)
+        }
     }
 
     // MARK: interaction (inert under a frozen `preview` / constant bindings)
@@ -554,24 +585,23 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let dividers = dividerMap
         let sections = groupedSections
         let band = dropBand
-        let lineInk = insertionInk
-        let lineBelow = rowAboveInsertionLine
+        let line = band == nil ? insertionLine : nil
         ScrollView(scrollAxes) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 ForEach(sections) { sec in
                     if let header = sec.header {
                         Section {
-                            ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk, lineBelow: lineBelow) }
+                            ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band) }
                         } header: {
                             // Explicit scroll-target identity: a Section header is not a
                             // ForEach child, so without this `.id` the keyboard follow's
                             // `scrollTo(id:)` cannot resolve a header row and silently
                             // no-ops (facet's tree — every row a header — never scrolled).
-                            rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk, lineBelow: lineBelow)
+                            rowView(header, parity: parity, opaque: opaque, dividers: dividers, band: band)
                                 .id(header.id)
                         }
                     } else {
-                        ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band, lineInk: lineInk, lineBelow: lineBelow) }
+                        ForEach(sec.rows, id: \.id) { rowView($0, parity: parity, opaque: opaque, dividers: dividers, band: band) }
                     }
                 }
             }
@@ -590,6 +620,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                 }
             })
             .onPreferenceChange(RowGeomPreference.self) { geomMap = $0 }
+            .overlay(alignment: .topLeading) { insertionMark(line) }
             .overlay { dragGhostLayer }
         }
         // `.never`, NOT `.hidden`: on the AppKit-backed macOS `ScrollView` the
@@ -746,7 +777,13 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         if let src = effDragSource { s.insert(src) }
         return s
     }
-    private func geom(_ id: ID) -> RowGeom? { geomMap[AnyHashable(id)] }
+    private func geom(_ id: ID) -> RowGeom? {
+        geomMap[AnyHashable(id)].map { RowGeom(yOffset: $0.minY, height: $0.height) }
+    }
+    /// The sides of the row `id`, where it is laid out.
+    private func rowSpan(_ id: ID) -> ClosedRange<CGFloat>? {
+        geomMap[AnyHashable(id)].map { $0.minX ... $0.maxX }
+    }
 
     /// The pointer affordance `item` vends — nil is the system arrow. Whether a
     /// live POINTER lift is running (keyboard lifts move no pointer, so they
@@ -949,8 +986,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
                              memberIDs: ds.chunkIDs.isEmpty ? [ds.source] : ds.chunkIDs)
     }
 
-    // MARK: drop affordance — computed PER ROW (each row draws relative to itself; no
-    // cross-row geometry). Mirrors drawDropAffordance :1872.
+    // MARK: drop affordance — the ring and the band are computed PER ROW (each row draws
+    // relative to itself; no cross-row geometry), and the line is the list's (`insertionMark`).
 
     // SwiftUI drag ghost — follows the pointer during a live lift; REPLACES the AppKit
     // DragGhost child window (an in-bounds overlay, so it's screencaptureable + no window).
@@ -1208,7 +1245,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return row(atContentY: ds.location.y)?.id
     }
 
-    package func rowDrop(_ id: ID, band: DropBand? = nil, lineBelow: ID? = nil) -> RowDrop? {
+    package func rowDrop(_ id: ID, band: DropBand? = nil) -> RowDrop? {
         guard let target = effDropTarget else { return nil }
         // A band OWNS the affordance for its rows: the line/ring would otherwise
         // draw a second, finer promise on top of the area the drop really hits.
@@ -1217,19 +1254,47 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             if band.first == id { return band.last == id ? .bandSolo : .bandTop }
             return band.last == id ? .bandBottom : .bandBody
         }
-        let isChunk = !effDragChunk.isEmpty
-        switch target.placement {
-        case let .onto(tid):
-            return id == tid ? .onto : nil
-        case let .between(beforeID):
-            if let beforeID, lineBelow == nil {
-                guard id == beforeID else { return nil }
-                return isChunk ? .sectionBarAbove : .betweenAbove
-            } else {                                   // end gap → bottom of the last row
-                guard id == lineBelow ?? visible.last?.id else { return nil }
-                return isChunk ? .sectionBarBelow : .betweenBelow
-            }
+        if case let .onto(tid) = target.placement, id == tid { return .onto }
+        return nil                                     // the line of a gap is the list's
+    }
+
+    /// The line of the drop, where no band has the affordance: along the upper edge of
+    /// the row below the gap, or along the lower edge of the pointed row
+    /// (`rowAboveInsertionLine`) or of the last row, which has the gap at the list's end.
+    package var insertionLine: ListInsertionLine<ID>? {
+        guard case let .between(beforeID) = effDropTarget?.placement else { return nil }
+        let isBar = !effDragChunk.isEmpty, above = rowAboveInsertionLine
+        if let beforeID, above == nil { return ListInsertionLine(row: beforeID, isBelow: false, isBar: isBar) }
+        return (above ?? visible.last?.id).map { ListInsertionLine(row: $0, isBelow: true, isBar: isBar) }
+    }
+
+    /// `line`, drawn where its row is.
+    @ViewBuilder private func insertionMark(_ line: ListInsertionLine<ID>?) -> some View {
+        if let line, let at = place(of: line) {
+            ListInsertionMark(isBar: line.isBar, inset: style.insertionLineInset, textX: at.textX,
+                              ink: Color(nsColor: insertionInk ?? palette.primary),
+                              y: at.y, span: style.horizontalContentScroll ? rowSpan(line.row) : nil,
+                              hiddenAbove: headersHideRows ? at.hiddenAbove : nil)
         }
+    }
+
+    /// Where `line` is in the content: its upper edge, where the text of its row starts,
+    /// and the lower edge of a section header that is pinned over rows. nil for a row that
+    /// is not in the list. A header that is pinned to the top of the viewport is drawn
+    /// away from its place: its own line is where it is drawn.
+    private func place(of line: ListInsertionLine<ID>) -> (y: CGFloat, textX: CGFloat, hiddenAbove: CGFloat?)? {
+        let places = rowPlaces
+        guard let index = places.rows.firstIndex(where: { $0.id == line.row }) else { return nil }
+        var edge = places.geom[index], hiddenAbove: CGFloat?
+        for (item, place) in zip(places.rows, places.geom) {
+            guard case .sectionHeader = item.kind, let drawn = geom(item.id),
+                  abs(drawn.yOffset - place.yOffset) > 0.5 else { continue }
+            if item.id == line.row { edge = drawn } else { hiddenAbove = drawn.yOffset + drawn.height }
+        }
+        let height = line.isBar ? ListInsertionMark.barHeight : ListInsertionMark.lineHeight
+        let indent = CGFloat(max(0, places.rows[index].indentLevel)) * metrics.indentStep
+        return (line.isBelow ? edge.yOffset + edge.height - height : edge.yOffset,
+                metrics.rowTextX(style) + indent, hiddenAbove)
     }
 
     // MARK: themed scroll indicator (t-8649) — the SwiftUI replacement for the
