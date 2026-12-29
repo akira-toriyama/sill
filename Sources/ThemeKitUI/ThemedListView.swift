@@ -122,6 +122,8 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     /// Tests only: a helper to use instead of the `@ViewState` one. Set via
     /// `secondaryClickProbe(_:)`.
     var injectedSecondaryClick: ListSecondaryClick<ID>?
+    /// Tests only: takes the hover of the installed list. Set via `hoverProbe(_:)`.
+    var injectedHover: ListHoverProbe<ID>?
 
     public init(items: [ListItem<ID>],
                 selection: Binding<Set<ID>> = .constant([]),
@@ -249,6 +251,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     @ViewState private var selectionAnchor: ID?          // sticky anchor for shift-range
     @ViewState private var hoveredID: ID?                // pointer veil + highlightFollowsHover
     @ViewState private var reportedHoverID: ID?          // last id REPORTED via onHover (rows AND headers) — exit dedup
+    /// The row that the last hover edge of the running pointer lift put the pointer over:
+    /// `.some(nil)` is none, and nil is no edge yet. See `handleHover`.
+    @ViewState private var hoverDuringLift: ID??
     @ViewState private var secondaryClickState = ListSecondaryClick<ID>()   // right-click seam (onSecondaryClick)
     /// The seam's helper: the view's own `@ViewState` instance, or the one a test
     /// injected (an uninstalled view's `@ViewState` hands out a FRESH instance on
@@ -267,10 +272,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         var grab: CGPoint? = nil
     }
     @ViewState private var dragState: DragInfo?
-    /// The row whose drag gesture is running. SwiftUI resets it when the gesture
-    /// ends, also when it reports no end: macOS 27 stops the gesture of a row that
-    /// it rebuilds or removes, without `onEnded`.
-    @GestureState private var heldRow: ID?
+    /// Whether the drag gesture is running. SwiftUI resets it when the gesture ends,
+    /// also when it reports no end: a gesture that is turned off stops without `onEnded`.
+    @GestureState private var dragRuns = false
     @ViewState private var dragInputs = ListDragInputs<ID>()        // what the pointer drag reads (see `current`)
     @ViewState private var geomMap: [AnyHashable: RowGeom] = [:]
     /// Content-space width — the sideways drag-abort boundary (see `pointerDragMoved`).
@@ -339,9 +343,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         let header: ListItem<ID>?
         let rows: [ListItem<ID>]
         /// The section's header names it, not its position: SwiftUI rebuilds the
-        /// rows of a section whose key changes, and macOS 27 ends the drag of a row
-        /// it rebuilds. Not the bare header id — the header view carries that one as
-        /// its scroll target, and `scrollTo(id:)` must not find the section instead.
+        /// rows of a section whose key changes, so a section added above would rebuild
+        /// every row below it. Not the bare header id — the header view carries that one
+        /// as its scroll target, and `scrollTo(id:)` must not find the section instead.
         enum Key: Hashable { case leading, header(ID) }
         var id: Key { header.map { .header($0.id) } ?? .leading }
     }
@@ -386,11 +390,6 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             .modifier(StandaloneRowInteraction(active: !style.hosted,
                                                onTap: { handleTap(item) },
                                                onHover: { handleHover(item, $0) }))
-            .modifier(OptionalDrag(active: style.draggable && isDragSource(item), gesture: dragGesture(item)))
-            // Outermost, so the row's tap and drag are asked first: placed inside
-            // the drag, the recognizer kept wand's rows from being dragged on
-            // macOS 26.5 (capsule's `wand` profile, 2026-12-28).
-            .gesture(SecondaryPress(action: secondaryPress(on: item)))
             .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
@@ -447,14 +446,18 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return mods
     }
 
-    /// What the recognizer of `item`'s row does with a right mouse-down, or nil
-    /// where a right-click reports nothing: no seam, a hosted list, a disabled row,
-    /// a separator. The same rows as the hover report.
-    private func secondaryPress(on item: ListItem<ID>) -> ((SecondaryPress.Press) -> Void)? {
-        guard secondaryClickAction != nil, !style.hosted, !item.isDisabled else { return nil }
-        if case .separator = item.kind { return nil }
+    /// What the list's recognizer does with a right mouse-down at `location` of the
+    /// content, or nil where a right-click reports nothing: no seam, a hosted list.
+    /// It reports the row there, and nothing on a disabled row or a separator: the
+    /// same rows as the hover report.
+    private var secondaryPress: ((SecondaryPress.Press, CGPoint) -> Void)? {
+        guard secondaryClickAction != nil, !style.hosted else { return nil }
         let seam = secondaryClick
-        return { seam.press(item.id, $0) }
+        return { press, location in
+            guard let item = current.row(atContentY: location.y), !item.isDisabled else { return }
+            if case .separator = item.kind { return }
+            seam.press(item.id, press)
+        }
     }
 
     /// The row a right-click would report right now (the hovered enabled row or
@@ -465,6 +468,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     func secondaryClickProbe(_ probe: ListSecondaryClick<ID>) -> Self {
         var copy = self
         copy.injectedSecondaryClick = probe
+        return copy
+    }
+    /// `probe.hover(id, hovering)` is then a hover edge of the installed list's row `id`:
+    /// no pointer is over a window that is off the screen, and a hover edge that the test
+    /// sends to its own copy of the view reaches none of the installed one's state.
+    func hoverProbe(_ probe: ListHoverProbe<ID>) -> Self {
+        var copy = self
+        copy.injectedHover = probe
         return copy
     }
     package var secondaryClickTarget: ID? { secondaryClick.hovered }
@@ -489,6 +500,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     package func handleHover(_ item: ListItem<ID>, _ hovering: Bool) {
         if case .separator = item.kind { return }
         guard !item.isDisabled else { return }
+        // The pointer of a lift is not hovering: it passes rows, and a scroll brings rows
+        // under it. In wand on macOS 27.3 each of them lit up as hovered, and the lifted
+        // row lost its own look to them. The last edge is kept for the end of the lift.
+        if pointerDragActive {
+            if hovering { hoverDuringLift = .some(item.id) }
+            else if (hoverDuringLift ?? reportedHoverID) == item.id { hoverDuringLift = .some(nil) }
+            return
+        }
         let isRow: Bool = { if case .row = item.kind { return true }; return false }()
         if hovering {
             if isRow { hoveredID = item.id }
@@ -497,19 +516,36 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             onHover(item.id)
             if style.highlightFollowsHover, isRow { highlight = item.id }    // menu: hover drives the cursor
         } else {
-            if hoveredID == item.id { hoveredID = nil }
-            if secondaryClick.hovered == item.id { secondaryClick.hovered = nil }
-            if reportedHoverID == item.id {
-                reportedHoverID = nil
-                onHover(nil)
-            }
+            endHover(of: item.id)
             // highlightFollowsHover keeps the last-lit row on exit (AppKit menu parity) — don't clear highlight
         }
+    }
+
+    private func endHover(of id: ID) {
+        if hoveredID == id { hoveredID = nil }
+        if secondaryClick.hovered == id { secondaryClick.hovered = nil }
+        if reportedHoverID == id {
+            reportedHoverID = nil
+            onHover(nil)
+        }
+    }
+
+    /// Hover the row that the pointer was over when its lift ended, where the hover
+    /// edges of the lift (`hoverDuringLift`) named another one than the row hovered now.
+    private func resumeHover() {
+        guard let pointed = hoverDuringLift else { return }
+        hoverDuringLift = nil
+        guard pointed != reportedHoverID else { return }
+        if let old = reportedHoverID { endHover(of: old) }
+        if let item = visible.first(where: { $0.id == pointed }) { handleHover(item, true) }
     }
 
     public var body: some View {
         // Re-bind every render so the monitor always calls the CURRENT closure.
         let _ = secondaryClick.bind(secondaryClickAction)
+        let _ = injectedHover?.hover = { id, hovering in
+            if let item = items.first(where: { $0.id == id }) { handleHover(item, hovering) }
+        }
         let _ = dragInputs.latest = .init(items: items, collapsed: $collapsed, style: style,
                                           liftValidate: liftValidate, chunkProvider: chunkProvider,
                                           dropValidate: dropValidate, onDrop: onDrop)
@@ -541,6 +577,12 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
             .frame(maxWidth: style.horizontalContentScroll ? nil : .infinity, alignment: .leading)
             .scrollTargetLayout()
+            .gesture(dragGesture, isEnabled: style.draggable)
+            // Outermost, so the rows' tap and the drag are asked first. On macOS 26, a
+            // recognizer that is on and inside the drag keeps the rows from being dragged:
+            // wand's on 26.5 (capsule's `wand` profile, 2026-12-28), and on 26.7.3 those of
+            // `testADraggableRowWithTheSeamStillDrags`, with a recognizer on each row.
+            .gesture(SecondaryPress(action: secondaryPress))
             .coordinateSpace(.named(themedListContentSpace))
             .background(GeometryReader { geo in
                 Color.clear.onChange(of: geo.size.width, initial: true) { _, w in
@@ -623,10 +665,12 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
             }
         }
         .onChange(of: items.map(\.id)) { reconcileDrag() }
-        .onChange(of: heldRow) { _, held in
+        .onChange(of: dragRuns) { _, runs in
             // A release has committed by now (`onEnded` runs first), so a pointer
             // lift that is still here has no gesture left to end it.
-            if held == nil, pointerDragActive { cancelDrag() }
+            guard !runs else { return }
+            dragInputs.held = nil
+            if pointerDragActive { cancelDrag() }
         }
         .onDisappear { secondaryClick.bind(nil) }         // no monitor while off screen
         .onAppear {
@@ -736,7 +780,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     /// Whether a lift of `item` may begin — the ONE gate every lift entry
-    /// consults (the row's drag-gesture attach, the gesture's own guard, and
+    /// consults (the row that a drag begins on, each move of that drag, and
     /// the keyboard Space lift). `package` so the validator plumbing is
     /// testable without synthesizing input, same as `pointerDropTarget`.
     package func isDragSource(_ item: ListItem<ID>) -> Bool {
@@ -747,11 +791,12 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     }
 
     /// This list with the inputs of its LAST render — what the pointer drag must
-    /// resolve and commit against. macOS 26 keeps delivering a `DragGesture` to a
-    /// row that has left the list or was rebuilt in another section, and that
-    /// row's closures still hold the view value they were built with: there,
-    /// `self.items` is the list as it was before the change
-    /// (`ThemedListDragLivenessTests`).
+    /// resolve and commit against. A gesture's closures hold the view value they
+    /// were built with. While each row carried its own `DragGesture`, macOS 26 kept
+    /// delivering it to a row that had left the list, and there `self.items` was the
+    /// list as it was before the change (`ThemedListDragLivenessTests`). macOS 27
+    /// gives the list's one gesture new closures at each render (measured on 27.3);
+    /// macOS 26 is not measured, so the drag reads its inputs here.
     private var current: Self {
         guard let inputs = dragInputs.latest else { return self }
         var list = self
@@ -770,11 +815,64 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         items.first { $0.id == id }.map(isDragSource) ?? false
     }
 
-    private func dragGesture(_ item: ListItem<ID>) -> some Gesture {
+    /// The ONE drag gesture, on the stack of rows and not on each row. `LazyVStack` lets
+    /// go of a row that has left the viewport, and SwiftUI ends the gesture of a row that
+    /// is gone, with no `onEnded` (macOS 27.3 and 26.7.3): a lift that scrolled its own
+    /// row away stopped there, and dropped nothing (`ThemedListLongDragTests`). The
+    /// stack stays.
+    private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(themedListContentSpace))
-            .updating($heldRow) { _, held, _ in held = item.id }
-            .onChanged { current.pointerDragMoved(item.id, to: $0.location) }
-            .onEnded { _ in current.pointerDragEnded(item.id) }
+            .updating($dragRuns) { _, runs, _ in runs = true }
+            .onChanged { value in
+                let list = current
+                if let id = list.heldRow(of: value) { list.pointerDragMoved(id, to: value.location) }
+            }
+            .onEnded { value in
+                let list = current
+                if let id = list.heldRow(of: value) { list.pointerDragEnded(id) }
+                dragInputs.held = nil
+            }
+    }
+
+    /// The row that the drag `value` began on, where that row may be lifted. Found once for
+    /// each drag: the rows move under the place where it began.
+    private func heldRow(of value: DragGesture.Value) -> ID? {
+        if let held = dragInputs.held, held.start == value.startLocation { return held.row }
+        let row = row(atContentY: value.startLocation.y).flatMap { isDragSource($0) ? $0.id : nil }
+        dragInputs.held = (value.startLocation, row)
+        return row
+    }
+
+    /// The visible rows and the place of each in the content, from the heights of the
+    /// rows before it. Not the measured places (`geomMap`): `LazyVStack` lays out only
+    /// the rows near the viewport, and the pointer of a lift also aims at the others.
+    private var rowPlaces: (rows: [ListItem<ID>], geom: [RowGeom]) {
+        let rows = visible
+        var y: CGFloat = 0
+        return (rows, rows.map { item in
+            let height = item.laidOutHeight(metrics)
+            defer { y += height }
+            return RowGeom(yOffset: y, height: height)
+        })
+    }
+
+    /// `y` of the content, as `places` has it. A section header that is pinned to the top
+    /// of the viewport is drawn away from its place, over other rows: a point on it is
+    /// that point of the header in its place.
+    private func placedY(_ y: CGFloat, in places: (rows: [ListItem<ID>], geom: [RowGeom])) -> CGFloat {
+        for (item, place) in zip(places.rows, places.geom) {
+            guard case .sectionHeader = item.kind, let drawn = geom(item.id),
+                  abs(drawn.yOffset - place.yOffset) > 0.5,
+                  y >= drawn.yOffset, y < drawn.yOffset + drawn.height else { continue }
+            return place.yOffset + y - drawn.yOffset
+        }
+        return y
+    }
+
+    /// The row at `y` of the content.
+    private func row(atContentY y: CGFloat) -> ListItem<ID>? {
+        let places = rowPlaces
+        return rowIndex(atDocY: placedY(y, in: places), geom: places.geom).map { places.rows[$0] }
     }
 
     private func pointerDragMoved(_ id: ID, to location: CGPoint) {
@@ -805,9 +903,9 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         if location.x < -dropEscapeMargin || location.x > contentWidth + dropEscapeMargin {
             ds.target = nil
         } else {
-            let geomArr = visible.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) }
-            ds.target = pointerDropTarget(atDocY: location.y, source: ds.source,
-                                          chunkIDs: ds.chunkIDs, geom: geomArr)
+            let places = rowPlaces
+            ds.target = pointerDropTarget(atDocY: placedY(location.y, in: places), source: ds.source,
+                                          chunkIDs: ds.chunkIDs, geom: places.geom)
         }
         dragState = ds
     }
@@ -909,13 +1007,14 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         return CGPoint(x: location.x, y: location.y - top + above)
     }
 
-    /// Live lift follows the pointer. A frozen `preview` has no pointer, so the card
-    /// parks just below the row it lifted — the pose a real lift settles into.
+    /// A pointer lift follows the pointer. A keyboard lift and a frozen `preview` have
+    /// none, so the card parks just below the row it lifted — the pose a real lift
+    /// settles into.
     private func ghostCentre(in size: CGSize) -> CGPoint? {
         // x is clamped at the placement site (`dragGhostLayer`), where the card's
         // width is known — the raw pointer x returned here may sit anywhere.
-        if let ds = dragState { return ds.location }
-        guard preview != nil, let src = ghostAnchor, let top = metricRowTop(src),
+        if let ds = dragState, !ds.isKeyboard { return ds.location }
+        guard preview != nil || keyboardDragging, let src = ghostAnchor, let top = metricRowTop(src),
               let first = ghostItems.first
         else { return nil }
         return CGPoint(x: size.width / 2,
@@ -1060,7 +1159,10 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
         cancelDrag()
     }
 
-    private func cancelDrag() { dragState = nil; dragAim = []; dragAimIndex = 0 }
+    private func cancelDrag() {
+        dragState = nil; dragAim = []; dragAimIndex = 0
+        resumeHover()
+    }
 
     /// The band a drop paints, resolved ONCE per render (the body hands the same
     /// value to every row): the member set plus its first/last row in VISIBLE
@@ -1103,9 +1205,7 @@ public struct ThemedListView<ID: Hashable & Sendable>: View {
     private var pointedRow: ID? {
         if let preview { return preview.hovered }
         guard let ds = dragState, !ds.isKeyboard else { return nil }
-        let rows = visible
-        return rowIndex(atDocY: ds.location.y, geom: rows.map { geom($0.id) ?? RowGeom(yOffset: 0, height: 0) })
-            .map { rows[$0].id }
+        return row(atContentY: ds.location.y)?.id
     }
 
     package func rowDrop(_ id: ID, band: DropBand? = nil, lineBelow: ID? = nil) -> RowDrop? {

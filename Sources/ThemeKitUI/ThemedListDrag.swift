@@ -120,8 +120,8 @@ struct StandaloneRowInteraction: ViewModifier {
 /// Optional; map `kind` into it). A `@ViewBuilder` branch over `kind` puts the
 /// wrapped subtree inside `_ConditionalContent`, so the very first drag tick
 /// (`dragState` set → the container call-site's kind flips nil → `.grab`)
-/// re-identifies everything under it — including the row holding the live
-/// `DragGesture`, whose `.onEnded` then never fires: the lift stays grabbed
+/// re-identifies everything under it — including the stack of rows holding the
+/// live `DragGesture`, whose `.onEnded` then never fires: the lift stays grabbed
 /// forever (t-1y9q regression).
 /// `RowPointerIdentityTests` pins this at the mechanism level.
 struct RowPointer: ViewModifier {
@@ -142,9 +142,8 @@ struct OptionalHelp: ViewModifier {
 
 /// A `ThemedListView`'s inputs as of its last render, for the pointer drag
 /// (`ThemedListView.current`). A reference, because the closures that read it
-/// belong to rows SwiftUI may already have removed. It holds the inputs and not
-/// the view: the view's `@ViewState` storage owns this object, so that would be a
-/// retain cycle.
+/// may be those of an earlier render. It holds the inputs and not the view: the
+/// view's `@ViewState` storage owns this object, so that would be a retain cycle.
 @MainActor
 final class ListDragInputs<ID: Hashable & Sendable> {
     struct Values {
@@ -157,10 +156,21 @@ final class ListDragInputs<ID: Hashable & Sendable> {
         var onDrop: (DragContext<ID>, DropTarget<ID>) -> Void
     }
     var latest: Values?
+    /// The drag that is running: where it began, and the row that it lifts.
+    var held: (start: CGPoint, row: ID?)?
 }
 
-/// Attach a drag gesture only when the row is a live drag source (so non-draggable rows
-/// keep their plain tap/hover handling untouched).
+/// Tests only: the hover of a row of an installed `ThemedListView`
+/// (`ThemedListView.hoverProbe(_:)`).
+@MainActor
+final class ListHoverProbe<ID: Hashable & Sendable> {
+    /// Set by the list at each render.
+    var hover: ((ID, Bool) -> Void)?
+}
+
+/// Attach a drag gesture only when the cell is a live drag source (so non-draggable cells
+/// keep their plain tap/hover handling untouched). `ThemedGridView`'s; the list has one
+/// gesture for all its rows (`ThemedListView.dragGesture`).
 struct OptionalDrag<G: Gesture>: ViewModifier {
     let active: Bool
     let gesture: G

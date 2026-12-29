@@ -713,10 +713,10 @@ private struct RowVeil: ViewModifier {
     let isDimmed: Bool
     let lifted: CGFloat?
     /// INVARIANT — `content` stays where it is in the view tree. In a branch over `lifted`
-    /// the row became another view when its own drag began, and macOS 27 ended that drag at
-    /// the next scroll: on 27.0.1 at the first drop target, which asks for one. So the
-    /// picture is a second copy of the row, over the first. `compositingGroup()` is on the
-    /// copy alone, because it stops `usesVibrantInks`.
+    /// the row becomes another view when its lift begins. While each row carried its own
+    /// drag, macOS 27 ended that drag at the next scroll: on 27.0.1 at the first drop
+    /// target, which asks for one. So the picture is a second copy of the row, over the
+    /// first. `compositingGroup()` is on the copy alone, because it stops `usesVibrantInks`.
     func body(content: Content) -> some View {
         content.opacity(lifted != nil ? 0 : isDimmed ? 0.4 : 1)
             .overlay {

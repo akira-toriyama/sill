@@ -525,7 +525,7 @@ Not a floor: SwiftUI has no secondary-click gesture and `.contextMenu` opens a
 native `NSMenu`, so the list learns of the click from AppKit in two ways, and
 reports one press once. A local `NSEvent` monitor takes the target from the
 rows' own hover; macOS 27 gives the rows no hover while typing has hidden the
-cursor. An `NSGestureRecognizer` on each row, attached through SwiftUI's
+cursor. An `NSGestureRecognizer` on the stack of rows, attached through SwiftUI's
 `NSGestureRecognizerRepresentable`, takes the row that the click lands on;
 macOS 26 sends it no right mouse-down in a window that is not key. Neither is
 an `NSView`, and the floor gate counts neither (`ThemedListSecondaryPressTests`,

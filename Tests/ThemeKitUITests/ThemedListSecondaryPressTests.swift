@@ -2,8 +2,8 @@
 // mouse events.
 //
 // The list learns of a right-click in two ways (`ListSecondaryClick.swift`): a
-// monitor that takes the row from the rows' hover, and a recognizer on each
-// row. `ThemedListSecondaryClickTests` drives the first through its seams.
+// monitor that takes the row from the rows' hover, and a recognizer on the
+// stack of rows. `ThemedListSecondaryClickTests` drives the first through its seams.
 // These cases send right mouse-downs to a list in an offscreen window:
 //
 //   * Nothing hovers a row in most of them, as on macOS 27 after a typed
@@ -157,12 +157,21 @@ final class ThemedListSecondaryPressTests: XCTestCase {
          ListItem<String>(id: "sep", primary: "", kind: .separator)]
     }
 
+    /// Two sections of 29 rows: more than the window holds.
+    private func longRows() -> [ListItem<String>] {
+        (0 ..< 60).map {
+            $0 % 30 == 0
+                ? ListItem<String>(id: "H\($0)", primary: "H\($0)", kind: .sectionHeader(subtitle: nil))
+                : ListItem<String>(id: "r\($0)", primary: "r\($0)")
+        }
+    }
+
     /// For a case that only the recognizer can pass. macOS 26 sends it no right
     /// mouse-down in a window that is not key, and no window of the test
     /// process is key: `makeKeyAndOrderFront` leaves `isKeyWindow` false there.
     private func needsTheRecognizer() throws {
         guard #available(macOS 27, *) else {
-            throw XCTSkip("macOS 26 sends a row's recognizer no right mouse-down in a window that is not key")
+            throw XCTSkip("macOS 26 sends the recognizer no right mouse-down in a window that is not key")
         }
     }
 
@@ -184,6 +193,33 @@ final class ThemedListSecondaryPressTests: XCTestCase {
         let bench = Bench(rows()); defer { bench.close() }
         try bench.rightClick("H")
         XCTAssertEqual(bench.model.seen.map(\.id), ["H"])
+    }
+
+    /// The list has one recognizer, and it names the row at the place of the press:
+    /// in a list that has scrolled, that is not the row at that height of the content.
+    func testARightClickInAScrolledListReportsTheRowUnderIt() throws {
+        try needsTheRecognizer()
+        let bench = Bench(longRows()); defer { bench.close() }
+        bench.model.highlight = "r25"
+        bench.settle()
+        XCTAssertNil(bench.model.rects["r1"], "the list did not scroll, so this proves nothing")
+        try bench.rightClick("r25")
+        try bench.rightClick("r20")
+        XCTAssertEqual(bench.model.seen.map(\.id), ["r25", "r20"])
+    }
+
+    /// A section header that is pinned to the top of the viewport is drawn over rows
+    /// that are in other places. A right-click on it is on the header.
+    func testARightClickOnAPinnedHeaderReportsTheHeader() throws {
+        try needsTheRecognizer()
+        let bench = Bench(longRows()); defer { bench.close() }
+        bench.model.highlight = "r25"
+        bench.settle()
+        let header = try XCTUnwrap(bench.model.rects["H0"])
+        XCTAssertEqual(header.minY, 0, "the header is not pinned")
+        XCTAssertNil(bench.model.rects["r1"], "the list did not scroll, so the header is in its own place")
+        try bench.rightClick(CGPoint(x: 100, y: header.midY))
+        XCTAssertEqual(bench.model.seen.map(\.id), ["H0"])
     }
 
     /// A disabled row, a separator and the blank space under the last row are
@@ -283,6 +319,18 @@ final class ThemedListSecondaryPressTests: XCTestCase {
         XCTAssertEqual(bench.model.drops, ["a→b"])
     }
 
+    /// The seam leaves a row's click alone, in a list that drags and in one that does
+    /// not. No right-click here either, so it runs on macOS 26 too.
+    func testARowWithTheSeamStillTakesItsClick() throws {
+        for draggable in [false, true] {
+            let bench = Bench(rows()); defer { bench.close() }
+            bench.model.draggable = draggable
+            bench.settle()
+            try bench.click("a")
+            XCTAssertEqual(bench.model.activated, ["a"], "draggable: \(draggable)")
+        }
+    }
+
     /// A right-click changes no list state on its own (the highlight stays
     /// where it was, nothing activates) — the host decides what it means. The
     /// left button keeps its own meaning on the same row.
@@ -346,8 +394,8 @@ final class ThemedListSecondaryPressTests: XCTestCase {
         XCTAssertEqual(bench.model.seen.map(\.id), ["a"])
     }
 
-    /// The hover names the row when it has one: the recognizer of another row
-    /// adds no second report for the press.
+    /// The hover names the row when it has one: the recognizer adds no second
+    /// report, for the row at the press.
     func testTheHoveredRowIsTheTargetWhenThereIsOne() throws {
         let probe = ListSecondaryClick<String>()
         let bench = Bench(rows(), probe: probe); defer { bench.close() }
