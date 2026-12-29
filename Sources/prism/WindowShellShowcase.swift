@@ -60,9 +60,9 @@ private struct ShellDemoContent: View {
                 .foregroundColor(Color(nsColor: p.muted))
                 .fixedSize(horizontal: false, vertical: true)
             if editable {
-                TextField("type here — 日本語 IME too…", text: $text)
-                    .textFieldStyle(.roundedBorder)
-                    .font(sysFont(12))
+                ThemedTextFieldView(palette: p, placeholder: "type here — 日本語 IME too…",
+                                    text: $text, surface: p.background)
+                    .frame(height: 40)
             }
             Spacer(minLength: 0)
             Text("Esc · click outside to dismiss")
@@ -260,7 +260,7 @@ private struct OverlayVeil: View {
     // The key behaviors + chromes, plus the click-through overlay.
 
     func editableOnDemand(_ p: ResolvedPalette) {
-        present(WindowShellSpec(keyMode: .onDemand), size: CGSize(width: 380, height: 200),
+        present(WindowShellSpec(keyMode: .onDemand), size: CGSize(width: 380, height: 260),
                 content: ShellDemoContent(p: p, title: "key-on-demand shell",
                                           note: "borderless · .nonactivatingPanel · onDemand key.\nClick the field and TYPE — the shell takes focus only because the field needs it.",
                                           editable: true))
@@ -296,7 +296,7 @@ private struct OverlayVeil: View {
                                    collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary, .transient])
         let note = delay.map { "Fades out by itself in \(Int($0)) s." }
             ?? "Closes on a click in another app too,\non ⌘W once its field has key,\nand on its close button."
-        let entry = present(spec, size: CGSize(width: 380, height: 200),
+        let entry = present(spec, size: CGSize(width: 380, height: 260),
                             content: ShellDemoContent(p: p, title: "popover", note: note, editable: true),
                             closesEveryWay: true)
         guard let delay else { return }
