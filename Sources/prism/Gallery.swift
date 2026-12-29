@@ -254,7 +254,7 @@ struct Gallery: View {
                     showEffects: showEffects,
                     mock: { p in AnyView(mock(for: name, p: p,
                         themeName: selectedTheme, showEffects: showEffects)) },
-                    cells: name == "ThemedListView" ? { p in MockList.cellViews(p: p) } : nil,
+                    cells: name == "ThemedListView" ? { p in MockList.cellViews(p: p.with(background: .some(p.background ?? .windowBackgroundColor))) } : nil,
                     section: config.showAll ? .specimens
                         : (PageSection.allCases.first { $0.rawValue.lowercased() == config.section } ?? .overview))
             case .app(let a) where selectedTheme == "all":
@@ -338,7 +338,8 @@ func themeTiles<Content: View>(minWidth: CGFloat, showEffects: Bool,
     case "ThemedTooltip":      MockTooltip(p: p)
     case "ThemedBackdrop":     MockBackdrop(p: p)
     case "WindowShell":        MockWindowShell(p: p)
-    case "ThemedListView":     MockList(p: p)
+    // The ground is the panel's, not a blur (`ThemedListStyle.surfaceColor`).
+    case "ThemedListView":     MockList(p: p.with(background: .some(p.background ?? .underPageBackgroundColor)))
     case "ThemedMenu":         MockMenu(p: p)
     case "ThemedGrid":         MockThumbnailGrid(p: p)
     case "ThemedTransition":   MockMotion(p: p)

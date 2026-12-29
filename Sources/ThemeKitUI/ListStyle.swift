@@ -118,6 +118,10 @@ public struct ThemedListStyle {
     /// lets a list vend rows for VoiceOver WITHOUT silently swallowing the row's
     /// contents — the two used to be the same switch.
     public var flattensRowAXChildren: Bool = true
+    /// The ground of the list, painted where it is opaque. nil (default): the palette's
+    /// `background`. A see-through list of a palette with a `vibrancyMaterial` belongs over
+    /// the palette's ``ThemedBackdropView``: each section header has one behind it, which
+    /// shows as a band over any other ground. Name that ground here.
     public var surfaceColor: NSColor? = nil
     /// Draw the greys as macOS draws them on a blur: added to what is behind the window,
     /// so that they keep their distance from it over a bright window, where a grey laid

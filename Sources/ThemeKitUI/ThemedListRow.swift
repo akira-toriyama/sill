@@ -59,6 +59,7 @@ struct ThemedListRow<ID: Hashable & Sendable>: View {
     }
     /// The colour the whole row is drawn in (`item.tintsContent`), nil for none.
     private var contentTint: NSColor? { item.tintsContent ? tint : nil }
+
     // MARK: draw decisions (mirror ThemedList.highlightFillAndAccent :1261)
 
     private var fillsHighlight: Bool { isHighlighted && style.highlightStyle == .fill }
