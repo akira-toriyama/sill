@@ -317,7 +317,7 @@ public final class ThemedMenu: NSObject {
     /// The keyboard/hover cursor index into `items` while horizontal (nil = none).
     private var toolbarHighlightIndex: Int?
     private var _horizPreviewHighlight: String?
-    private let container = NSView()             // rounded, bordered menu surface
+    private let container = PopupSurface(cornerRadius: ThemedMenu.cornerRadius)
 
     private(set) var panel: PopupPanel?
     private var isOpen = false
@@ -360,7 +360,7 @@ public final class ThemedMenu: NSObject {
     private let glue = PopupGlue()
 
     // Metrics (native-menu trims — MUI's 48/8 px touch metrics shrunk for macOS).
-    private let cornerRadius: CGFloat = CGFloat(Radius.md)
+    private static let cornerRadius: CGFloat = CGFloat(Radius.md)
     private let menuVPad: CGFloat = CGFloat(Space.xs)            // breathing room above/below the rows
     private let maxHeight: CGFloat = 480         // taller menus scroll (NSMenu does too)
     private let growScale: CGFloat = 0.92        // a gentle native pop (MUI's 0.75 reads gimmicky on macOS)
@@ -461,8 +461,8 @@ public final class ThemedMenu: NSObject {
         .padding(EdgeInsets(top: edge, leading: 1, bottom: edge, trailing: 1))
         .frame(width: m.menuSize().width, height: m.verticalHeight(of: m.controller.items))
         .background(Color(nsColor: m.menuSurface))
-        .clipShape(RoundedRectangle(cornerRadius: m.cornerRadius))
-        .overlay(RoundedRectangle(cornerRadius: m.cornerRadius)
+        .clipShape(RoundedRectangle(cornerRadius: ThemedMenu.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: ThemedMenu.cornerRadius)
             .strokeBorder(Color(nsColor: palette.border), lineWidth: 1))
     }
 
@@ -719,12 +719,7 @@ public final class ThemedMenu: NSObject {
         // the container (which shows in the vertical-padding strips + carries the
         // rounded edge), so the menu reads as one seamless opaque card on every theme.
         toolbar?.palette = palette          // transparent surface → the container shows through
-        // Snap the panel surface / edge (these CALayer props would otherwise
-        // implicitly cross-fade on a theme switch — combo parity).
-        snapLayers {
-            container.layer?.backgroundColor = menuSurface.cgColor
-            container.layer?.borderColor = palette.border.cgColor
-        }
+        container.paint(fill: menuSurface, edge: palette.border)
         rehostList()          // re-render the hosted SwiftUI list with the new palette + surface
     }
 
@@ -822,10 +817,6 @@ public final class ThemedMenu: NSObject {
         guard panel == nil else { return }
         let p = themedPopupPanel(interactive: true, role: .menu)
         p.level = level
-        container.wantsLayer = true
-        container.layer?.cornerRadius = cornerRadius
-        container.layer?.masksToBounds = true
-        container.layer?.borderWidth = 1
         if hosting == nil { buildHosting() }        // the SwiftUI list host (vertical content)
         if isHorizontal {
             ensureToolbar().variant = (presentation == .toolbar) ? .compact : .dense

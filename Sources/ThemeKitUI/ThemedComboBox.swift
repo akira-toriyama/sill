@@ -164,7 +164,7 @@ public final class ThemedComboBox: NSObject {
     private var filtered: [Item] = []
 
     private(set) var panel: PopupPanel?
-    private let container = NSView()             // rounded, bordered popup surface
+    private let container = PopupSurface(cornerRadius: CGFloat(Radius.lg))
     // #17b M3: the SwiftUI list, driven imperatively via `controller`, hosted in an
     // AppKit `HostingListView` (its `mouseUp` does the synchronous row-click commit).
     private let controller = ListController<String>()
@@ -200,7 +200,6 @@ public final class ThemedComboBox: NSObject {
     fileprivate let rowHeight: CGFloat = 30       // == ListMetrics `.comfortable` singleRow
     private let maxVisibleRows = 8
     private let gap: CGFloat = CGFloat(Space.xs)
-    private let cornerRadius: CGFloat = CGFloat(Radius.lg)
     // (the visible-frame margin now lives in the shared `popupScreenMargin`;
     //  row insets / fonts / accent-bar now live in ListMetrics `.comfortable`.)
 
@@ -250,15 +249,9 @@ public final class ThemedComboBox: NSObject {
     }
 
     private func applyListTheme() {
-        // Snap the popup surface like ThemedTextField.applyTheme (these CALayer
-        // props would otherwise implicitly cross-fade on a theme switch). The
-        // container edge + surface are ALSO read back by `comboProbe` as the real
-        // rendered state, so keep painting them here even though the hosted list
-        // paints its own surface on top.
-        snapLayers {
-            container.layer?.backgroundColor = listSurface.cgColor
-            container.layer?.borderColor = palette.border.cgColor
-        }
+        // The hosted list paints its own surface on top; `comboProbe` reads this one
+        // back as the real rendered state.
+        container.paint(fill: listSurface, edge: palette.border)
         rehostList()          // re-render the SwiftUI list with the new palette + surface
     }
 
@@ -548,11 +541,6 @@ public final class ThemedComboBox: NSObject {
         // INTERACTIVE (receives row clicks) + a `.list` AX role — the key deltas vs
         // the passive tooltip. The shared factory configures the rest of the panel.
         let p = themedPopupPanel(interactive: true, role: .list)
-
-        container.wantsLayer = true
-        container.layer?.cornerRadius = cornerRadius
-        container.layer?.masksToBounds = true        // rows clip to the rounded corners
-        container.layer?.borderWidth = 1
 
         // Route a row COMMIT (AppKit mouseUp → controller.fireActivate, or Enter →
         // activateHighlight): a sentinel id fires the actionable-empty action; the
