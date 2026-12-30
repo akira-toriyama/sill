@@ -33,6 +33,11 @@ monitor.start(panel: panel) { monitor.stop(); ShellFade().fadeOut(panel) }
 
 - A shell that is not key gets no keys, so Esc and ⌘W work only after a click in it.
   A click in another app is the way out that always works.
+- Esc during a conversion belongs to the input method and closes nothing. In glance's find
+  bar, one Esc turned Kotoeri's conversion back into its kana, the next removed the kana,
+  and the one after that closed the bar (VMs of macOS 27.3 and 26.5, 2026-12-31). With
+  azooKey the first Esc closed its candidate list, and the bar also stayed until the text
+  was gone (macOS 27.3 VM, the same day).
 - A press on the shell's title bar is not a click in another app, though a global event
   monitor reports it like one. The user can drag the shell and it stays up.
 - A click on the candidate list of Kotoeri, the Japanese input method of macOS, closes
