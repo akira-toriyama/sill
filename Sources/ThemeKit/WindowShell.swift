@@ -323,15 +323,17 @@ public struct ShellFade {
 /// docs/window-shell.md.
 ///
 /// Esc and ⌘W are SWALLOWED on dismiss (`return nil`); a click always lands in its
-/// target window too. `dismiss` is asked to close the shell, never told that it has
+/// target window too. A click on the candidate list of an input method dismisses
+/// nothing. `dismiss` is asked to close the shell, never told that it has
 /// closed: the panel stays on screen until the host orders it out. Teardown is
 /// safe from any thread: `stop()` on main, and a `deinit` backstop via `removeMonitorSafely`.
 @MainActor
 public final class ShellDismissMonitor {
     /// A click in another app, on the desktop, in the Dock or in the menu bar, with
-    /// any mouse button. A press on the shell's own title bar is not one. A shell that
-    /// never takes key needs it: `didResignKey`, the other sign that the user went
-    /// elsewhere, does not come. Default `false`.
+    /// any mouse button. A click on a window of this process is not one, whatever a
+    /// global monitor says (`landedInThisApp`). A shell that never takes key needs it:
+    /// `didResignKey`, the other sign that the user went elsewhere, does not come.
+    /// Default `false`.
     ///
     /// This knob and the two below are properties, not `start` labels: the API
     /// differ reads a changed label set as the old method being removed.
@@ -376,14 +378,14 @@ public final class ShellDismissMonitor {
             clickMon = NSEvent.addLocalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown]) { [weak self] ev in
                     guard let self else { return ev }
-                    if ev.window !== self.panel { dismiss() }
+                    if ev.window !== self.panel, !self.picksACandidate(ev.window) { dismiss() }
                     return ev                                   // never swallow the click
                 }
         }
         if onOtherAppClick {
             otherAppClickMon = NSEvent.addGlobalMonitorForEvents(
                 matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] ev in
-                    if self?.landedOnTheShell(ev) == false { dismiss() }
+                    if self?.landedInThisApp(ev) == false { dismiss() }
                 }
         }
         if onCloseButton {
@@ -397,11 +399,23 @@ public final class ShellDismissMonitor {
         }
     }
 
-    /// A global monitor sees the events that go to other apps, and also a press on the
-    /// title bar of a shell whose app is inactive: that event carries the shell's own
-    /// window number (macOS 26, 2026-12-23).
-    func landedOnTheShell(_ ev: NSEvent) -> Bool {
-        ev.windowNumber == panel?.windowNumber
+    /// A global monitor sees the events that go to other apps, and two that go to a
+    /// window of this process: a press on the title bar of a shell whose app is inactive
+    /// (macOS 26, 2026-12-23), and a click on Kotoeri's candidate list, which macOS
+    /// hosts in a panel of this process (VMs of macOS 27.3 and 26.5, 2026-12-31).
+    func landedInThisApp(_ ev: NSEvent) -> Bool {
+        NSApp.window(withWindowNumber: ev.windowNumber) != nil
+    }
+
+    /// A click on the candidate list of an input method, which the local monitor reports
+    /// like one on another window of this app. No public API names the list, so it is
+    /// told by what it must be: up while the shell holds marked text, and unable to take
+    /// key, or the click would end the conversion that it is for. A `ShellPanel` that
+    /// never takes key is the app's own. The popup of a themed menu or dropdown passes
+    /// for a list here: a click on it does not end the conversion either.
+    func picksACandidate(_ window: NSWindow?) -> Bool {
+        guard let window, !window.canBecomeKey, !(window is ShellPanel) else { return false }
+        return (panel?.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
     }
 
     private static func isCommandW(_ ev: NSEvent) -> Bool {
