@@ -323,10 +323,11 @@ public struct ShellFade {
 /// docs/window-shell.md.
 ///
 /// Esc and ⌘W are SWALLOWED on dismiss (`return nil`); a click always lands in its
-/// target window too. A click on the candidate list of an input method dismisses
-/// nothing. `dismiss` is asked to close the shell, never told that it has
-/// closed: the panel stays on screen until the host orders it out. Teardown is
-/// safe from any thread: `stop()` on main, and a `deinit` backstop via `removeMonitorSafely`.
+/// target window too. While an input method converts text, Esc and a click on its
+/// candidate list are its own, and dismiss nothing. `dismiss` is asked to close the
+/// shell, never told that it has closed: the panel stays on screen until the host
+/// orders it out. Teardown is safe from any thread: `stop()` on main, and a `deinit`
+/// backstop via `removeMonitorSafely`.
 @MainActor
 public final class ShellDismissMonitor {
     /// A click in another app, on the desktop, in the Dock or in the menu bar, with
@@ -367,7 +368,8 @@ public final class ShellDismissMonitor {
         if onEscape || onCommandW {
             keyMon = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
                 guard let self else { return ev }
-                let closes = (onEscape && ev.keyCode == 53)   // 53 = Escape
+                // 53 = Escape. A local monitor runs before the input method gets the key.
+                let closes = (onEscape && ev.keyCode == 53 && !Self.holdsMarkedText(ev.window))
                     || (onCommandW && ev.window === self.panel && Self.isCommandW(ev))
                 guard closes else { return ev }
                 dismiss()
@@ -415,7 +417,11 @@ public final class ShellDismissMonitor {
     /// for a list here: a click on it does not end the conversion either.
     func picksACandidate(_ window: NSWindow?) -> Bool {
         guard let window, !window.canBecomeKey, !(window is ShellPanel) else { return false }
-        return (panel?.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
+        return Self.holdsMarkedText(panel)
+    }
+
+    private static func holdsMarkedText(_ window: NSWindow?) -> Bool {
+        (window?.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
     }
 
     private static func isCommandW(_ ev: NSEvent) -> Bool {

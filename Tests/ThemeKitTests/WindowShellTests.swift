@@ -396,6 +396,44 @@ final class WindowShellTests: XCTestCase {
         other.orderOut(nil)
     }
 
+    /// Esc cancels a conversion, so the monitor leaves it to the window that converts.
+    func testEscDuringAConversionLeavesTheShellUp() throws {
+        let shell = shownShell(), other = shownShell()
+        let texts = [shell, other].map { window in
+            let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 120, height: 50))
+            window.contentView = text
+            XCTAssertTrue(window.makeFirstResponder(text))
+            return text
+        }
+        func convert(_ text: NSTextView) {
+            text.setMarkedText("かんじ", selectedRange: NSRange(location: 3, length: 0),
+                               replacementRange: NSRange(location: NSNotFound, length: 0))
+            XCTAssertTrue(text.hasMarkedText())
+        }
+        let monitor = ShellDismissMonitor()
+        monitor.onCommandW = true
+        var dismissals = 0
+        monitor.start(panel: shell) { dismissals += 1 }
+
+        convert(texts[0])
+        try press("\u{1b}", 53, [], in: shell)
+        XCTAssertEqual(dismissals, 0)
+        try press("\u{1b}", 53, [], in: other)
+        XCTAssertEqual(dismissals, 1, "typed in a window that converts nothing")
+        try press("w", 13, .command, in: shell)
+        XCTAssertEqual(dismissals, 2, "⌘W is no key of the conversion")
+        texts[0].unmarkText()
+        try press("\u{1b}", 53, [], in: shell)
+        XCTAssertEqual(dismissals, 3)
+        convert(texts[1])
+        try press("\u{1b}", 53, [], in: other)
+        XCTAssertEqual(dismissals, 3, "another window of the app converts")
+
+        monitor.stop()
+        shell.orderOut(nil)
+        other.orderOut(nil)
+    }
+
     // MARK: - Helpers
 
     /// A titled, closable shell on screen, small and in the corner.
