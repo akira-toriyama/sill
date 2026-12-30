@@ -1,6 +1,7 @@
 // `daemon --resign`, without touching the machine: the apps are directories in
-// a temporary folder, and the commands are recorded instead of run. What the
-// real security, codesign and launchctl do is measured in docs/daemon-link.md.
+// a temporary folder, the commands are recorded instead of run, and a daemon is
+// a lock on a file there, with a made-up pid in it. What the real security,
+// codesign, brew and launchctl do is measured in docs/daemon-link.md.
 
 import CLIKit
 import Foundation
@@ -11,6 +12,18 @@ final class ResignTests: XCTestCase {
     private var dir: URL!
     private var ran: [Command] = []
     private var said: [String] = []
+    /// The signals sent, by pid.
+    private var terminated: [Int32] = []
+    /// The labels that launchd has loaded; `brew` stands for `brew services`.
+    private var loaded: Set<String> = []
+    /// What the daemon does on `quit` and on SIGTERM, and what a command that
+    /// starts one does.
+    private var onQuit: () -> Void = {}
+    private var onTerminate: () -> Void = {}
+    private var onStart: () -> Void = {}
+    private var onPause: () -> Void = {}
+    /// The descriptor that holds the lock while a daemon runs.
+    private var daemon: Int32?
 
     override func setUpWithError() throws {
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("ResignTests-\(UUID().uuidString)")
@@ -18,28 +31,68 @@ final class ResignTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        stopDaemon()
         try? FileManager.default.removeItem(at: dir)
+    }
+
+    private var link: DaemonLink {
+        DaemonLink(app: "chord", controlName: "sill.test.\(dir.lastPathComponent)",
+                   lockPath: dir.appendingPathComponent("chord.lock").path)
     }
 
     /// chord's `--resign`, on a machine whose login keychain holds `identities`
     /// and where only the commands in `working` (by file name) succeed.
-    private func chord(identities: [String] = ["chord-dev"], working: Set<String> = ["codesign", "brew"],
-                       agents: [String] = ["homebrew.mxcl.chord"]) -> Resign {
+    private func chord(identities: [String] = ["chord-dev"],
+                       working: Set<String> = ["codesign", "brew", "launchctl", "open"]) -> Resign {
         let listed = identities.enumerated().map { i, name in
             "  \(i + 1)) \(String(repeating: "A", count: 40)) \"\(name)\"\n"
         }.joined()
-        var resign = Resign(app: "chord", bundle: "Chord.app", identity: "chord-dev", agents: agents)
+        var resign = Resign(link: link, bundle: "Chord.app", identity: "chord-dev", otherAgents: ["com.chord.chord"])
         resign.homebrew = dir.appendingPathComponent("homebrew").path
         resign.applications = dir.appendingPathComponent("Applications").path
         resign.home = dir.appendingPathComponent("home").path
         resign.say = { self.said.append($0) }
+        resign.quit = { self.onQuit() }
+        resign.terminate = { self.terminated.append($0); self.onTerminate() }
+        resign.pause = { self.onPause() }
         resign.execute = { command in
             self.ran.append(command)
             let name = (command.path as NSString).lastPathComponent
-            if name == "security" { return Command.Result(status: 0, output: "Policy: Code Signing\n" + listed) }
-            return Command.Result(status: working.contains(name) ? 0 : 113)
+            switch (name, command.arguments.first) {
+            case ("security", _):
+                return Command.Result(status: 0, output: "Policy: Code Signing\n" + listed)
+            case ("brew", _) where command.arguments[1] == "info":
+                return Command.Result(status: 0, output: #"[{"name":"chord","loaded":\#(self.loaded.contains("brew"))}]"#)
+            case ("launchctl", "print"):
+                let label = (command.arguments[1] as NSString).lastPathComponent
+                return Command.Result(status: self.loaded.contains(label) ? 0 : 113)
+            default:
+                guard working.contains(name) else { return Command.Result(status: 113) }
+                if name != "codesign" { self.onStart() }
+                return Command.Result(status: 0)
+            }
         }
         return resign
+    }
+
+    private func startDaemon(_ pid: Int32) {
+        guard daemon == nil, case let .success(fd) = LockFile.acquire(link.lockPath) else {
+            return XCTFail("a daemon already holds the lock")
+        }
+        LockFile.writePid(fd, pid)
+        daemon = fd
+    }
+
+    private func stopDaemon() {
+        if let daemon { close(daemon) }
+        daemon = nil
+    }
+
+    /// The commands that start a daemon, as a user types them.
+    private var starts: [String] {
+        ran.map(\.typed).filter {
+            $0.hasPrefix("open ") || $0.hasPrefix("brew services restart") || $0.hasPrefix("launchctl kickstart")
+        }
     }
 
     @discardableResult
@@ -60,7 +113,7 @@ final class ResignTests: XCTestCase {
         let newest = try install("homebrew/Cellar/chord/1.10.0/Chord.app")
         try install("Applications/Chord.app")
 
-        XCTAssertEqual(chord().run(), .ok("chord: restarted it with `brew services restart chord`"))
+        XCTAssertEqual(chord().run().exitCode, 0)
         XCTAssertEqual(arguments(of: "codesign"), [["--force", "--sign", "chord-dev", newest]])
         XCTAssertEqual(said.first, "chord: found \(newest)")
     }
@@ -113,29 +166,139 @@ final class ResignTests: XCTestCase {
 
     // MARK: - signing and restarting
 
-    func testAFailedCodesignIsExit1AndRestartsNothing() throws {
+    func testAFailedCodesignIsExit1AndLeavesTheDaemonAlone() throws {
         try install("Applications/Chord.app")
-        XCTAssertEqual(chord(working: ["brew"]).run(), .fail(1, "chord: codesign failed (exit 113)"))
-        XCTAssertEqual(arguments(of: "brew"), [])
-        XCTAssertEqual(arguments(of: "launchctl"), [])
+        startDaemon(812)
+        onQuit = { XCTFail("told the daemon to quit") }
+        XCTAssertEqual(chord(working: ["brew", "open"]).run(), .fail(1, "chord: codesign failed (exit 113)"))
+        XCTAssertEqual(starts, [])
     }
 
-    func testWithoutBrewServicesTheAgentIsKickstarted() throws {
+    func testWithNoDaemonAndNoAgentNothingIsStartedOrRegistered() throws {
         try install("Applications/Chord.app")
-        XCTAssertEqual(chord(working: ["codesign", "launchctl"]).run(),
-                       .ok("chord: restarted it with `launchctl kickstart`, as homebrew.mxcl.chord"))
-        XCTAssertEqual(arguments(of: "launchctl"), [["kickstart", "-k", "gui/\(getuid())/homebrew.mxcl.chord"]])
+        XCTAssertEqual(chord().run(),
+                       .ok("chord: no daemon was running, so none was started — start it with `chord`"))
+        XCTAssertEqual(starts, [])
     }
 
-    func testAFailedRestartIsStillExit0AndTriesEveryAgent() throws {
+    func testADaemonStartedByHandIsReplacedWithoutRegisteringAnAgent() throws {
+        let app = try install("Applications/Chord.app")
+        startDaemon(812)
+        onQuit = stopDaemon
+        onStart = { self.startDaemon(900) }
+        XCTAssertEqual(chord().run(), .ok("chord: restarted it with `open -g -n \(app)`"))
+        XCTAssertEqual(starts, ["open -g -n \(app)"])
+        XCTAssertEqual(terminated, [])
+    }
+
+    func testADaemonStartedByHandIsStoppedBeforeTheServiceRestarts() throws {
         try install("Applications/Chord.app")
-        let outcome = chord(working: ["codesign"], agents: ["homebrew.mxcl.chord", "com.chord.chord"]).run()
-        XCTAssertEqual(outcome.exitCode, 0)
-        XCTAssertEqual(outcome.stderr, "chord: signed, but the daemon could not be restarted — "
-            + "quit it if it is running, then start it with `chord`\n")
-        XCTAssertEqual(arguments(of: "launchctl").map(\.last), [
-            "gui/\(getuid())/homebrew.mxcl.chord", "gui/\(getuid())/com.chord.chord",
-        ])
+        loaded = ["brew", "com.chord.chord"]
+        startDaemon(812)
+        onQuit = stopDaemon
+        onStart = { self.startDaemon(900) }
+        XCTAssertEqual(chord().run(), .ok("chord: restarted it with `brew services restart chord`"))
+        XCTAssertEqual(starts, ["brew services restart chord"])
+    }
+
+    func testALoadedServiceIsStartedWhenItsDaemonIsDown() throws {
+        try install("Applications/Chord.app")
+        loaded = ["brew"]
+        onStart = { self.startDaemon(900) }
+        XCTAssertEqual(chord().run(), .ok("chord: restarted it with `brew services restart chord`"))
+    }
+
+    func testAnotherLoadedAgentIsKickstarted() throws {
+        try install("Applications/Chord.app")
+        loaded = ["com.chord.chord"]
+        startDaemon(812)
+        // launchd starts the next daemon as soon as this one exits.
+        onQuit = { self.stopDaemon(); self.startDaemon(850) }
+        let kickstart = "launchctl kickstart gui/\(getuid())/com.chord.chord"
+        XCTAssertEqual(chord().run(), .ok("chord: restarted it with `\(kickstart)`"))
+        XCTAssertEqual(starts, [kickstart])
+    }
+
+    func testADaemonThatDoesNotHearQuitIsTerminated() throws {
+        try install("Applications/Chord.app")
+        startDaemon(812)
+        onTerminate = stopDaemon
+        onStart = { self.startDaemon(900) }
+        XCTAssertEqual(chord().run().stderr, "")
+        XCTAssertEqual(terminated, [812])
+    }
+
+    func testADaemonThatExitsAfterTheLastReadIsNotSignalled() throws {
+        try install("Applications/Chord.app")
+        startDaemon(812)
+        var reads = 0
+        onPause = {
+            reads += 1
+            if reads == 100 { self.stopDaemon() }
+        }
+        onStart = { self.startDaemon(900) }
+        XCTAssertEqual(chord().run().stderr, "")
+        XCTAssertEqual(terminated, [], "812 may be another process by now")
+    }
+
+    func testADaemonWhoseLockCannotBeReadAnyMoreIsNotSignalled() throws {
+        let app = try install("Applications/Chord.app")
+        startDaemon(812)
+        onQuit = {
+            unlink(self.link.lockPath)
+            mkdir(self.link.lockPath, 0o755)
+        }
+        XCTAssertEqual(chord().run().stderr,
+                       "chord: signed, but the old daemon is still running — stop it, then run `open -g -n \(app)`\n")
+        XCTAssertEqual(terminated, [])
+    }
+
+    func testThePidInAnotherAccountsFileIsNotRead() throws {
+        startDaemon(812)
+        XCTAssertEqual(LockFile.readPid(daemon!), 812)
+        XCTAssertNil(LockFile.readPid(daemon!, owner: getuid() + 1))
+    }
+
+    func testAnOldDaemonThatStaysIsNotCalledRestarted() throws {
+        let app = try install("Applications/Chord.app")
+        startDaemon(812)
+        XCTAssertEqual(chord().run(), CLIKit.Outcome(exitCode: 0, stderr: "chord: signed, but the old daemon is still "
+            + "running — stop it with `kill -9 812`, then run `open -g -n \(app)`\n"))
+        XCTAssertEqual(starts, [])
+    }
+
+    func testAFailedStartIsNotCalledRestarted() throws {
+        try install("Applications/Chord.app")
+        loaded = ["brew"]
+        startDaemon(812)
+        onQuit = stopDaemon
+        XCTAssertEqual(chord(working: ["codesign"]).run(), CLIKit.Outcome(exitCode: 0, stderr:
+            "chord: signed, but `brew services restart chord` failed (exit 113) — run it yourself to see why\n"))
+    }
+
+    func testANewDaemonThatExitsAtOnceIsNotCalledRestarted() throws {
+        try install("Applications/Chord.app")
+        loaded = ["brew"]
+        startDaemon(812)
+        onQuit = stopDaemon
+        onStart = {
+            self.startDaemon(900)
+            var reads = 0
+            self.onPause = {
+                reads += 1
+                if reads == 5 { self.stopDaemon() }
+            }
+        }
+        XCTAssertEqual(chord().run(), CLIKit.Outcome(exitCode: 0, stderr: "chord: signed, but no daemon stayed up after "
+            + "`brew services restart chord` — /tmp/chord.log may say why; run it again once that is fixed\n"))
+    }
+
+    func testAnUnreadableLockStartsNothing() throws {
+        try install("Applications/Chord.app")
+        try install("chord.lock")
+        XCTAssertEqual(chord().run().stderr, "chord: signed, but cannot tell whether a daemon is running — "
+            + "\(link.lockPath): not a regular file\n")
+        XCTAssertEqual(starts, [])
     }
 
     // MARK: - the commands

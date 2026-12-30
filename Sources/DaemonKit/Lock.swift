@@ -8,8 +8,9 @@ public extension DaemonLink {
     /// What `probe` found.
     enum Liveness: Sendable, Equatable {
         /// A process holds the lock. `pid` is what that daemon wrote into the
-        /// file — nil while it has not written it yet. Shown in messages; never
-        /// used to decide liveness.
+        /// file — nil while it has not written it yet, and when the file is
+        /// another account's. Shown in messages, and the daemon that `resign`
+        /// stops; never used to decide liveness.
         case running(pid: Int32?)
         /// Nobody holds the lock, or there is no lock file.
         case notRunning
@@ -170,8 +171,12 @@ enum LockFile {
         return atPath.st_dev == held.st_dev && atPath.st_ino == held.st_ino
     }
 
-    /// The pid written in the file: a positive decimal and a newline.
-    static func readPid(_ fd: Int32) -> Int32? {
+    /// The pid written in the file: a positive decimal and a newline. nil when
+    /// `owner` does not own the file: any account can put one in /tmp and lock it,
+    /// and `resign` sends a signal to this pid.
+    static func readPid(_ fd: Int32, owner: uid_t = getuid()) -> Int32? {
+        var st = stat()
+        guard fstat(fd, &st) == 0, st.st_uid == owner else { return nil }
         var buffer = [UInt8](repeating: 0, count: 32)
         let n = buffer.withUnsafeMutableBytes { pread(fd, $0.baseAddress, $0.count, 0) }
         guard n > 0 else { return nil }
@@ -181,9 +186,8 @@ enum LockFile {
         return pid
     }
 
-    /// Replace the file's contents with `pid`. Best effort: the pid is only
-    /// for messages, and a failed write leaves the lock — the real signal —
-    /// untouched.
+    /// Replace the file's contents with `pid`. Best effort: a failed write
+    /// leaves the lock — the real signal — untouched.
     static func writePid(_ fd: Int32, _ pid: Int32) {
         let bytes = Array("\(pid)\n".utf8)
         _ = ftruncate(fd, 0)

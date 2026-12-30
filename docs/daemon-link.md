@@ -166,12 +166,25 @@ static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
   are equal.
 - The app is looked for in Homebrew's Cellar (the newest version), then in
   `/Applications`, then in `~/Applications`. Only the first one found is signed.
-- The restart is `brew services restart <app>`, then `launchctl kickstart -k` on
-  `homebrew.mxcl.<app>` and on each of `otherAgents`, until one succeeds.
+- The restart first stops the daemon that holds the lock, whoever started it: it
+  posts `quit`, and sends SIGTERM when the daemon still runs 5 seconds later. Then
+  it starts the daemon the way that is set up on this Mac:
+
+  | what launchd has loaded | the daemon is started with |
+  |---|---|
+  | the service of `brew services` | `brew services restart <app>` |
+  | one of `otherAgents` | `launchctl kickstart` |
+  | neither, and a daemon was running | `open -g -n <bundle>` |
+  | neither, and none was running | nothing; the message says how to start it |
+
+  It never registers a service that is not loaded. A daemon that ran in a
+  terminal comes back as an app, without that terminal's environment.
+- `restarted it` means that a new daemon took the lock and held it for a second.
 - Exit 0 means that the app is signed. A daemon that could not be restarted does
-  not change that; stderr says it. Exit 1 means that the app was not signed: no
-  app, no identity, or codesign failed. Exit 3 keeps its one meaning, "no daemon
-  is running", and this verb needs no daemon, so do not declare `needsDaemon`.
+  not change that; stderr says why, and which command to run. Exit 1 means that
+  the app was not signed: no app, no identity, or codesign failed. Exit 3 keeps
+  its one meaning, "no daemon is running", and this verb needs no daemon, so do not
+  declare `needsDaemon`.
 
 ## Decisions
 
@@ -192,6 +205,14 @@ static func resign(_: CLIKit.Invocation) -> CLIKit.Outcome {
 - **Symlinks and non-regular files at the lock path are errors.** A link planted
   in /tmp cannot make `claim` truncate the file it points at, and a FIFO cannot
   hang a client.
+- **`resign` asks Homebrew whether its service is loaded.** The label is
+  Homebrew's to change: `homebrew.mxcl.<app>` became `sh.brew.<app>`, and a
+  `launchctl kickstart` of the old name could only fail. `brew services info
+  <app> --json` answers for both.
+- **`resign` signals only a pid that holds the lock now.** It reads the lock
+  again right before the SIGTERM, and before it names the pid in a message: once
+  the daemon has exited, its pid can be another process's. The pid in a file that
+  another account owns is not read, because that account can write any pid there.
 - **One user.** The /tmp files are shared by every account on the Mac. A second
   user's daemon cannot open the first user's lock file and exits 1 with the
   reason; the family's log and status files had the same limit already.
@@ -220,7 +241,7 @@ writable), the shape of t-han2. All 19 checks passed:
 | S6 | the daemon spawns `/bin/sleep` (posix_spawn, no close-on-exec default), then `kill -9` | the child outlives it holding no `linkd.lock` (`lsof`: 0 lines); `probe`: `not running`; `ping` exit 3 with the family message; `show` exit 3 though the stale status file is there |
 | S7 | a new daemon while the orphaned child lives, then `kill` (TERM) | starts; after TERM `probe`: `not running` |
 
-`resign` was measured on 2026-12-24 in a fresh capsule VM (macOS 26.5), with
+The signing was measured on 2026-12-24 in a fresh capsule VM (macOS 26.5), with
 `resignd`: a throwaway daemon built from this module, whose `daemon --resign`
 passes `Resignd.app`, `resignd Local Signing` and the agent `com.resignd`. The
 identities were made as `setup-signing-cert.sh` makes them.
@@ -231,11 +252,29 @@ identities were made as `setup-signing-cert.sh` makes them.
 | R2 | the app signed ad-hoc, no identity | exit 1; the signature is still ad-hoc |
 | R3 | the only identity is `resignd Local Signing 2` | exit 1; the signature is still ad-hoc |
 | R4 | control for R3, without `resign`: `security find-certificate -c "resignd Local Signing"`, then `codesign --sign "resignd Local Signing"` | exit 0 each; the app's `Authority` is `resignd Local Signing 2` |
-| R5 | both identities, no LaunchAgent | exit 0, `Authority=resignd Local Signing`; stderr says that the daemon could not be restarted |
-| R6 | the daemon runs under the LaunchAgent `com.resignd` | exit 0 through `launchctl kickstart`; the daemon's pid goes from 707 to 759 |
+| R5 | both identities, no LaunchAgent | exit 0, `Authority=resignd Local Signing` |
 | R7 | the login keychain is locked | `security find-identity` still lists both names |
 | R8 | two identities named `resignd Local Signing` | exit 1; codesign prints `ambiguous`, and the signature stays as it was |
 
-The guest has no Homebrew, so the restart through `brew services` is not measured.
-The unit tests (`Tests/DaemonKitTests/ResignTests.swift`) check the command that
-it runs.
+The restart was measured on 2026-12-30 in VMs with Homebrew 7.0.24: wand on macOS
+27.3 and 26.5, with the same results, and chord on 27.3. The apps are wand 14.0.0
+and chord 6.1.0 from the tap, and then the same two built with this module in place
+of the one that they pin. That wand passes `com.lab.wand` in `otherAgents`.
+
+| # | the daemon before `daemon --resign` | what `--resign` did |
+|---|---|---|
+| B1 | **the published wand and chord**: started by hand, no service loaded | "restarted it", exit 0; the old daemon still ran, and the service was registered to start at login |
+| B2 | none, no service loaded | said that it started none, and started none |
+| B3 | started by hand in a shell, or with `open`; no service loaded | a new pid through `open`; no service registered |
+| B4 | started by `brew services`, under the label `sh.brew.wand` or `homebrew.mxcl.wand` | a new pid through `brew services restart`, under `sh.brew.wand` |
+| B5 | started by hand, with the loaded service failing beside it | a new pid, and it is the service's |
+| B6 | started by the LaunchAgent `com.lab.wand` | a new pid through `launchctl kickstart` |
+| B7 | stopped with SIGSTOP, so that it does not hear `quit` | a new pid, after SIGTERM |
+| B8 | the same, and it ignores SIGTERM | said that the old daemon still runs; the two commands in the message replaced it |
+| B9 | chord started by hand in a shell that has the Accessibility grant, which `Chord.app` does not have | the new daemon exited; said that no daemon stayed up, and named the log, which has the reason |
+
+In B6 on macOS 27.3, `launchctl kickstart -k` took 10 to 17 seconds: launchd had already put a new
+daemon in the place of the stopped one, `-k` killed that one too, and launchd waited
+before the next. Without `-k`, the daemon was up within 0.2 seconds in 39 of 39 runs,
+27 of them with an agent that launchd does not keep alive, or keeps alive only after
+a clean exit.
