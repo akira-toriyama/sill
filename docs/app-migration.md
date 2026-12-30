@@ -182,13 +182,13 @@ Clicks and text:
 - **A local event monitor that swallows a click can hide it from the other monitors**, such
   as the one that closes an open menu. Close the menu in the monitor that swallows the click
   ([facet's overviews](https://github.com/akira-toriyama/facet/blob/main/Sources/FacetApp/Controller%2BOverview.swift)).
-- **A click on the candidate list of an input method is a click in another app** for a global
-  event monitor, the kind behind `ShellDismissMonitor.onOtherAppClick`. facet's editors close
-  on it and lose the text (macOS 26.5 VM, 2026-12-27). A way out that nobody has tested is to
-  ignore the click while `ThemedTextFieldHandle.isComposing` is true.
+- **A click on the candidate list of an input method reaches the app's event monitors like a
+  click outside the panel** ([Closing a shell](window-shell.md#closing-a-shell)).
+  `ShellDismissMonitor` leaves the shell up for Kotoeri's list. A global monitor that the app
+  adds itself must skip an event whose `windowNumber` is that of a window of `NSApp`.
 - **A text field that loses the focus commits the text being composed**, and `onChange` comes
   once more. facet clears its filter before it takes the focus away, so its tree stays filtered
-  (the same VM and day). Clear the filter last.
+  (macOS 26.5 VM, 2026-12-27). Clear the filter last.
 
 Event taps, for an app that intercepts keys or mouse buttons:
 

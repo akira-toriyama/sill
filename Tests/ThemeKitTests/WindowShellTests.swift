@@ -3,11 +3,11 @@
 // window-shell factory: the screen-union geometry (verifiable WITHOUT a second
 // display via injected frames), the spec → styleMask mapping, the spec → panel
 // property propagation, the keyMode → key-eligibility semantics, auto-size clamping,
-// the screen-reconfig observer wiring, the fade's end, and the dismiss monitor's keys
-// and close button. The LIVE window behaviors a shell adds (key-on-demand focus,
-// click-through, the multi-display hotplug REFLOW, a click outside, the fade with the
-// display asleep) need real hardware + focus and are proven LIVE in prism, not
-// asserted here.
+// the screen-reconfig observer wiring, the fade's end, and the dismiss monitor's keys,
+// close button and clicks inside the app. The LIVE window behaviors a shell adds
+// (key-on-demand focus, click-through, the multi-display hotplug REFLOW, a click in
+// another app, the fade with the display asleep) need real hardware + focus and are
+// proven LIVE in prism, not asserted here.
 
 import XCTest
 import AppKit
@@ -240,8 +240,9 @@ final class WindowShellTests: XCTestCase {
 
     // MARK: - Dismiss monitor
     //
-    // The key and close-button paths run here through AppKit's own dispatch. A click
-    // in another app needs that app, and is proven live in prism.
+    // The key and close-button paths, and a click in another window of this app, run here
+    // through AppKit's own dispatch. A click in another app needs that app, and is proven
+    // live in prism.
 
     func testDismissMonitorStopIsIdempotent() {
         let monitor = ShellDismissMonitor()
@@ -254,25 +255,52 @@ final class WindowShellTests: XCTestCase {
         monitor.stop()                                   // idempotent, no crash
     }
 
-    /// The global monitor hands over both presses: the one on the shell's title bar and the
-    /// one in another app.
-    func testAPressOnTheShellsOwnTitleBarIsNotAClickInAnotherApp() throws {
+    /// The global monitor hands over all of these: a press on the shell's title bar, a
+    /// click on the candidate list of an input method, and a click in another app.
+    func testAClickOnAWindowOfThisProcessIsNotAClickInAnotherApp() throws {
         let p = shownShell()
-        let other = shownShell()
+        let list = shownCandidateList()
         let monitor = ShellDismissMonitor()
-        monitor.onOtherAppClick = true
-        monitor.start(panel: p) { }
-        func press(on window: Int) throws -> NSEvent {
-            try XCTUnwrap(NSEvent.mouseEvent(
-                with: .leftMouseDown, location: NSPoint(x: 60, y: 75), modifierFlags: [], timestamp: 0,
-                windowNumber: window, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        }
-        XCTAssertTrue(monitor.landedOnTheShell(try press(on: p.windowNumber)))
-        XCTAssertFalse(monitor.landedOnTheShell(try press(on: other.windowNumber)))
-        XCTAssertFalse(monitor.landedOnTheShell(try press(on: 0)))
-        monitor.stop()
+        XCTAssertTrue(monitor.landedInThisApp(try click(on: p.windowNumber)))
+        XCTAssertTrue(monitor.landedInThisApp(try click(on: list.windowNumber)))
+        XCTAssertFalse(monitor.landedInThisApp(try click(on: 0)))
         p.orderOut(nil)
-        other.orderOut(nil)
+        list.orderOut(nil)
+    }
+
+    func testAClickOnTheCandidateListLeavesTheShellUp() throws {
+        let p = shownShell()
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 120, height: 50))
+        p.contentView = text
+        XCTAssertTrue(p.makeFirstResponder(text))
+        let list = shownCandidateList()
+        let overlay = makeWindowShell(WindowShellSpec(keyMode: .never))
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 300, width: 120, height: 80),
+                             styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        overlay.setFrame(NSRect(x: 0, y: 200, width: 120, height: 80), display: false)
+        overlay.orderFrontRegardless()
+        window.orderFrontRegardless()
+        let monitor = ShellDismissMonitor()
+        var dismissals = 0
+        monitor.start(panel: p) { dismissals += 1 }
+        func clicks(on other: NSWindow) throws -> Int {
+            dismissals = 0
+            NSApp.sendEvent(try click(on: other.windowNumber))
+            return dismissals
+        }
+
+        XCTAssertEqual(try clicks(on: list), 1, "nothing is being converted")
+        text.setMarkedText("かんじ", selectedRange: NSRange(location: 3, length: 0),
+                           replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(text.hasMarkedText())
+        XCTAssertEqual(try clicks(on: list), 0)
+        XCTAssertEqual(try clicks(on: overlay), 1, "a shell of the app that never takes key")
+        XCTAssertEqual(try clicks(on: window), 1, "a window of the app that can take key")
+        text.unmarkText()
+        XCTAssertEqual(try clicks(on: list), 1)
+
+        monitor.stop()
+        for shown in [p, list, overlay, window] as [NSWindow] { shown.orderOut(nil) }
     }
 
     func testTheCloseButtonClosesThePanelUnlessTheMonitorWantsIt() throws {
@@ -378,6 +406,21 @@ final class WindowShellTests: XCTestCase {
         p.setFrame(NSRect(x: 0, y: 0, width: 120, height: 80), display: false)
         p.orderFrontRegardless()
         return p
+    }
+
+    /// What macOS puts up for Kotoeri: a panel of this process, of no class of ours,
+    /// that cannot take key.
+    private func shownCandidateList() -> NSPanel {
+        let list = NSPanel(contentRect: NSRect(x: 0, y: 100, width: 120, height: 80),
+                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        list.orderFrontRegardless()
+        return list
+    }
+
+    private func click(on window: Int) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: NSPoint(x: 60, y: 20), modifierFlags: [], timestamp: 0,
+            windowNumber: window, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
     }
 
     private func pressCloseButton(of p: NSWindow) throws {

@@ -35,15 +35,20 @@ monitor.start(panel: panel) { monitor.stop(); ShellFade().fadeOut(panel) }
   A click in another app is the way out that always works.
 - A press on the shell's title bar is not a click in another app, though a global event
   monitor reports it like one. The user can drag the shell and it stays up.
+- A click on the candidate list of Kotoeri, the Japanese input method of macOS, closes
+  nothing, though macOS hosts the list in a window of this process and both kinds of event
+  monitor report the click. Seen with glance's find bar in VMs of macOS 27.3 and 26.5 on
+  2026-12-31. azooKey draws its list in a process of its own, so a click there is a click in
+  another app (facet, macOS 27.3 VM, the same day).
 - With `onCloseButton` off, AppKit closes the panel and the host is not told.
 - With `onCloseButton` on, the panel must come from `makeWindowShell`. If its delegate
   implements `windowShouldClose`, AppKit asks the delegate and not the shell.
 - `ShellFade.fadeOut` orders the panel out on a timer, so it also ends while the display
   sleeps. An animation's completion handler is called only once the display wakes.
 
-Tests: `WindowShellTests` (the keys, the close button, the fade). Live check: prism,
-WindowShell bench, the two `popover ·` triggers. Each row of the table and the fade
-with the display asleep were seen there in a macOS 26 VM on 2026-12-22.
+Tests: `WindowShellTests` (the keys, the close button, clicks inside the app, the fade).
+Live check: prism, WindowShell bench, the two `popover ·` triggers. Each row of the table
+and the fade with the display asleep were seen there in a macOS 26 VM on 2026-12-22.
 
 ## The overlay shape
 
