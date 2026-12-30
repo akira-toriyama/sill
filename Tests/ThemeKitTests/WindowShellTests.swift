@@ -275,9 +275,11 @@ final class WindowShellTests: XCTestCase {
         XCTAssertTrue(p.makeFirstResponder(text))
         let list = shownCandidateList()
         let overlay = makeWindowShell(WindowShellSpec(keyMode: .never))
-        let window = shownShell()
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 300, width: 120, height: 80),
+                             styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
         overlay.setFrame(NSRect(x: 0, y: 200, width: 120, height: 80), display: false)
         overlay.orderFrontRegardless()
+        window.orderFrontRegardless()
         let monitor = ShellDismissMonitor()
         var dismissals = 0
         monitor.start(panel: p) { dismissals += 1 }
